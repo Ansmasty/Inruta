@@ -28,14 +28,24 @@
         .overlay {
             position: absolute;
             top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(220, 53, 69, 0.97); /* Rojo Bootstrap con opacidad */
-            z-index: 2;
+            background: rgba(220, 53, 69, 0.1);
+            z-index: 10;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             transition: transform 0.5s, opacity 0.5s;
-            color: #fff; /* Texto blanco para contraste */
+            color: #fff;
+            width: 100%;
+            height: 100%;
+        }
+        .split-container {
+            position: relative; /* Para que el overlay se posicione respecto a este contenedor */
+        }
+        .overlay.hidden {
+            transform: translateX(100%);
+            opacity: 0;
+            pointer-events: none;
         }
         .overlay.hidden {
             transform: translateX(100%);
@@ -152,11 +162,11 @@
                     {% endif %}
                 </form>
             </div>
-            <!-- Overlay para mostrar el botón de registro -->
-            <div class="overlay" id="registro-overlay">
-                <h2>¿No tienes cuenta?</h2>
-                <button class="btn btn-primary" id="mostrar-registro-overlay">Registrarse</button>
-            </div>
+        </div>
+        <!-- Overlay para mostrar el botón de registro, cubre ambos paneles -->
+        <div class="overlay" id="registro-overlay">
+            <h2>¿No tienes cuenta?</h2>
+            <button class="btn btn-primary" id="mostrar-registro-overlay">Registrarse</button>
         </div>
     </div>
 
@@ -241,7 +251,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // SweetAlert para inicio de sesión
-         const form = document.getElementById('form-login');
+    const form = document.getElementById('form-login');
 
         form.addEventListener('submit', function(event) {
             event.preventDefault(); // Evita el envío estándar del formulario
