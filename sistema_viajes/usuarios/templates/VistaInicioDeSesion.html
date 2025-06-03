@@ -28,13 +28,14 @@
         .overlay {
             position: absolute;
             top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(255,255,255,0.97);
+            background: rgba(220, 53, 69, 0.97); /* Rojo Bootstrap con opacidad */
             z-index: 2;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             transition: transform 0.5s, opacity 0.5s;
+            color: #fff; /* Texto blanco para contraste */
         }
         .overlay.hidden {
             transform: translateX(100%);
@@ -240,12 +241,15 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // SweetAlert para inicio de sesión
-    const formLogin = document.getElementById('form-login');
-    if (formLogin) {
-        formLogin.addEventListener('submit', function(event) {
-            // Si usas AJAX, descomenta las siguientes líneas y ajusta según tu backend
-            event.preventDefault();
-            const formData = new FormData(formLogin);
+         const form = document.getElementById('form-login');
+
+        form.addEventListener('submit', function(event) {
+            event.preventDefault(); // Evita el envío estándar del formulario
+
+            const formData = new FormData(form);
+
+            console.log('Form data:', Array.from(formData.entries())); // Log de los datos del formulario
+
             fetch('/InicioDeSesion/', {
                 method: 'POST',
                 body: formData,
@@ -253,29 +257,50 @@ document.addEventListener('DOMContentLoaded', function() {
                     'X-CSRFToken': '{{ csrf_token }}'
                 }
             })
-            .then(response => response.json())
+            .then(response => {
+                console.log('Response status:', response.status); // Log del estado de la respuesta
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
             .then(data => {
+                console.log('Response data:', data); // Log de los datos de la respuesta
                 if (data.success) {
                     Swal.fire({
-                        title: '¡Bienvenido!',
-                        text: data.message || 'Inicio de sesión exitoso.',
+                        title: 'Éxito',
+                        text: 'Inicio de sesión exitoso, ahora serás redirigido a la pagina principal',
                         icon: 'success',
-                        confirmButtonText: 'Continuar'
+                        confirmButtonText: 'OK'
                     }).then(() => {
-                        window.location.href = data.redirect_url || '/';
+                        if (data.tipo_usuario === 'Conductor') {
+                            window.location.href = "{% url 'homeConductor' %}";
+                        } else if (data.tipo_usuario === 'Pasajero') {
+                            window.location.href = "{% url 'homePasajero' %}";
+                        }
                     });
                 } else {
                     Swal.fire({
-                        title: 'Error',
-                        text: data.message || 'Usuario o contraseña incorrectos.',
+                        title: 'Ocurrio un Error',
+                        text: data.message + ', intentalo nuevamente.',
                         icon: 'error',
                         confirmButtonText: 'OK'
                     });
                 }
+            })
+            .catch(error => {
+                console.error('Error:', error); // Log del error
+                Swal.fire({
+                    title: 'Error',
+                    text: 'Ups! ocurrió un error, intentalo nuevamente.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
             });
-            // Si usas submit tradicional, el backend debe pasar mensajes vía contexto y puedes mostrar SweetAlert según variables de Django.
         });
-    }
+
+
+
 
     // SweetAlert para registro
     const formRegistro = document.getElementById('form-registro');
