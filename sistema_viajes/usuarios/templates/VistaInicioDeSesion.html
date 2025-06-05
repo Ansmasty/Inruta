@@ -14,16 +14,19 @@
         .split-container {
             display: flex;
             min-height: 100vh;
+            align-items: stretch;
             position: relative;
         }
         .left-panel, .right-panel {
             flex: 1.2;
             display: flex;
-            align-items: center;
             justify-content: center;
+            align-items: center;
             position: relative;
             background: #fff;
-            height: 85%;
+            height: auto;
+            overflow: hidden;
+            min-height: 99%;
         }
         .right-panel {
             overflow: hidden;
@@ -35,20 +38,34 @@
             top: 0;
             left: 50%;
             width: 50%;
-            height: 85%;
+            height: 98%;
             background: linear-gradient(135deg, #dc3545 80%, #a71d2a 100%);
             z-index: 10;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 12px 48px 0 rgab(0, 0, 0, 0.35), 0 1.5px 8px;
+            box-shadow: 0 8px 40px 0 rgba(0,0,0,0.45), 0 2px 16px 0 rgba(0,0,0,0.18);
             border: 2.5px solid #010101;
             color: #fefefe;
             transition: transform 0.5s cubic-bezier(.77,0,.18,1), opacity 0.5s, box-shador 0.4s;
             transform: translateX(0);
             box-shadow: 0 0 40px 0 rgba(0,0,0,0.2);
            
+        }
+        .overlay .btn-dark {
+            background: #232323;
+            color: #fff;
+            border-radius: 18px;
+            transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.10);
+        }
+        .overlay .btn-dark:hover,
+        .overlay .btn-dark:focus {
+            background: #fff;
+            color: #dc3545;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+            border: 1.5px solid #dc3545;
         }
         .overlay.left {
 
@@ -72,6 +89,12 @@
         .overlay.hidden {
             opacity: 0;
             pointer-events: none;
+        }
+        .footer-posicion {
+            background: transparent; /* O igual al panel */
+            border-radius: 0 0 18px 18px;
+            margin-bottom: 0;
+            padding-bottom: 24px;
         }
         @media (max-width: 768px) {
             .split-container {
@@ -100,13 +123,18 @@
     </style>
 </head>
 <body>
+    <svg width="100%" height="120" style="position: absolute; top: 0; left: 0; z-index: 0;" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="0,0 100,0 0,100" fill="#ececec"/>
+    </svg>
     <div class="split-container">
         <!-- Panel de inicio de sesión -->
         <div class="left-panel">
             <div class="wrapper">
                 <form class="user" method="post" id="form-login" action="/InicioDeSesion/">
                     {% csrf_token %}
-                    <h1>Inicio de Sesion</h1>
+                    <h1 style="font-family: 'Montserrat', sans-serif; font-size: 2.2rem; font-weight: 700; color: #dc3545; margin-bottom: 16px; text-align: center;">
+                    Inicio de Sesion
+                    </h1>
                     <div class="input-box">
                         <input type="text" placeholder="Usuario" id="idusername" name="username" required>
                         <i class='bx bxs-user'></i>
@@ -117,7 +145,7 @@
                     </div>  
                     <div class="input-box">
                         <select name="tipo_usuario" id="tipo-usuario" title="La opcion se puede cambiar cada vez que inicies sesion" required>
-                            <option value="" disabled selected>Como deseas iniciar sesión</option>
+                            <option value="" disabled selected>¿Como deseas iniciar sesión?</option>
                             <option value="Pasajero" class="option-usuario">Pasajero</option>
                             <option value="Conductor" class="option-usuario">Conductor</option>
                         </select>
@@ -147,7 +175,9 @@
             <div class="wrapper">
                 <form class="user" method="post" id="form-registro" action="/RegistrarUsuario/">
                     {% csrf_token %}
-                    <h1>Registro</h1>
+                    <h1 style="font-family: 'Montserrat', sans-serif; font-size: 2.2rem; font-weight: 700; color: #dc3545; margin-bottom: 16px; text-align: center;">
+                    Registro
+                    </h1>
                     <div class="input-box">
                         <input type="text" id="usuario-registro" name="username" placeholder="Nombre de usuario" required>
                         <i class='bx bxs-user'></i>
@@ -191,9 +221,6 @@
                     <div>
                         <button type="submit" class="boton">Registrarse</button>
                     </div>
-                    <div class="link-login mt-2">
-                        <button type="button" class="btn btn-dark" id="volver-login">¿Ya tienes cuenta? Inicia sesión</button>
-                    </div>
                     {% if error %}
                         <div class="alert alert-danger alert-dismissible fade show" role="alert">
                             {{ error }}
@@ -214,7 +241,7 @@
             </h1>
             <!-- Subtítulo -->
             <p style="font-family: 'Roboto', sans-serif; font-size: 1.1rem; color: #f8f9fa; margin-bottom: 24px; text-align: center;">
-                Tu plataforma para compartir viajes universitarios de forma segura y cómoda.
+                Tu plataforma para compartir viajes de forma segura y cómoda.
             </p>
             <!-- Contenido para registro -->
             <div class="overlay-content" id="overlay-content-registro">
