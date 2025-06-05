@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required 
-from .models import Usuario, Viaje
+from .models import Usuario, Viaje, Alerta
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 from django.db import IntegrityError
@@ -303,8 +303,52 @@ def activar_viaje(request, viaje_id):
     try:
         viaje = Viaje.objects.get(id=viaje_id, conductor=request.user)
         data = json.loads(request.body)
-        viaje.activo = data['activo']
+        nuevo_estado = data['activo']
+        viaje.activo = nuevo_estado
         viaje.save()
+
+        #Si el viaje se activa, se envían alertas a los pasajeros
+        if nuevo_estado:
+            usuarios_pasajeros = Usuario.objects.exclude(id=request.user.id)
+            for usuario in usuarios_pasajeros:
+                Alerta.objects.create(
+                    usuario=usuario,
+                    titulo="Viaje activado",
+                    mensaje=f"El viaje con destino a {viaje.destino} desde {viaje.origen} a las {viaje.hora} ha sido activado.",
+                    viaje=viaje,
+                    tipo="viaje_activado"
+                )
         return JsonResponse({'status': 'success'})
     except Viaje.DoesNotExist:
         return JsonResponse({'status': 'error', 'message': 'Viaje no encontrado'}, status=404)
+    
+@login_required
+def ver_alertas(request):
+    alertas = Alerta.objects.filter(usuario=request.user).order_by('-fecha_creacion')
+
+    alertas_no_leidas_count = alertas.filter(leida=False).count()
+    
+    alertas_data = []
+    for alerta in alertas:
+        alertas_data.append({
+            'id': alerta.id,
+            'tutlo':alerta.titulo,
+            'mensaje': alerta.mensaje,
+            'fecha_creacion': alerta.fecha_creacion.strftime('%Y-%m-%d %H:%M:%S'),
+            'leida': alerta.leida,
+            'tipo': alerta.tipo
+        })
+
+        if not alerta.leida:
+            alerta.leida = True
+            alerta.save()
+
+    return JsonResponse({
+        'alertas': alertas_data,
+        'no_leidas_count': alertas_no_leidas_count
+    })
+
+@login_required
+def contar_alertas_no_leidas(request):
+    alertas_no_leidas_count = Alerta.objects.filter(usuario=request.user, leida=False).count()
+    return JsonResponse({'no_leidas_count': alertas_no_leidas_count})

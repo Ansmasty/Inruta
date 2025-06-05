@@ -27,4 +27,6 @@ urlpatterns = [
     path('CerrarSesion/', views.CerrarSesion, name='CerrarSesion'),
     path('eliminar_viaje/<int:viaje_id>/', views.eliminar_viaje, name='eliminar_viaje'),
     path('modificar_viaje/<int:viaje_id>/', views.modificar_viaje, name='modificar_viaje'),
+    path('alertas/', views.ver_alertas, name='ver_alertas'),
+    path('alertas/contar/', views.contar_alertas_no_leidas, name='contar_alertas_no_leidas'),
 ]    
