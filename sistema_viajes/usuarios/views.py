@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required 
-from .models import Usuario, Viaje
+from .models import Usuario, Viaje, Alerta
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 from django.db import IntegrityError
@@ -64,6 +64,16 @@ def RegistrarViaje(request):
 
         try:
             viaje = Viaje.objects.create(origen=origen, destino=destino, hora=str(hora), cupos=cupos, conductor_id=conductor.id)
+
+            usuarios_pasajeros = Usuario.objects.exclude(id=conductor.id)
+            for usuario in usuarios_pasajeros:
+                Alerta.objects.create(
+                    usuario=usuario,
+                    titulo="Nuevo viaje disponible",
+                    mensaje=f"Un nuevo viaje desde {origen} hacia {destino} a las {hora}, ha sido registrado por {conductor.nombre_completo}.",
+                    viaje=viaje,
+                    tipo="nuevo_viaje"                    
+                )
 
             return redirect(vista_destinos)
         except IntegrityError as e:
@@ -205,6 +215,15 @@ def reservar_viaje(request, viaje_id):
         viaje.pasajeros.add(request.user)
         viaje.cupos -= 1
         viaje.save()
+
+        Alerta.objects.create(
+            usuario=viaje.conductor,
+            titulo="Cupo reservado",
+            mensaje=f"{request.user.nombre_completo} ha reservado un cupo en tu viaje a {viaje.destino}.",
+            viaje=viaje,
+            tipo="cupo_reservado",
+        )
+
     return redirect('homePasajero')
 
 #Función que permite a un pasajero cancelar una reserva de un viaje
@@ -303,8 +322,52 @@ def activar_viaje(request, viaje_id):
     try:
         viaje = Viaje.objects.get(id=viaje_id, conductor=request.user)
         data = json.loads(request.body)
-        viaje.activo = data['activo']
+        nuevo_estado = data['activo']
+        viaje.activo = nuevo_estado
         viaje.save()
+
+        #Si el viaje se activa, se envían alertas a los pasajeros
+        if nuevo_estado:
+            usuarios_pasajeros = Usuario.objects.exclude(id=request.user.id)
+            for usuario in usuarios_pasajeros:
+                Alerta.objects.create(
+                    usuario=usuario,
+                    titulo="Viaje activado",
+                    mensaje=f"El viaje con destino a {viaje.destino} desde {viaje.origen} a las {viaje.hora} ha sido activado.",
+                    viaje=viaje,
+                    tipo="viaje_activado"
+                )
         return JsonResponse({'status': 'success'})
     except Viaje.DoesNotExist:
         return JsonResponse({'status': 'error', 'message': 'Viaje no encontrado'}, status=404)
+    
+@login_required
+def ver_alertas(request):
+    alertas = Alerta.objects.filter(usuario=request.user).order_by('-fecha_creacion')
+
+    alertas_no_leidas_count = alertas.filter(leida=False).count()
+    
+    alertas_data = []
+    for alerta in alertas:
+        alertas_data.append({
+            'id': alerta.id,
+            'tutlo':alerta.titulo,
+            'mensaje': alerta.mensaje,
+            'fecha_creacion': alerta.fecha_creacion.strftime('%Y-%m-%d %H:%M:%S'),
+            'leida': alerta.leida,
+            'tipo': alerta.tipo
+        })
+
+        if not alerta.leida:
+            alerta.leida = True
+            alerta.save()
+
+    return JsonResponse({
+        'alertas': alertas_data,
+        'no_leidas_count': alertas_no_leidas_count
+    })
+
+@login_required
+def contar_alertas_no_leidas(request):
+    alertas_no_leidas_count = Alerta.objects.filter(usuario=request.user, leida=False).count()
+    return JsonResponse({'no_leidas_count': alertas_no_leidas_count})
