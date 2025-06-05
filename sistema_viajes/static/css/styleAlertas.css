@@ -1,0 +1,81 @@
+/* Estilos para el menú desplegable de alertas */
+.notification-container {
+    position: relative;
+}
+
+.alertas-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: 300px;
+    max-height: 400px;
+    overflow-y: auto;
+    background-color: #fff;
+    border-radius: 10px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    display: none;
+    z-index: 1000;
+}
+
+.alertas-header {
+    padding: 10px 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.alertas-body {
+    padding: 0;
+}
+
+.alerta-item {
+    padding: 10px 15px;
+    border-bottom: 1px solid #f0f0f0;
+    transition: background-color 0.2s;
+}
+
+.alerta-item:hover {
+    background-color: #f8f9fa;
+}
+
+.alerta-item.no-leida {
+    background-color: #f0f8ff;
+}
+
+.alerta-titulo {
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.alerta-mensaje {
+    margin-bottom: 5px;
+    color: #555;
+}
+
+.alerta-fecha {
+    font-size: 12px;
+    color: #888;
+}
+
+.alerta-loading {
+    padding: 20px;
+    text-align: center;
+    color: #888;
+}
+
+.alerta-vacia {
+    padding: 20px;
+    text-align: center;
+    color: #888;
+}
+
+/* Estilos para el badge de notificaciones */
+.badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    border-radius: 50%;
+    padding: 3px 6px;
+    font-size: 10px;
+}

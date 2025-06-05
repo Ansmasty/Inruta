@@ -65,6 +65,16 @@ def RegistrarViaje(request):
         try:
             viaje = Viaje.objects.create(origen=origen, destino=destino, hora=str(hora), cupos=cupos, conductor_id=conductor.id)
 
+            usuarios_pasajeros = Usuario.objects.exclude(id=conductor.id)
+            for usuario in usuarios_pasajeros:
+                Alerta.objects.create(
+                    usuario=usuario,
+                    titulo="Nuevo viaje disponible",
+                    mensaje=f"Un nuevo viaje desde {origen} hacia {destino} a las {hora}, ha sido registrado por {conductor.nombre_completo}.",
+                    viaje=viaje,
+                    tipo="nuevo_viaje"                    
+                )
+
             return redirect(vista_destinos)
         except IntegrityError as e:
             print(f"Error al registrar el viaje: {e}")
@@ -205,6 +215,15 @@ def reservar_viaje(request, viaje_id):
         viaje.pasajeros.add(request.user)
         viaje.cupos -= 1
         viaje.save()
+
+        Alerta.objects.create(
+            usuario=viaje.conductor,
+            titulo="Cupo reservado",
+            mensaje=f"{request.user.nombre_completo} ha reservado un cupo en tu viaje a {viaje.destino}.",
+            viaje=viaje,
+            tipo="cupo_reservado",
+        )
+
     return redirect('homePasajero')
 
 #Función que permite a un pasajero cancelar una reserva de un viaje
