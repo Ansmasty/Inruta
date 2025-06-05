@@ -93,22 +93,23 @@ def RegistrarUsuario(request):
         password = request.POST.get('password')
         confirmar_password = request.POST.get('password2')
 
-        if not email.endswith('@inacapmail.cl'):
-            return render(request, 'VistaRegistro.html', {'error': 'El tipo correo electronico debe ser de INACAP.cl'})
+        # Si la petición es AJAX, responde con JSON
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            if not email.endswith('@inacapmail.cl'):
+                return JsonResponse({'success': False, 'message': 'El tipo correo electronico debe ser de INACAP.cl'})
+            if Usuario.objects.filter(email=email).exists():
+                return JsonResponse({'success': False, 'message': 'El correo electrónico ya está registrado'})
+            if password != confirmar_password:
+                return JsonResponse({'success': False, 'message': 'Las contraseñas no coinciden'})
+            if Usuario.objects.filter(username=username).exists():
+                return JsonResponse({'success': False, 'message': 'El nombre de usuario ya está registrado'})
 
-        if Usuario.objects.filter(email=email).exists():
-            return render(request, 'VistaRegistro.html', {'error': 'El correo electrónico ya está registrado'})
-        
-        if password != confirmar_password:
-            return render(request, 'VistaRegistro.html', {'error': 'Las contraseñas no coinciden'})
+            user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
+            return JsonResponse({'success': True})
 
-        if Usuario.objects.filter(username=username).exists():
-            return render(request, 'VistaRegistro.html', {'error': 'El nombre de usuario ya está registrado'})
-
-        user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
         return redirect('VistaInicioDeSesion')
 
-    return render(request, 'VistaRegistro.html')
+    return render(request, 'VistaInicioDeSesion.html')
 
 @login_required
 def CerrarSesion(request):
@@ -258,7 +259,7 @@ def modificar_viaje(request, viaje_id):
 
 #Path que renderiza la vista de registro
 def registro(request):
-    return render(request, 'VistaRegistro.html')
+    return render(request, 'VistaInicioDeSesion.html')
 
 #Path que renderiza la vista de inicio de sesión
 def vista_login(request):
