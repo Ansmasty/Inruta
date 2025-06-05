@@ -37,7 +37,7 @@ body::before {
     width: 100%;
     max-width: 450px;
     height: 100%;
-    background-color: black;
+    background-color: rgb(253, 240, 240);
     border: 2px solid rgb(255, 255, 255);
     color: rgb(255, 0, 0);
     border-radius: 10px;
@@ -54,41 +54,42 @@ body::before {
     width: 100%;
     height: 50px;
     margin: 20px 0;
+    color: black;
 }
 
 .input-box input {
     width: 100%;
     height: 100%;
-    background: transparent;
+    background: rgb(228, 228, 228);
     border: none;
     outline: none;
-    border: 2px solid #ffffff;
-    border-radius: 40px;
+    border: 1px solid #030303;
+    border-radius: 10px;
     font-size: 14px;
-    color: #fff;
+    color: #030303;
     padding: 15px 45px 15px 20px;
 }
 
 .input-box select {
     width: 100%;
     height: 100%;
-    background: transparent;
+    background: rgb(228, 228, 228);
     border: none;
     outline: none;
-    border: 2px solid #ffffff;
-    border-radius: 40px;
+    border: 1px solid #010101;
+    border-radius: 10px;
     font-size: 14px;
-    color: #fff;
+    color: #080808;
     padding: 15px 45px 15px 20px;
 }
 
 .input-box .option-usuario {
     width: 100%;
     height: 100%;
-    background: transparent;
+    background: rgb(228, 228, 228);
     border: none;
     outline: none;
-    border: 2px solid #ffffff;
+    border: 2px solid #040404;
     border-radius: 40px;
     font-size: 14px;
     color: #080808;
@@ -96,7 +97,7 @@ body::before {
 }
 
 .input-box input::placeholder {
-    color: #fafafa;
+    color: #000000;
     font-size: 16px;
 }
 
@@ -106,7 +107,7 @@ body::before {
     top: 50%;
     transform: translateY(-50%);
     font-size: 18px;
-    color: #ffffff;
+    color: #0a0a0a;
 }
 
 .recuerda-olvida {
@@ -116,7 +117,7 @@ body::before {
 }
 
 .recuerda-olvida a {
-    color: #ffffff;
+    color: #010101;
     font-weight: 600;
 }
 
@@ -138,14 +139,14 @@ body::before {
 .wrapper .boton {
     width: 100%;
     height: 40px;
-    background: rgb(255, 3, 3);
+    background: rgb(50, 50, 50);
     border: none;
     outline: none;
-    border-radius: 40px;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    border-radius: 10px;
+    box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
     cursor: pointer;
     font-size: 14px;
-    color: #ffffff;
+    color: #fbfbfb;
     font-weight: 600;
     margin-top: 5px;
 }
@@ -217,7 +218,7 @@ body::before {
 }
 
 #terminos-link {
-    color: #ffffff;
+    color: #000000;
     font-weight: 12.5px;
     margin-top: auto;
 }
@@ -227,7 +228,7 @@ body::before {
 }
 
 #privacidad-link {
-    color: #ffffff;
+    color: #000000;
     font-weight: 12.5px;
     margin-top: auto;
 }
