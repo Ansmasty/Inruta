@@ -14,3 +14,20 @@ if (fraseActual && frases.length > 0) {
         fraseActual.textContent = frases[fraseIndex];
     }, 5500);
 }
+
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.toggle-password').forEach(function(toggle) {
+        toggle.addEventListener('click', function() {
+            // Busca el input anterior al icono dentro del mismo input-box
+            const input = this.parentElement.querySelector('input[type="password"], input[type="text"]');
+            if (input) {
+                const type = input.type === 'password' ? 'text' : 'password';
+                input.type = type;
+                this.className = type === 'password' ? 'bx bx-show toggle-password' : 'bx bx-hide toggle-password';
+            }
+        });
+    });
+});
+
+        // Menú lateral Bootstrap
