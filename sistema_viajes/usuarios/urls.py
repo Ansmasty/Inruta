@@ -1,5 +1,7 @@
-from django.urls import path
+from django.urls import path, include
 from . import views
+from django.conf import settings
+from django.conf.urls.static import static
 
 urlpatterns = [
     # Templates
@@ -30,3 +32,7 @@ urlpatterns = [
     path('alertas/', views.ver_alertas, name='ver_alertas'),
     path('alertas/contar/', views.contar_alertas_no_leidas, name='contar_alertas_no_leidas'),
 ]    
+
+if settings.DEBUG:
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

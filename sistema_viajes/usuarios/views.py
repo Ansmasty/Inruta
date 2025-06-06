@@ -12,6 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.db.models import Q
 import json
 from django.contrib import messages
+from django.urls import reverse
 
 #Función que permite el inicio de sesión de un usuario, obteniendo el token de la sesión
 
@@ -75,7 +76,7 @@ def RegistrarViaje(request):
                     tipo="nuevo_viaje"                    
                 )
 
-            return redirect(vista_destinos)
+            return redirect(reverse('vista_destinos'))
         except IntegrityError as e:
             print(f"Error al registrar el viaje: {e}")
             return render(request, 'VistaConductor.html', {'error': 'Error al registrar el viaje'})
@@ -115,7 +116,7 @@ def RegistrarUsuario(request):
 def CerrarSesion(request):
     if request.method == 'POST':
         logout(request)
-        return redirect('VistaInicioDeSesion')
+        return redirect(reverse('VistaInicioDeSesion'))
     else:
         csrf_token = get_token(request)
         return render(request, 'VistaPerfilUsuarioConductor.html', {'csrf_token': csrf_token})
@@ -162,7 +163,7 @@ def editar_usuario_conductor(request):
             user.telefono = telefono
 
         user.save()
-        return redirect('perfilUsuarioConductor')
+        return redirect(reverse('perfilUsuarioConductor'))
     return render(request, 'VistaPerfilUsuarioConductor.html')
 
 #Función que permite editar un usuario pasajero
@@ -184,7 +185,7 @@ def editar_usuario_pasajero(request):
         if telefono:
             user.telefono = telefono
         user.save()
-        return redirect('perfilUsuarioPasajero')
+        return redirect(reverse('perfilUsuarioPasajero'))
     return render(request, 'VistaPerfilUsuarioPasajero.html')
 
 #Función que permite cambiar la contraseña del usuario
@@ -225,7 +226,7 @@ def reservar_viaje(request, viaje_id):
             tipo="cupo_reservado",
         )
 
-    return redirect('homePasajero')
+    return redirect(reverse('homePasajero'))
 
 #Función que permite a un pasajero cancelar una reserva de un viaje
 @login_required
@@ -235,7 +236,7 @@ def cancelar_reserva(request, viaje_id):
         viaje.pasajeros.remove(request.user)
         viaje.cupos += 1
         viaje.save()
-    return redirect('homePasajero')
+    return redirect(reverse('homePasajero'))
 
 #Función que permite al conductor eliminar un viaje
 @login_required
@@ -254,7 +255,7 @@ def modificar_viaje(request, viaje_id):
         viaje.hora = request.POST.get('hora', viaje.hora)
         viaje.cupos = request.POST.get('cupos', viaje.cupos)
         viaje.save()
-        return redirect('destinoConductor')
+        return redirect(reverse('destinoConductor'))
     return render(request, 'VistaModificarViaje.html', {'viaje': viaje})
 
 #Path que renderiza la vista de registro
@@ -352,7 +353,7 @@ def ver_alertas(request):
     for alerta in alertas:
         alertas_data.append({
             'id': alerta.id,
-            'tutlo':alerta.titulo,
+            'titulo': alerta.titulo, 
             'mensaje': alerta.mensaje,
             'fecha_creacion': alerta.fecha_creacion.strftime('%Y-%m-%d %H:%M:%S'),
             'leida': alerta.leida,

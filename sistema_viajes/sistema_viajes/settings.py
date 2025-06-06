@@ -1,5 +1,16 @@
 import os
 from pathlib import Path
+# Cargar variables de entorno desde .env
+try:
+    from dotenv import load_dotenv
+    # Busca el archivo .env en la carpeta parent (fuera de sistema_viajes)
+    env_path = Path(__file__).resolve().parent.parent.parent / '.env'
+    load_dotenv(env_path)
+    print("Variables de entorno cargadas desde:", env_path)
+except ImportError:
+    print("python-dotenv no está instalado, usando variables de entorno del sistema")
+except Exception as e:
+    print(f"Error al cargar .env: {e}")
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -8,12 +19,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-dh*%03&o%nmw=rj6jd5vewgsk(a@-pa3p#%v#b(ejxwe3yzp4-'
+SECRET_KEY = os.environ.get('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = ['192.168.1.4', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = ['inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net', 
+                 'localhost', 
+                 '127.0.0.1']
 
 
 # Application definition
@@ -64,11 +77,14 @@ WSGI_APPLICATION = 'sistema_viajes.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'YoTeLlevo',
-        'USER': 'root',
-        'PASSWORD': 'dodopro12345',
-        'HOST': 'localhost',
-        'PORT': '3306',
+        'NAME': os.environ.get('DB_NAME'),
+        'USER': os.environ.get('DB_USER'),
+        'PASSWORD': os.environ.get('DB_PASSWORD'),  # Usa el valor real de tu BASE DE DATOS AZURE CREDENCIALES.txt
+        'HOST': os.environ.get('DB_HOST'),
+        'PORT': os.environ.get('DB_PORT'),
+        'OPTIONS': {
+            'ssl': {'ssl-mode': 'required'}
+        }
     }
 }
 
@@ -106,6 +122,28 @@ USE_TZ = True
 
 STATIC_URL = 'sistema_viajes/static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+if not DEBUG:
+    INSTALLED_APPS += ['storages']
+    AZURE_ACCOUNT_NAME = os.environ.get('AZURE_ACCOUNT_NAME')
+    AZURE_ACCOUNT_KEY = os.environ.get('AZURE_ACCOUNT_KEY')
+    
+    if AZURE_ACCOUNT_NAME and AZURE_ACCOUNT_KEY:
+        AZURE_CUSTOM_DOMAIN = f'{AZURE_ACCOUNT_NAME}.blob.core.windows.net'
+        
+        # Configuración para archivos estáticos
+        STATICFILES_STORAGE = 'storages.backends.azure_storage.AzureStorage'
+        AZURE_CONTAINER = 'static'
+        STATIC_URL = f'https://{AZURE_CUSTOM_DOMAIN}/{AZURE_CONTAINER}/'
+        
+        # Configuración para archivos de medios
+        DEFAULT_FILE_STORAGE = 'storages.backends.azure_storage.AzureStorage'
+        AZURE_MEDIA_CONTAINER = 'media'
+        MEDIA_URL = f'https://{AZURE_CUSTOM_DOMAIN}/{AZURE_MEDIA_CONTAINER}/'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
@@ -114,4 +152,38 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Authentication settings
 AUTH_USER_MODEL = 'usuarios.Usuario' # Modelo de usuario personalizado
-LOGIN_URL = ''  # URL a la que se redirige si el usuario no está autenticado
+LOGIN_URL = 'VistaInicioDeSesion'  # URL a la que se redirige si el usuario no está autenticado
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'level': 'INFO',
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': 'INFO',
+        },
+        'usuarios': {
+            'handlers': ['console'],
+            'level': 'INFO',
+        },
+    },
+}
+
+# Al final de settings.py para ayudar en la depuración
+print(f"DEBUG: {DEBUG}")
+print(f"ALLOWED_HOSTS: {ALLOWED_HOSTS}")
+print(f"DB_HOST: {os.environ.get('DB_HOST')}")
+# Quitar estos prints en producción
