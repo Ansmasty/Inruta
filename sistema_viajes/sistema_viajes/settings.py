@@ -43,12 +43,15 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # Añadir después del SecurityMiddleware
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django.middleware.gzip.GZipMiddleware',  # Añadir para compresión
+    'usuarios.middleware.ErrorHandlingMiddleware', 
 ]
 
 ROOT_URLCONF = 'sistema_viajes.urls'
@@ -120,19 +123,24 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
+# Configuración base para archivos estáticos y media
 STATIC_URL = 'sistema_viajes/static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
+# Si estás en producción (DEBUG=False), usa Azure Storage
 if not DEBUG:
-    INSTALLED_APPS += ['storages']
+    # Verificar que tenemos las credenciales necesarias
     AZURE_ACCOUNT_NAME = os.environ.get('AZURE_ACCOUNT_NAME')
     AZURE_ACCOUNT_KEY = os.environ.get('AZURE_ACCOUNT_KEY')
     
     if AZURE_ACCOUNT_NAME and AZURE_ACCOUNT_KEY:
+        # Añadir django-storages a las aplicaciones instaladas
+        INSTALLED_APPS += ['storages']
+        
+        # Dominio personalizado de Azure Storage
         AZURE_CUSTOM_DOMAIN = f'{AZURE_ACCOUNT_NAME}.blob.core.windows.net'
         
         # Configuración para archivos estáticos
@@ -140,10 +148,35 @@ if not DEBUG:
         AZURE_CONTAINER = 'static'
         STATIC_URL = f'https://{AZURE_CUSTOM_DOMAIN}/{AZURE_CONTAINER}/'
         
-        # Configuración para archivos de medios
+        # Configuración para archivos media
         DEFAULT_FILE_STORAGE = 'storages.backends.azure_storage.AzureStorage'
         AZURE_MEDIA_CONTAINER = 'media'
         MEDIA_URL = f'https://{AZURE_CUSTOM_DOMAIN}/{AZURE_MEDIA_CONTAINER}/'
+        
+        # Configuración de seguridad y caché
+        AZURE_BLOB_MAX_MEMORY_SIZE = 2*1024*1024
+        AZURE_OVERWRITE_FILES = True
+    
+
+# Configuraciones de seguridad para producción
+if not DEBUG:
+    # HTTPS/SSL
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000  # 1 año
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    
+    # Opciones de seguridad para cookies
+    SESSION_COOKIE_HTTPONLY = True
+    CSRF_COOKIE_HTTPONLY = True
+    
+    # Opciones de seguridad para contenido
+    X_FRAME_OPTIONS = 'DENY'
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_BROWSER_XSS_FILTER = True
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
@@ -154,6 +187,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'usuarios.Usuario' # Modelo de usuario personalizado
 LOGIN_URL = 'VistaInicioDeSesion'  # URL a la que se redirige si el usuario no está autenticado
 
+# Mejorar los logs para Azure
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -169,15 +203,28 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'verbose',
         },
+        'file': {
+            'level': 'INFO',
+            'class': 'logging.FileHandler',
+            'filename': os.path.join(BASE_DIR, '../logs/django.log'),
+            'formatter': 'verbose',
+        },
     },
     'loggers': {
         'django': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'INFO',
+            'propagate': True,
         },
         'usuarios': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'INFO',
+            'propagate': True,
+        },
+        'django.request': {
+            'handlers': ['console', 'file'],
+            'level': 'WARNING',
+            'propagate': False,
         },
     },
 }
