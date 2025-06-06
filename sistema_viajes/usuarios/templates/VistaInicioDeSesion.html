@@ -47,7 +47,7 @@
             justify-content: center;
             box-shadow: 0 8px 40px 0 rgba(0,0,0,0.45), 0 2px 16px 0 rgba(0,0,0,0.18);
             border: 2.5px solid #010101;
-            color: #fefefe;
+            color: #fcfcfc;
             transition: transform 0.5s cubic-bezier(.77,0,.18,1), opacity 0.5s, box-shador 0.4s;
             transform: translateX(0);
             box-shadow: 0 0 40px 0 rgba(0,0,0,0.2);
@@ -139,10 +139,11 @@
                         <input type="text" placeholder="Usuario" id="idusername" name="username" required>
                         <i class='bx bxs-user'></i>
                     </div>
-                    <div class="input-box">
-                        <input type="password" placeholder="Contraseña" id="id_password" name="password" required>
-                        <i class='bx bxs-lock'></i>
-                    </div>  
+                    <div class="input-box" style="position: relative;">
+                        <input type="password" placeholder="Contraseña" id="id_password" name="password" required style="padding-left: 16px; padding-right: 70px;">
+                        <i class='bx bxs-lock' style="position: absolute; right: 18px; top: 50%; transform: translateY(-50%);"></i>
+                        <i class='bx bx-show toggle-password' style="position: absolute; right: 48px; top: 50%; transform: translateY(-50%); cursor: pointer;"></i>
+                    </div>
                     <div class="input-box">
                         <select name="tipo_usuario" id="tipo-usuario" title="La opcion se puede cambiar cada vez que inicies sesion" required>
                             <option value="" disabled selected>¿Como deseas iniciar sesión?</option>
@@ -164,7 +165,7 @@
                 </form>
                 <footer class="mt-4">
                     <div style="width: 100%; display: flex; flex-direction: column; align-items: center; margin-bottom: 24px;">
-                        <img src="{% static 'images/bug2.png' %}" alt="Logo BugBuster" style="max-width: 120px; height: auto;">
+                        <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="Logo BugBuster" style="max-width: 200px; height: auto;">
                         <p style="font-family: 'Roboto', sans-serif; margin-top: 8px; color: #000000; font-size: 1rem;">Desarrollado por Bugbuster Team ©</p>
                     </div>
                 </footer>
@@ -206,13 +207,15 @@
                         </select>
                         <i class='bx bxs-building'></i>
                     </div>
-                    <div class="input-box">
-                        <input type="password" id="contraseña-registro" name="password" placeholder="Contraseña" required>
-                        <i class="bx bxs-lock"></i>
+                    <div class="input-box" style="position: relative;">
+                        <input type="password" id="contraseña-registro" name="password" placeholder="Contraseña" required style="padding-right: 70px;">
+                        <i class="bx bxs-lock" style="position: absolute; right: 18px; top: 50%; transform: translateY(-50%);"></i>
+                        <i class="bx bx-show toggle-password" style="position: absolute; right: 48px; top: 50%; transform: translateY(-50%); cursor: pointer;"></i>
                     </div>
-                    <div class="input-box">
-                        <input type="password" id="confirmar-contraseña" name="password2" placeholder="Confirmar Contraseña" required>
-                        <i class="bx bxs-lock"></i>
+                    <div class="input-box" style="position: relative;">
+                        <input type="password" id="confirmar-contraseña" name="password2" placeholder="Confirmar Contraseña" required style="padding-right: 70px;">
+                        <i class="bx bxs-lock" style="position: absolute; right: 18px; top: 50%; transform: translateY(-50%);"></i>
+                        <i class="bx bx-show toggle-password" style="position: absolute; right: 48px; top: 50%; transform: translateY(-50%); cursor: pointer;"></i>
                     </div>
                     <div class="terminos-check">
                         <label><input type="checkbox" required> Acepto los <a href="#" id="terminos-link">Terminos de uso y Condiciones</a></label>
@@ -239,29 +242,26 @@
             <h1 style="font-family: 'Montserrat', sans-serif; font-size: 2.2rem; font-weight: 700; color: #fff; margin-bottom: 8px; text-align: center;">
                 ¡Bienvenido a InRuta!
             </h1>
-            <!-- Subtítulo -->
-            <p style="font-family: 'Roboto', sans-serif; font-size: 1.1rem; color: #f8f9fa; margin-bottom: 24px; text-align: center;">
-                Tu plataforma para compartir viajes de forma segura y cómoda.
-            </p>
+
             <!-- Contenido para registro -->
             <div class="overlay-content" id="overlay-content-registro">
                 <h5>¿No tienes cuenta? Registrate</h5>
-                <button class="btn btn-dark" id="mostrar-registro-overlay" style="margin-bottom: 16px;">Registrarse</button>
+                <button class="btn btn-dark" id="mostrar-registro-overlay" style="margin-bottom: 10px;">Registrarse</button>
             </div>
             <!-- Contenido para inicio de sesión -->
             <div class="overlay-content" id="overlay-content-login" style="display:none;">
                 <h5>¿Ya tienes cuenta? Ingresa</h5>
-                <button class="btn btn-dark" id="mostrar-login-overlay" style="margin-bottom: 16px;">Iniciar sesión</button>
+                <button class="btn btn-dark" id="mostrar-login-overlay" style="margin-bottom: 10px;">Iniciar sesión</button>
             </div>
             <!-- Carrusel de frases -->
             <div id="frases-carrusel" style="width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px;">
                 <span id="frase-actual" style="font-size: 1rem; color: #fff; text-align: center; width: 100%;"></span>
             </div>
             <!-- Imagen como footer del overlay -->
-            <div style="width: 100%; height: 40%; display: flex; flex-direction: column; align-items: center; margin-top: 1%; padding-top: 1px; background-color: rgb(253, 240, 240);">
-                <img src="{% static 'images/inacap-logo.png' %}" alt="Logo Inacap" style="max-width: 180px; height: auto;">
-                <p style="font-family: 'Roboto', sans-serif; margin-top: 1%; color: #000000; font-size: 1rem; font-family: 'Roboto', sans-serif;">Hecho por y para estudiantes</p>
-            </div>
+            <footer style="width: 100%; height: 20%; display: flex; flex-direction: column; align-items: center; background: #fff; padding: 1px 10 1px 0;">
+                <img src="{% static 'images/inacap-logo.png' %}" alt="Logo Inacap" style="max-width: 120px; height: auto; margin-bottom: 1px;">
+                <p style="font-family: 'Roboto', sans-serif; color: #000; font-size: 1rem; margin: 0;">Hecho por y para estudiantes</p>
+            </footer>
         </div>
 
     <!-- Modales de términos y privacidad -->
