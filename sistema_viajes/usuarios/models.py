@@ -40,3 +40,20 @@ class Viaje(models.Model):
     conductor = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='viajes_conducidos')
     pasajeros = models.ManyToManyField(Usuario, related_name='viajes_como_pasajero', null=True, blank=True)
     activo = models.BooleanField(default=True)
+
+class Alerta(models.Model):
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='alertas')
+    titulo = models.CharField(max_length=100)
+    mensaje = models.TextField()
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    leida = models.BooleanField(default=False)
+    viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='alertas', null=True, blank=True)
+    tipo = models.CharField(max_length=50, choices=[
+        ('nuevo_viaje', 'Nuevo Viaje'),
+        ('viaje_activado', 'Viaje Activado'),
+        ('viaje_desactivado', 'Viaje Desactivado'),
+        ('cupo_reservado', 'Cupo Reservado'),
+        ('sistema', 'Alerta del Sistema')
+    ])
+    class Meta:
+        ordering = ['-fecha_creacion']
