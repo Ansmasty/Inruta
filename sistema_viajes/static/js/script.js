@@ -30,4 +30,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
-        // Menú lateral Bootstrap
+
+document.addEventListener('DOMContentLoaded', function() {
+    const avatarHeader = document.getElementById('avatar-header-img');
+    const savedImage = localStorage.getItem('avatarImage');
+    if (avatarHeader && savedImage) {
+        avatarHeader.src = savedImage;
+    }
+});
