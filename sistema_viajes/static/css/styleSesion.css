@@ -8,14 +8,17 @@
 }
 
 body {
+    min-height: 100vh;
+    background: linear-gradient(120deg, #f7f8fa 0%, #abacac 100%);
+    /* Alternativamente, solo: background: #f7f8fa; */
     display: flex;
     justify-content: center;
-    min-height: 100vh;
-    background: url('../images/Leonardo_Phoenix_The_image_should_feature_a_city_at_night_with_3.jpg');
-    background-size: cover;
-    background-position: center;
-    padding-top: 30px;
+    align-items: center;
+    overflow-x: hidden;
+    overflow-y: hidden;
+    padding-top: 10px;
 }
+
 
 body::before {
     content: '';
@@ -35,9 +38,12 @@ body::before {
 }
 .wrapper {
     width: 100%;
-    max-width: 450px;
+    max-width: 500px;
     height: 100%;
-    background-color: black;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background-color: rgb(255, 255, 255);
     border: 2px solid rgb(255, 255, 255);
     color: rgb(255, 0, 0);
     border-radius: 10px;
@@ -52,43 +58,60 @@ body::before {
 .input-box {
     position: relative;
     width: 100%;
-    height: 50px;
+    height: 45px;
     margin: 20px 0;
+    color: black;
 }
 
 .input-box input {
     width: 100%;
     height: 100%;
-    background: transparent;
+    background: rgb(228, 228, 228);
     border: none;
     outline: none;
-    border: 2px solid #ffffff;
-    border-radius: 40px;
+    border: 1px solid #030303;
+    border-radius: 8px;
     font-size: 14px;
-    color: #fff;
+    color: #030303;
     padding: 15px 45px 15px 20px;
+    padding-right: 44px; /* Espacio para el icono */
+}
+.input-box .bx-show, 
+.input-box .bx-hide {
+    position: absolute;
+    right: 18px; /* Más a la derecha */
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    font-size: 1.3em;
+}
+.input-box .bxs-lock {
+    right: 44px; /* Ajusta si tienes el candado también */
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
 }
 
 .input-box select {
     width: 100%;
     height: 100%;
-    background: transparent;
+    background: rgb(228, 228, 228);
     border: none;
     outline: none;
-    border: 2px solid #ffffff;
-    border-radius: 40px;
+    border: 1px solid #010101;
+    border-radius: 8px;
     font-size: 14px;
-    color: #fff;
-    padding: 15px 45px 15px 20px;
+    color: #080808;
+    padding: 10px 45px 15px 20px;
 }
 
 .input-box .option-usuario {
     width: 100%;
     height: 100%;
-    background: transparent;
+    background: rgb(228, 228, 228);
     border: none;
     outline: none;
-    border: 2px solid #ffffff;
+    border: 2px solid #040404;
     border-radius: 40px;
     font-size: 14px;
     color: #080808;
@@ -96,7 +119,7 @@ body::before {
 }
 
 .input-box input::placeholder {
-    color: #fafafa;
+    color: #000000;
     font-size: 16px;
 }
 
@@ -106,7 +129,7 @@ body::before {
     top: 50%;
     transform: translateY(-50%);
     font-size: 18px;
-    color: #ffffff;
+    color: #0a0a0a;
 }
 
 .recuerda-olvida {
@@ -116,7 +139,7 @@ body::before {
 }
 
 .recuerda-olvida a {
-    color: #ffffff;
+    color: #010101;
     font-weight: 600;
 }
 
@@ -138,16 +161,16 @@ body::before {
 .wrapper .boton {
     width: 100%;
     height: 40px;
-    background: rgb(255, 3, 3);
+    background: rgb(50, 50, 50);
     border: none;
     outline: none;
-    border-radius: 40px;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+    border-radius: 10px;
+    box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
     cursor: pointer;
     font-size: 14px;
-    color: #ffffff;
+    color: #fbfbfb;
     font-weight: 600;
-    margin-top: 5px;
+    margin-top: 2px;
 }
 
 .wrapper .link-registro {
@@ -217,7 +240,7 @@ body::before {
 }
 
 #terminos-link {
-    color: #ffffff;
+    color: #000000;
     font-weight: 12.5px;
     margin-top: auto;
 }
@@ -227,7 +250,7 @@ body::before {
 }
 
 #privacidad-link {
-    color: #ffffff;
+    color: #000000;
     font-weight: 12.5px;
     margin-top: auto;
 }

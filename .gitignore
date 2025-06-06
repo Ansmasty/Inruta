@@ -68,9 +68,12 @@ PublishProfiles/
 *.userosscache
 *.sln.docstates
 .vs/
+<<<<<<< HEAD
 .azure/
 logs/
 *.deployment
+=======
+>>>>>>> d222b72305920ed586a6e718d12babab823d4c30
 
 # Archivos de dependencias
 /node_modules
@@ -81,6 +84,18 @@ logs/
 .coverage
 htmlcov/
 
+<<<<<<< HEAD
+=======
+# Archivos de migración específicos (opcional)
+# */migrations/*.py
+# !*/migrations/__init__.py
+
+# Archivos de seguridad
+*.pem
+*.key
+*.cert
+
+>>>>>>> d222b72305920ed586a6e718d12babab823d4c30
 # Cachés y directorios temporales
 .pytest_cache/
 .cache/
@@ -89,8 +104,12 @@ tmp/
 
 # Configuración de despliegue específica
 web.config.local
+<<<<<<< HEAD
 web.config.development
 
 # Bases de datos locales
 *.sqlite3
 *.db
+=======
+web.config.development
+>>>>>>> d222b72305920ed586a6e718d12babab823d4c30

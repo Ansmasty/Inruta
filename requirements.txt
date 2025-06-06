@@ -1,1 +1,13 @@
+<<<<<<< HEAD
 Django==5.0mysqlclient==2.2.1python-dotenv==1.0.0pillow>=10.0.0,<11.0.0django-storages==1.14azure-storage-blob==12.17.0whitenoise==6.5.0gunicorn==21.2.0
+=======
+Django==5.0
+mysqlclient==2.2.1
+python-dotenv==1.0.0
+pillow==10.0.0
+django-storages==1.14
+azure-storage-blob==12.17.0
+whitenoise==6.5.0
+gunicorn==21.2.0
+python-dotenv==1.0.0
+>>>>>>> d222b72305920ed586a6e718d12babab823d4c30

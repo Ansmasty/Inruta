@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required 
-from .models import Usuario, Viaje
+from .models import Usuario, Viaje, Alerta
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 from django.db import IntegrityError
@@ -12,6 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.db.models import Q
 import json
 from django.contrib import messages
+from django.urls import reverse
 
 #Función que permite el inicio de sesión de un usuario, obteniendo el token de la sesión
 
@@ -65,7 +66,17 @@ def RegistrarViaje(request):
         try:
             viaje = Viaje.objects.create(origen=origen, destino=destino, hora=str(hora), cupos=cupos, conductor_id=conductor.id)
 
-            return redirect(vista_destinos)
+            usuarios_pasajeros = Usuario.objects.exclude(id=conductor.id)
+            for usuario in usuarios_pasajeros:
+                Alerta.objects.create(
+                    usuario=usuario,
+                    titulo="Nuevo viaje disponible",
+                    mensaje=f"Un nuevo viaje desde {origen} hacia {destino} a las {hora}, ha sido registrado por {conductor.nombre_completo}.",
+                    viaje=viaje,
+                    tipo="nuevo_viaje"                    
+                )
+
+            return redirect(reverse('vista_destinos'))
         except IntegrityError as e:
             print(f"Error al registrar el viaje: {e}")
             return render(request, 'VistaConductor.html', {'error': 'Error al registrar el viaje'})
@@ -83,28 +94,29 @@ def RegistrarUsuario(request):
         password = request.POST.get('password')
         confirmar_password = request.POST.get('password2')
 
-        if not email.endswith('@inacapmail.cl'):
-            return render(request, 'VistaRegistro.html', {'error': 'El tipo correo electronico debe ser de INACAP.cl'})
+        # Si la petición es AJAX, responde con JSON
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            if not email.endswith('@inacapmail.cl'):
+                return JsonResponse({'success': False, 'message': 'El tipo correo electronico debe ser de INACAP.cl'})
+            if Usuario.objects.filter(email=email).exists():
+                return JsonResponse({'success': False, 'message': 'El correo electrónico ya está registrado'})
+            if password != confirmar_password:
+                return JsonResponse({'success': False, 'message': 'Las contraseñas no coinciden'})
+            if Usuario.objects.filter(username=username).exists():
+                return JsonResponse({'success': False, 'message': 'El nombre de usuario ya está registrado'})
 
-        if Usuario.objects.filter(email=email).exists():
-            return render(request, 'VistaRegistro.html', {'error': 'El correo electrónico ya está registrado'})
-        
-        if password != confirmar_password:
-            return render(request, 'VistaRegistro.html', {'error': 'Las contraseñas no coinciden'})
+            user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
+            return JsonResponse({'success': True})
 
-        if Usuario.objects.filter(username=username).exists():
-            return render(request, 'VistaRegistro.html', {'error': 'El nombre de usuario ya está registrado'})
-
-        user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
         return redirect('VistaInicioDeSesion')
 
-    return render(request, 'VistaRegistro.html')
+    return render(request, 'VistaInicioDeSesion.html')
 
 @login_required
 def CerrarSesion(request):
     if request.method == 'POST':
         logout(request)
-        return redirect('VistaInicioDeSesion')
+        return redirect(reverse('VistaInicioDeSesion'))
     else:
         csrf_token = get_token(request)
         return render(request, 'VistaPerfilUsuarioConductor.html', {'csrf_token': csrf_token})
@@ -151,7 +163,7 @@ def editar_usuario_conductor(request):
             user.telefono = telefono
 
         user.save()
-        return redirect('perfilUsuarioConductor')
+        return redirect(reverse('perfilUsuarioConductor'))
     return render(request, 'VistaPerfilUsuarioConductor.html')
 
 #Función que permite editar un usuario pasajero
@@ -173,7 +185,7 @@ def editar_usuario_pasajero(request):
         if telefono:
             user.telefono = telefono
         user.save()
-        return redirect('perfilUsuarioPasajero')
+        return redirect(reverse('perfilUsuarioPasajero'))
     return render(request, 'VistaPerfilUsuarioPasajero.html')
 
 #Función que permite cambiar la contraseña del usuario
@@ -205,7 +217,16 @@ def reservar_viaje(request, viaje_id):
         viaje.pasajeros.add(request.user)
         viaje.cupos -= 1
         viaje.save()
-    return redirect('homePasajero')
+
+        Alerta.objects.create(
+            usuario=viaje.conductor,
+            titulo="Cupo reservado",
+            mensaje=f"{request.user.nombre_completo} ha reservado un cupo en tu viaje a {viaje.destino}.",
+            viaje=viaje,
+            tipo="cupo_reservado",
+        )
+
+    return redirect(reverse('homePasajero'))
 
 #Función que permite a un pasajero cancelar una reserva de un viaje
 @login_required
@@ -215,7 +236,7 @@ def cancelar_reserva(request, viaje_id):
         viaje.pasajeros.remove(request.user)
         viaje.cupos += 1
         viaje.save()
-    return redirect('homePasajero')
+    return redirect(reverse('homePasajero'))
 
 #Función que permite al conductor eliminar un viaje
 @login_required
@@ -234,12 +255,12 @@ def modificar_viaje(request, viaje_id):
         viaje.hora = request.POST.get('hora', viaje.hora)
         viaje.cupos = request.POST.get('cupos', viaje.cupos)
         viaje.save()
-        return redirect('destinoConductor')
+        return redirect(reverse('destinoConductor'))
     return render(request, 'VistaModificarViaje.html', {'viaje': viaje})
 
 #Path que renderiza la vista de registro
 def registro(request):
-    return render(request, 'VistaRegistro.html')
+    return render(request, 'VistaInicioDeSesion.html')
 
 #Path que renderiza la vista de inicio de sesión
 def vista_login(request):
@@ -303,8 +324,52 @@ def activar_viaje(request, viaje_id):
     try:
         viaje = Viaje.objects.get(id=viaje_id, conductor=request.user)
         data = json.loads(request.body)
-        viaje.activo = data['activo']
+        nuevo_estado = data['activo']
+        viaje.activo = nuevo_estado
         viaje.save()
+
+        #Si el viaje se activa, se envían alertas a los pasajeros
+        if nuevo_estado:
+            usuarios_pasajeros = Usuario.objects.exclude(id=request.user.id)
+            for usuario in usuarios_pasajeros:
+                Alerta.objects.create(
+                    usuario=usuario,
+                    titulo="Viaje activado",
+                    mensaje=f"El viaje con destino a {viaje.destino} desde {viaje.origen} a las {viaje.hora} ha sido activado.",
+                    viaje=viaje,
+                    tipo="viaje_activado"
+                )
         return JsonResponse({'status': 'success'})
     except Viaje.DoesNotExist:
         return JsonResponse({'status': 'error', 'message': 'Viaje no encontrado'}, status=404)
+    
+@login_required
+def ver_alertas(request):
+    alertas = Alerta.objects.filter(usuario=request.user).order_by('-fecha_creacion')
+
+    alertas_no_leidas_count = alertas.filter(leida=False).count()
+    
+    alertas_data = []
+    for alerta in alertas:
+        alertas_data.append({
+            'id': alerta.id,
+            'titulo': alerta.titulo, 
+            'mensaje': alerta.mensaje,
+            'fecha_creacion': alerta.fecha_creacion.strftime('%Y-%m-%d %H:%M:%S'),
+            'leida': alerta.leida,
+            'tipo': alerta.tipo
+        })
+
+        if not alerta.leida:
+            alerta.leida = True
+            alerta.save()
+
+    return JsonResponse({
+        'alertas': alertas_data,
+        'no_leidas_count': alertas_no_leidas_count
+    })
+
+@login_required
+def contar_alertas_no_leidas(request):
+    alertas_no_leidas_count = Alerta.objects.filter(usuario=request.user, leida=False).count()
+    return JsonResponse({'no_leidas_count': alertas_no_leidas_count})
