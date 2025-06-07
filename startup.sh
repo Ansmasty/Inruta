@@ -1,40 +1,52 @@
 #!/bin/bash
 
-cd /home/site/wwwroot/
+echo "Iniciando script de startup en $(date)"
 
-# Activar entorno virtual si existe
-if [ -d "/home/site/wwwroot/env" ]; then
-  source /home/site/wwwroot/env/bin/activate
+# Configurar rutas correctamente
+SITE_ROOT="/home/site/wwwroot"
+cd $SITE_ROOT
+
+# Activar entorno virtual o crear uno si no existe
+if [ ! -d "$SITE_ROOT/antenv" ]; then
+    echo "Creando nuevo entorno virtual en antenv..."
+    python -m venv antenv
 fi
 
-# Instalar dependencias
-pip install -r requirements.txt
+echo "Activando entorno virtual..."
+source $SITE_ROOT/antenv/bin/activate
 
-# Ejecutar migraciones
-python InRuta/sistema_viajes/manage.py migrate --noinput
+# Instalar dependencias del sistema (solo si tienes permisos)
+if command -v apt-get &> /dev/null; then
+    echo "Instalando dependencias del sistema..."
+    apt-get update
+    apt-get install -y python3-dev default-libmysqlclient-dev build-essential \
+                      libjpeg-dev libpng-dev libtiff-dev \
+                      libfreetype6-dev libwebp-dev libopenjp2-7-dev \
+                      zlib1g-dev
+else
+    echo "No se pueden instalar dependencias del sistema (no hay apt-get o no hay permisos)"
+fi
 
-# Recolectar archivos estáticos
-python InRuta/sistema_viajes/manage.py collectstatic --noinput
-
-# Iniciar Gunicorn
-cd InRuta/sistema_viajes/
-gunicorn sistema_viajes.wsgi:application --bind=0.0.0.0:8000
-
-apt-get update
-apt-get install -y python3-dev default-libmysqlclient-dev build-essential \
-                   libjpeg-dev libpng-dev libtiff-dev \
-                   libfreetype6-dev libwebp-dev libopenjp2-7-dev \
-                   zlib1g-dev
-
-# Navegar al directorio del proyecto
-cd /home/site/wwwroot
+# Instalar o actualizar pip
+echo "Actualizando pip..."
+pip install --upgrade pip
 
 # Instalar dependencias de Python
+echo "Instalando dependencias de Python..."
 pip install -r requirements.txt
 
-# Realizar migraciones de la base de datos
-cd InRuta/sistema_viajes
-python manage.py migrate
+# Configuración de Django
+echo "Configurando Django..."
+cd $SITE_ROOT/sistema_viajes
 
-# Recopilar archivos estáticos
+# Ejecutar migraciones
+echo "Ejecutando migraciones..."
+python manage.py migrate --noinput
+
+# Recolectar archivos estáticos
+echo "Recolectando archivos estáticos..."
 python manage.py collectstatic --noinput
+
+# Iniciar Gunicorn
+echo "Iniciando Gunicorn en $(date)..."
+gunicorn sistema_viajes.wsgi:application --bind=0.0.0.0:8000 --timeout=600 --workers=2
