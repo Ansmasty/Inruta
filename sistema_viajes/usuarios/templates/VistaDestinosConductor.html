@@ -30,20 +30,61 @@
         .shadow-card {
             box-shadow: 0 8px 32px 0 rgba(60,60,60,0.12);
         }
+        #alertas-dropdown {
+        box-shadow: 0 8px 32px 0 rgba(60,60,60,0.18);
+        border-radius: 16px;
+        border: 1px solid #e9ecef;
+        z-index: 1055;
+        }
+        #alertas-dropdown .dropdown-header {
+        font-size: 1.1rem;
+        }
+        #alertas-dropdown .btn-close, #cerrar-alertas {
+        opacity: 0.7;
+        transition: opacity 0.2s;
+        }
+        #alertas-dropdown .btn-close:hover, #cerrar-alertas:hover {
+        opacity: 1;
+        }
     </style>
 </head>
 <body>
-    <div class="container-fluid min-vh-100 d-flex flex-column align-items-center p-0">
-        <!-- Header -->
-        <div class="w-100 bg-white d-flex align-items-center justify-content-between px-4 py-3 shadow-card" style="max-width: 900px;">
-            <button class="btn btn-outline-secondary me-2" id="menu-toggle" title="Menú Usuario" data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
-                <i class='bx bx-menu'></i>
-            </button>
-            <h1 class="h4 m-0 fw-bold text-danger">Mis Destinos</h1>
-            <button class="btn btn-light position-relative" id="notificaciones-btn" title="Notificaciones (En Construcción)">
+<div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0">
+    <!-- Header -->
+    <div class="w-100 bg-white d-flex align-items-center px-4 py-3 shadow-card" style="max-width: 900px;">
+    <button class="btn btn-outline-secondary me-2" id="menu-toggle" title="Menú Usuario"
+        data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
+        <i class='bx bx-menu'></i>
+    </button>
+    <h1 class="h4 m-0 fw-bold text-danger flex-grow-1 text-center">Mis Destinos</h1>
+    <div class="d-flex align-items-center gap-2 ms-auto position-relative">
+        <!-- Notificaciones y panel juntos -->
+        <div class="position-relative">
+            <button class="btn btn-light position-relative" id="notificaciones-btn" title="Notificaciones">
                 <i class='bx bx-bell'></i>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
             </button>
+            <div class="dropdown-menu p-0 border-0 shadow" id="alertas-dropdown"
+                style="min-width: 280px; border-radius: 16px; top: 48px; right: 0; position: absolute; display: none;">
+                <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
+                    <h5 class="dropdown-header p-0 m-0 fw-semibold text-dark">Notificaciones</h5>
+                    <button class="btn btn-sm btn-light border-0" id="cerrar-alertas" style="font-size: 1.2rem;">
+                        <i class="bx bx-x"></i>
+                    </button>
+                </div>
+                <div class="alertas-body text-center text-secondary py-4" id="alertas-body" style="font-size: 1rem;">
+                    <div class="alertas-loading">No tienes notificaciones</div>
+                </div>
+            </div>
         </div>
+        <!-- Perfil -->
+        <a href="{% url 'perfilUsuarioConductor' %}" class="d-inline-block ms-2" title="Ver Perfil">
+            <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil"
+                class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
+        </a>
+    </div>
+</div>
+    
 
         <!-- Menú lateral Bootstrap -->
         <div class="offcanvas offcanvas-start" tabindex="-1" id="menuLateral" aria-labelledby="menuLateralLabel">
@@ -303,6 +344,7 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
 <script src="{% static 'js/script.js'%}"></script>
+<script src="{% static 'js/scriptAlertas.js'%}" ></script>
 
 
 <script>

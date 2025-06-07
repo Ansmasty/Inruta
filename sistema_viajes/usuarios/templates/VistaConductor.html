@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="{% static 'css/styleAlertas.css' %}">
     <style>
         body {
-            background: linear-gradient(120deg, #f7f8fa 0%, #e9ecef 100%);
+            background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
         }
         .bg-red {
             background-color: #dc3545 !important;
@@ -56,18 +56,32 @@
 </head>
 <body>
 <div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0">
-        <!-- Header -->
+    <!-- Header -->
     <div class="w-100 bg-white d-flex align-items-center px-4 py-3 shadow-card" style="max-width: 900px;">
         <button class="btn btn-outline-secondary me-2" id="menu-toggle" title="Menú Usuario"
             data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
             <i class='bx bx-menu'></i>
         </button>
         <h1 class="h4 m-0 fw-bold text-danger flex-grow-1 text-center">Registrar mi Destino</h1>
-        <div class="d-flex align-items-center gap-2 ms-auto">
+        <div class="d-flex align-items-center gap-2 ms-auto position-relative">
+            <!-- Notificaciones -->
             <button class="btn btn-light position-relative" id="notificaciones-btn" title="Notificaciones">
                 <i class='bx bx-bell'></i>
                 <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
             </button>
+            <!-- Panel de notificaciones -->
+            <div class="dropdown-menu p-0 border-0 shadow" id="alertas-dropdown" style="min-width: 280px; border-radius: 16px; top: 48px; right: 0; position: absolute; display: none;">
+                <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
+                    <h5 class="dropdown-header p-0 m-0 fw-semibold text-dark">Notificaciones</h5>
+                    <button class="btn btn-sm btn-light border-0" id="cerrar-alertas" style="font-size: 1.2rem;">
+                        <i class="bx bx-x"></i>
+                    </button>
+                </div>
+                <div class="alertas-body text-center text-secondary py-4" id="alertas-body" style="font-size: 1rem;">
+                    <div class="alertas-loading">No tienes notificaciones</div>
+                </div>
+            </div>
+            <!-- Perfil -->
             <a href="{% url 'perfilUsuarioConductor' %}" class="d-inline-block ms-2" title="Ver Perfil">
                 <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil" class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
             </a>
