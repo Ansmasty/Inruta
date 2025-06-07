@@ -70,7 +70,6 @@ PublishProfiles/
 .vs/
 .azure/
 logs/
-*.deployment
 
 # Archivos de dependencias
 /node_modules
