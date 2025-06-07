@@ -2,6 +2,15 @@
 from .settings import *
 
 DEBUG = False
+ALLOWED_HOSTS = ['inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net']
+
+
+if 'django.middleware.gzip.GZipMiddleware' in MIDDLEWARE:
+    MIDDLEWARE.remove('django.middleware.gzip.GZipMiddleware')
+
+
+STATIC_URL = '/static/'
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedStaticFilesStorage'
 
 # Logging para Azure
 LOGGING = {
@@ -32,6 +41,3 @@ SECURE_HSTS_PRELOAD = True
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
-
-# Middleware de compresión
-MIDDLEWARE.insert(1, 'django.middleware.gzip.GZipMiddleware')
