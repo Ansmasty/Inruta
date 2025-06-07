@@ -38,3 +38,15 @@ document.addEventListener('DOMContentLoaded', function() {
         avatarHeader.src = savedImage;
     }
 });
+
+
+function mostrarOverlayIzquierda() {
+    overlay.classList.add('left');
+    overlayContentRegistro.style.display = 'none';
+    overlayContentLogin.style.display = 'flex';
+}
+function mostrarOverlayDerecha() {
+    overlay.classList.remove('left');
+    overlayContentRegistro.style.display = 'flex';
+    overlayContentLogin.style.display = 'none';
+}
