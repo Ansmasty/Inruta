@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from decouple import config, Csv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -8,12 +9,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-dh*%03&o%nmw=rj6jd5vewgsk(a@-pa3p#%v#b(ejxwe3yzp4-'
+SECRET_KEY = config('SECRET_KEY', default='django-insecure-dh*%03&o%nmw=rj6jd5vewgsk(a@-pa3p#%v#b(ejxwe3yzp4-')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = config('DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = ['inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', 
+                       default='inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net,localhost,127.0.0.1', 
+                       cast=Csv())
 
 
 # Application definition
@@ -64,11 +67,15 @@ WSGI_APPLICATION = 'sistema_viajes.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'YoTeLlevo',
-        'USER': 'root',
-        'PASSWORD': 'dodopro12345',
-        'HOST': 'localhost',
-        'PORT': '3306',
+        'NAME': config('DB_NAME'),
+        'USER': config('DB_USER'),
+        'PASSWORD': config('DB_PASSWORD'),
+        'HOST': config('DB_HOST'),
+        'PORT': config('DB_PORT'),
+        'OPTIONS': {
+            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            'ssl': {'ca': config('MYSQL_SSL_CA', default=None, cast=lambda x: x if x != 'None' else None)}
+        }
     }
 }
 
@@ -104,8 +111,14 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-STATIC_URL = 'sistema_viajes/static/'
+# Configuración para archivos estáticos
+STATIC_URL = config('STATIC_URL', default='sistema_viajes/static/')
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+
+# Para servir archivos multimedia
+MEDIA_URL = config('MEDIA_URL', default='/media/')
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
