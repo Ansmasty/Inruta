@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Perfil de Usuario</title>
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -51,10 +50,10 @@
  <div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0">
     <!-- Header -->
     <div class="w-100 bg-white d-flex align-items-center px-4 py-3 shadow-card" style="max-width: 900px;">
-    <button class="btn btn-outline-secondary me-2" id="menu-toggle" title="Menú Usuario"
-        data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
-        <i class='bx bx-menu'></i>
-    </button>
+        <button class="btn btn-outline-secondary me-2" id="menu-toggle" title="Menú Usuario"
+            data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
+            <i class='bx bx-menu'></i>
+        </button>
     <h1 class="h4 m-0 fw-bold text-danger flex-grow-1 text-center">Mi Perfil</h1>
     <div class="d-flex align-items-center gap-2 ms-auto position-relative">
         <!-- Notificaciones y panel juntos -->
@@ -75,6 +74,30 @@
                     <div class="alertas-loading">No tienes notificaciones</div>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
+
+        <!-- Menú Lateral Offcanvas -->
+<div class="offcanvas offcanvas-start" tabindex="-1" id="menuLateral" aria-labelledby="menuLateralLabel">
+    <div class="offcanvas-header">
+        <h5 class="offcanvas-title" id="menuLateralLabel">Menú</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+        <div class="list-group list-group-flush">
+            <a class="list-group-item list-group-item-action" href="{% url 'homePasajero' %}">
+                <i class='bx bxs-home me-2'></i>Inicio
+            </a>
+            <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion">
+                <i class='bx bxs-cog me-2'></i>Configuración
+            </a>
+            <a class="list-group-item list-group-item-action" href="#" id="Menu-acc">
+                <i class='bx bxs-low-vision me-2'></i>Accesibilidad
+            </a>
+            <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion">
+                <i class='bx bx-log-out me-2'></i>Cerrar Sesión
+            </a>
         </div>
     </div>
 </div>
@@ -320,8 +343,7 @@
 </body>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{% static 'js/scriptAlertas.js'%}"></script>
 
 <script>
