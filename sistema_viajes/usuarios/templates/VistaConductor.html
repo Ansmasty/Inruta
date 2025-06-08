@@ -12,9 +12,17 @@
     <link rel="icon" href="{% static 'images/fs.png' %}">
     <link rel="stylesheet" href="{% static 'css/styleAlertas.css' %}">
     <style>
+        html, body {
+            height: 100%;
+            min-height: 100vh;
+        }
         body {
             background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+            height: 100%;
+            margin-top: 0 !important;
+            min-height: 100vh;
         }
+
         .bg-red {
             background-color: #dc3545 !important;
         }
@@ -24,6 +32,16 @@
         }
         .btn-black:hover {
             background: #000;
+            color: #fff;
+        }
+        .btn-red {
+            background: #dc3545;
+            color: #fff;
+            border: none;
+            transition: background 0.2s;
+        }
+        .btn-red:hover, .btn-red:focus {
+            background: #b52a37;
             color: #fff;
         }
         .shadow-card {
@@ -55,17 +73,17 @@
     </style>
 </head>
 <body>
-<div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0">
+<div class="container-fluid d-flex flex-column justify-content-center align-items-center p-0">
     <!-- Header -->
-    <div class="w-100 bg-white d-flex align-items-center px-4 py-3 shadow-card" style="max-width: 900px;">
-        <button class="btn btn-outline-secondary me-2" id="menu-toggle" title="Menú Usuario"
+    <div class="w-100 bg-black d-flex align-items-center px-4 py-3 shadow-card">
+        <button class="btn btn-outline-light me-2" id="menu-toggle" title="Menú Usuario"
             data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
             <i class='bx bx-menu'></i>
         </button>
-        <h1 class="h4 m-0 fw-bold text-danger flex-grow-1 text-center">Registrar mi Destino</h1>
+        <h1 class="h4 m-0 fw-bold text-light flex-grow-1 text-center">Registrar mi Destino</h1>
         <div class="d-flex align-items-center gap-2 ms-auto position-relative">
             <!-- Notificaciones -->
-            <button class="btn btn-light position-relative" id="notificaciones-btn" title="Notificaciones">
+            <button class="btn btn-light position-relative text-warning" id="notificaciones-btn" title="Notificaciones">
                 <i class='bx bx-bell'></i>
                 <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
             </button>
@@ -145,8 +163,9 @@
                         <label for="lugar-salida-form" class="form-label fw-semibold">Estacionamiento de salida</label>
                         <select class="form-select" id="lugar-salida-form" name="origen" required>
                             <option value="" disabled selected>Seleccione un estacionamiento</option>
-                            <option value="Estacionamiento Torre A">Estacionamiento Torre A</option>
-                            <option value="Estacionamiento Torre B">Estacionamiento Torre B</option>
+                            {% for estacionamiento in estacionamientos %}
+                                <option value="{{ estacionamiento }}">{{ estacionamiento }}</option>
+                            {% endfor %}
                         </select>
                     </div>
                     <div class="mb-3">
@@ -154,7 +173,7 @@
                         <input type="time" class="form-control" id="hora-salida-form" name="hora">
                     </div>
                     <div class="d-grid">
-                        <button class="btn btn-black fw-semibold" type="submit">Guardar</button>
+                        <button class="btn btn-red fw-semibold" type="submit">Guardar</button>
                     </div>
                     {% if error %}
                     <div class="alert alert-danger mt-3" id="error-message" role="alert">
@@ -163,11 +182,12 @@
                     {% endif %}
                 </form>
                 <div class="d-grid mt-3">
-                    <a class="btn btn-outline-dark" href="{% url 'destinoConductor' %}">Mis Destinos</a>
+                    <a class="btn btn-red fw-semibold" href="{% url 'destinoConductor' %}">Mis Destinos</a>
                 </div>
             </div>
         </div>
     </div>
+</div>
 
 <!--Modal Cerrar Sesión-->
 <div class="modal fade" id="modal-cerrar-sesion" tabindex="-1" aria-labelledby="cerrarSesionLabel" aria-hidden="true">
