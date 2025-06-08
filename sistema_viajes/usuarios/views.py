@@ -36,8 +36,28 @@ def InicioDeSesion(request):
         except Usuario.DoesNotExist:
             return JsonResponse({'success': False, 'message': 'Nombre de usuario incorrecto'})
     else:
+        carreras = [
+            "Analista Programador",
+            "Ingeniería en Informática",
+            "Ingeniería en Ciberseguridad",
+            "Ingeniería en Automatización",
+            "Ingeniería en Administración"
+        ]
+        sedes = [
+            "San Pedro de la Paz",
+            "Concepción-Talcahuano",
+            "Chillán",
+            "Los Ángeles",
+            "Temuco"
+        ]
         csrf_token = get_token(request)
-        return JsonResponse({'csrf_token': csrf_token})
+        return render(request, 'usuarios/VistaInicioDeSesion.html', {
+            'csrf_token': csrf_token,
+            'sedes': sedes,
+            'carreras': carreras
+        })
+    
+
 
 
 #Función que permite registrar un viaje obteniendo el token de la sesión y validando los datos ingresados
@@ -263,12 +283,45 @@ def registro(request):
 
 #Path que renderiza la vista de inicio de sesión
 def vista_login(request):
-    return render(request, 'VistaInicioDeSesion.html')
+    carreras = [
+        "Analista Programador",
+        "Ingeniería en Informática",
+        "Ingeniería en Ciberseguridad",
+        "Ingeniería en Automatización",
+        "Ingeniería en Administración"
+    ]
+    sedes = [
+        "San Pedro de la Paz",
+        "Concepción-Talcahuano",
+        "Chillán",
+        "Los Ángeles",
+        "Temuco"
+    ]
+    csrf_token = get_token(request)
+    return render(request, '' \
+    'VistaInicioDeSesion.html', {
+        'csrf_token': csrf_token,
+        'sedes': sedes,
+        'carreras': carreras
+    })
+    
 
 #Path que renderiza la vista del home conductor
 @login_required
 def homeConductor(request):
-    return render(request, 'VistaConductor.html')
+    estacionamientos_por_sede = {
+        "San Pedro de la Paz": ["Estacionamiento Torre A", "Estacionamiento Torre B"],
+        "Concepción-Talcahuano": ["Estacionamiento Principal"],
+        "Chillán": ["Estacionamiento Principal"],
+        "Los Ángeles": ["Estacionamiento Principal"],
+        "Temuco": ["Estacionamiento Principal"]
+    }
+    sede_usuario = request.user.sede
+    estacionamientos = estacionamientos_por_sede.get(sede_usuario, ["Estacionamiento Principal"])
+    return render(request, 'VistaConductor.html', {
+        'estacionamientos': estacionamientos,
+        # ...otros context...
+    })
 
 #Path que renderiza la vista del home pasajero, además de funcionar como buscador de viajes
 @login_required
