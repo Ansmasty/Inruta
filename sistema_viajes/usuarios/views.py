@@ -438,7 +438,7 @@ def ver_alertas(request):
     for alerta in alertas:
         alertas_data.append({
             'id': alerta.id,
-            'tutlo':alerta.titulo,
+            'titulo':alerta.titulo,
             'mensaje': alerta.mensaje,
             'fecha_creacion': alerta.fecha_creacion.strftime('%Y-%m-%d %H:%M:%S'),
             'leida': alerta.leida,
