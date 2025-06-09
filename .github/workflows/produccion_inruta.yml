@@ -83,6 +83,6 @@ jobs:
         run: pip install django-cors-headers
 
       - name: Run collectstatic
-        run: /
+        run: |
           cd sistema_viajes
           python manage.py collectstatic --noinput --clear
