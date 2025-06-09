@@ -425,6 +425,13 @@ select.form-select {
             formRegistro.addEventListener('submit', function(event) {
                 event.preventDefault();
                 const formData = new FormData(formRegistro);
+                
+                // Mostrar indicador de carga
+                const submitBtn = formRegistro.querySelector('button[type="submit"]');
+                const originalText = submitBtn.textContent;
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Procesando...';
+                
                 fetch('/RegistrarUsuario/', {
                     method: 'POST',
                     body: formData,
@@ -433,7 +440,14 @@ select.form-select {
                         'X-Requested-With': 'XMLHttpRequest'
                     }
                 })
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) {
+                        return response.text().then(text => {
+                            throw new Error(`Error HTTP ${response.status}: ${text}`);
+                        });
+                    }
+                    return response.json();
+                })
                 .then(data => {
                     if (data.success) {
                         Swal.fire({
@@ -442,7 +456,7 @@ select.form-select {
                             icon: 'success',
                             confirmButtonText: 'OK'
                         }).then(() => {
-                            formRegistro.reset(); // Limpia el formulario de registro
+                            formRegistro.reset();
                             mostrarOverlayDerecha();
                         });
                     } else {
@@ -453,6 +467,19 @@ select.form-select {
                             confirmButtonText: 'OK'
                         });
                     }
+                })
+                .catch(error => {
+                    console.error('Error en registro:', error);
+                    Swal.fire({
+                        title: 'Error de conexión',
+                        text: 'No se pudo completar el registro. Por favor, intenta nuevamente. Detalles: ' + error.message,
+                        icon: 'error',
+                        confirmButtonText: 'OK'
+                    });
+                })
+                .finally(() => {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalText;
                 });
             });
         }        // Deshabilita el select de carrera al cargar
