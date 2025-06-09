@@ -27,8 +27,61 @@ jobs:
       
       - name: Install dependencies
         run: pip install -r requirements.txt
-        
-      # Optional: Add step to run tests here (PyTest, Django test suites, etc.)
+
+      - name: Install Azure Storage dependencies
+        run: |
+          pip install azure-storage-blob
+
+      - name: Create temporary .env file for collectstatic
+        run: |
+          echo "DB_NAME=temp_db" > sistema_viajes/.env
+          echo "DB_USER=temp_user" >> sistema_viajes/.env
+          echo "DB_PASSWORD=temp_pass" >> sistema_viajes/.env
+          echo "DB_HOST=localhost" >> sistema_viajes/.env
+          echo "DB_PORT=3306" >> sistema_viajes/.env
+          echo "MYSQL_SSL_CA=None" >> sistema_viajes/.env
+          echo "SECRET_KEY=temp-key-for-collectstatic" >> sistema_viajes/.env
+          echo "DEBUG=False" >> sistema_viajes/.env
+          echo "ALLOWED_HOSTS=*" >> sistema_viajes/.env
+          echo "AZURE_ACCOUNT_NAME=${{ secrets.AZURE_ACCOUNT_NAME }}" >> sistema_viajes/.env
+          echo "AZURE_ACCOUNT_KEY=${{ secrets.AZURE_ACCOUNT_KEY }}" >> sistema_viajes/.env
+
+      - name: Run collectstatic
+        run: |
+          cd sistema_viajes
+          python manage.py collectstatic --noinput --clear
+
+      - name: Upload static files to Azure Blob Storage using Python
+        run: |
+          cd sistema_viajes
+          python -c "
+          from azure.storage.blob import BlobServiceClient
+          import os
+          
+          # Configuración para la cuenta de almacenamiento
+          account_name = '${{ secrets.AZURE_ACCOUNT_NAME }}'
+          account_key = '${{ secrets.AZURE_ACCOUNT_KEY }}'
+          container_name = 'static'
+          
+          # Crear el cliente para la cuenta de almacenamiento
+          conn_str = f'DefaultEndpointsProtocol=https;AccountName={account_name};AccountKey={account_key};EndpointSuffix=core.windows.net'
+          blob_service_client = BlobServiceClient.from_connection_string(conn_str)
+          
+          # Obtener una referencia al contenedor
+          container_client = blob_service_client.get_container_client(container_name)
+          
+          # Subir todos los archivos de la carpeta staticfiles
+          local_path = 'staticfiles'
+          for root, dirs, files in os.walk(local_path):
+              for file in files:
+                  local_file_path = os.path.join(root, file)
+                  # Calcular la ruta relativa para el blob
+                  blob_path = local_file_path.replace(local_path + '/', '').replace('\\\\', '/').replace('\\', '/')
+                  # Subir el archivo
+                  with open(local_file_path, 'rb') as data:
+                      blob_client = container_client.upload_blob(name=blob_path, data=data, overwrite=True)
+                      print(f'Subido: {blob_path}')
+          "
 
       - name: Zip artifact for deployment
         run: zip release.zip ./* -r

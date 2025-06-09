@@ -116,17 +116,16 @@ USE_TZ = True
 
 # Configuración para Azure Storage para archivos estáticos
 if not DEBUG:  # Solo en producción
-    # Azure Storage Settings
     DEFAULT_FILE_STORAGE = 'storages.backends.azure_storage.AzureStorage'
     STATICFILES_STORAGE = 'storages.backends.azure_storage.AzureStorage'
     
-    AZURE_ACCOUNT_NAME = config('AZURE_ACCOUNT_NAME', default='inrutastorage')
-    AZURE_ACCOUNT_KEY = config('AZURE_ACCOUNT_KEY', default='tu_clave_de_acceso')
+    AZURE_ACCOUNT_NAME = config('AZURE_ACCOUNT_NAME')
+    AZURE_ACCOUNT_KEY = config('AZURE_ACCOUNT_KEY')
     AZURE_CONTAINER = 'static'
-    AZURE_SSL = True
+    AZURE_CUSTOM_DOMAIN = f'{AZURE_ACCOUNT_NAME}.blob.core.windows.net'
     
     # URL de archivos estáticos
-    STATIC_URL = f'https://{AZURE_ACCOUNT_NAME}.blob.core.windows.net/{AZURE_CONTAINER}/'
+    STATIC_URL = f'https://{AZURE_CUSTOM_DOMAIN}/{AZURE_CONTAINER}/'
 else:
     # Configuración local
     STATIC_URL = '/static/'
