@@ -14,7 +14,7 @@ from django.contrib.staticfiles.handlers import StaticFilesHandler
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'sistema_viajes.settings')
 
 # Aplicar el manejador de archivos estáticos en producción
-is_production = os.environ.get('AZURE_DEPLOYMENT') == 'true'
+is_production = os.environ.get('AZURE_DEPLOYMENT', 'false').lower() == 'true'
 if is_production:
     application = StaticFilesHandler(get_wsgi_application())
 else:
