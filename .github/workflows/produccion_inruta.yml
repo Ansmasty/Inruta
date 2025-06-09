@@ -46,41 +46,15 @@ jobs:
           echo "AZURE_ACCOUNT_NAME=${{ secrets.AZURE_ACCOUNT_NAME }}" >> sistema_viajes/.env
           echo "AZURE_ACCOUNT_KEY=${{ secrets.AZURE_ACCOUNT_KEY }}" >> sistema_viajes/.env
 
-      - name: Run collectstatic
+      - name: Run collectstatic sin usar azure storage
         run: |
           cd sistema_viajes
-          python manage.py collectstatic --noinput --clear
-
-      - name: Upload static files to Azure Blob Storage using Python
-        run: |
-          cd sistema_viajes
+          # Usar la configuración local en lugar de Azure Storage para collectstatic
           python -c "
-          from azure.storage.blob import BlobServiceClient
           import os
-          
-          # Configuración para la cuenta de almacenamiento
-          account_name = '${{ secrets.AZURE_ACCOUNT_NAME }}'
-          account_key = '${{ secrets.AZURE_ACCOUNT_KEY }}'
-          container_name = 'static'
-          
-          # Crear el cliente para la cuenta de almacenamiento
-          conn_str = f'DefaultEndpointsProtocol=https;AccountName={account_name};AccountKey={account_key};EndpointSuffix=core.windows.net'
-          blob_service_client = BlobServiceClient.from_connection_string(conn_str)
-          
-          # Obtener una referencia al contenedor
-          container_client = blob_service_client.get_container_client(container_name)
-          
-          # Subir todos los archivos de la carpeta staticfiles
-          local_path = 'staticfiles'
-          for root, dirs, files in os.walk(local_path):
-              for file in files:
-                  local_file_path = os.path.join(root, file)
-                  # Calcular la ruta relativa para el blob
-                  blob_path = local_file_path.replace(local_path + '/', '').replace('\\\\', '/').replace('\\', '/')
-                  # Subir el archivo
-                  with open(local_file_path, 'rb') as data:
-                      blob_client = container_client.upload_blob(name=blob_path, data=data, overwrite=True)
-                      print(f'Subido: {blob_path}')
+          os.environ['DEBUG'] = 'True'  # Forzar modo DEBUG para usar la configuración local
+          from django.core.management import execute_from_command_line
+          execute_from_command_line(['manage.py', 'collectstatic', '--noinput', '--clear'])
           "
 
       - name: Zip artifact for deployment
@@ -127,3 +101,30 @@ jobs:
         with:
           app-name: 'inruta'
           slot-name: 'Production'
+
+      - name: Configurar acceso del contenedor
+        run: |
+          az login --service-principal --username ${{ secrets.AZURE_CLIENT_ID }} --password ${{ secrets.AZURE_CLIENT_SECRET }} --tenant ${{ secrets.AZURE_TENANT_ID }}
+          az storage container set-permission --name static --account-name ${{ secrets.AZURE_ACCOUNT_NAME }} --public-access blob --auth-mode key --account-key ${{ secrets.AZURE_ACCOUNT_KEY }}
+
+      - name: Listar archivos en el contenedor
+        run: |
+          python -c "
+          from azure.storage.blob import BlobServiceClient
+          
+          # Configuración
+          account_name = '${{ secrets.AZURE_ACCOUNT_NAME }}'
+          account_key = '${{ secrets.AZURE_ACCOUNT_KEY }}'
+          container_name = 'static'
+          
+          # Conexión
+          conn_str = f'DefaultEndpointsProtocol=https;AccountName={account_name};AccountKey={account_key};EndpointSuffix=core.windows.net'
+          blob_service_client = BlobServiceClient.from_connection_string(conn_str)
+          container_client = blob_service_client.get_container_client(container_name)
+          
+          # Listar blobs
+          print('Archivos en el contenedor static:')
+          blobs_list = container_client.list_blobs()
+          for blob in blobs_list:
+              print(f'- {blob.name}')
+          "
