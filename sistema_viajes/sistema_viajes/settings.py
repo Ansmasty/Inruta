@@ -113,10 +113,24 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-# Configuración para archivos estáticos
-STATIC_URL = '/static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+# Configuración para Azure Storage para archivos estáticos
+if not DEBUG:  # Solo en producción
+    # Azure Storage Settings
+    DEFAULT_FILE_STORAGE = 'storages.backends.azure_storage.AzureStorage'
+    STATICFILES_STORAGE = 'storages.backends.azure_storage.AzureStorage'
+    
+    AZURE_ACCOUNT_NAME = config('AZURE_ACCOUNT_NAME', default='inrutastorage')
+    AZURE_ACCOUNT_KEY = config('AZURE_ACCOUNT_KEY', default='tu_clave_de_acceso')
+    AZURE_CONTAINER = 'static'
+    AZURE_SSL = True
+    
+    # URL de archivos estáticos
+    STATIC_URL = f'https://{AZURE_ACCOUNT_NAME}.blob.core.windows.net/{AZURE_CONTAINER}/'
+else:
+    # Configuración local
+    STATIC_URL = '/static/'
+    STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+    STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 
 # Para servir archivos multimedia
 MEDIA_URL = '/media/'
