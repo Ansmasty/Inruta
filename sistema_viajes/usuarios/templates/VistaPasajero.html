@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="{% static 'css/styleAlertas.css' %}">
    <style>
         body {
-            background: linear-gradient(120deg, #f7f8fa 0%, #e9ecef 100%);
+            background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
         }
         .btn-black {
             background: #222;
@@ -43,6 +43,9 @@
         #alertas-dropdown .btn-close:hover, #cerrar-alertas:hover {
         opacity: 1;
         }
+        .card-header .btn {
+            color: #000;
+        }
     </style>
 </head>
 <body>
@@ -57,10 +60,26 @@
                 <button class="btn btn-outline-secondary bg-light" type="reset" id="boton-reset"><i class='bx bx-x'></i></button>
                 <button class="btn btn-primary ms-2" type="submit">Buscar</button>
             </form>
-            <button class="btn btn-light position-relative" id="notificaciones-btn" title="Notificaciones">
+            <button class="btn btn-light position-relative text-warning" id="notificaciones-btn" title="Notificaciones">
                 <i class='bx bx-bell'></i>
-                <span class="badge bg-danger position-absolute top-0 start-100 translate-middle" id="alertas-badge" style="display: none;">0</span>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
             </button>
+            <div class="dropdown-menu p-0 border-0 shadow" id="alertas-dropdown"
+                style="min-width: 280px; border-radius: 16px; top: 48px; right: 0; position: absolute; display: none;">
+                <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
+                    <h5 class="dropdown-header p-0 m-0 fw-semibold text-dark">Notificaciones</h5>
+                    <button class="btn btn-sm btn-light border-0" id="cerrar-alertas" style="font-size: 1.2rem;">
+                        <i class="bx bx-x"></i>
+                    </button>
+                </div>
+                <div class="alertas-body text-center text-secondary py-4" id="alertas-body" style="font-size: 1rem;">
+                    <div class="alertas-loading">No tienes notificaciones</div>
+                </div>
+            </div>
+            <a href="{% url 'perfilUsuarioPasajero' %}" class="d-inline-block ms-2" title="Ver Perfil">
+                <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil"
+                class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
+            </a>
         </div>
 
         <!-- Menú lateral Bootstrap -->
@@ -78,6 +97,7 @@
                 </div>
             </div>
         </div>
+    
 
         <!-- Alertas -->
         {% if nohayviajes %}
@@ -87,268 +107,251 @@
         </div>
         {% endif %}
 
+
         <!-- Viajes disponibles -->
-<div class="container mt-4">
-    <h1 class="mb-4 text-danger fw-bold">Viajes Disponibles</h1>
-    <div class="row g-4" id="viajes-row">
-        {% for viaje in viajes %}
-        <div class="col-md-4">
-            <div class="card h-100 shadow-card">
-                <div class="card-header p-0">
-                    <button class="btn btn-link w-100 text-start text-decoration-none fw-bold text-danger"
-                        type="button"
-                        data-bs-toggle="collapse"
-                        data-bs-target="#viaje-collapse-{{ viaje.id }}"
-                        aria-expanded="false"
-                        aria-controls="viaje-collapse-{{ viaje.id }}">
-                        {{ viaje.destino }} - {{ viaje.hora }} - {{ viaje.cupos}}
-                    </button>
-                </div>
-                <div id="viaje-collapse-{{ viaje.id }}" class="collapse" data-bs-parent="#viajes-row">
-                    <div class="card-body">
-                        <p class="card-text">{{ viaje.origen }}</p>
-                        <p class="card-text">Cupos disponibles: {{ viaje.cupos }}</p>
-                        {% for usuario in usuarios %}
-                            {% if usuario.id == viaje.conductor_id %}
-                                {% if usuario.nombre_completo %}
-                                    <p class="card-text">El Conductor es: {{ usuario.nombre_completo }}</p>
-                                    <p class="card-text">El Nombre de usuario es: {{ usuario.username }}</p>
+    <div class="container mt-4">
+        <h1 class="mb-4 text-danger fw-bold text-center">Viajes Disponibles</h1>
+        <hr class="my-2" style="border-top: 1px solid #222; opacity: 1;">
+        <div class="d-flex flex-wrap gap-4 justify-content-left align-items-start" id="viajes-row">
+            {% for viaje in viajes %}
+            <div style="flex: 1 1 320px; max-width: 400px; min-width: 280px;">
+                <div class="card h-100 shadow-card">
+                    <div class="card-header p-0">
+                        <button class="btn btn-link w-100 text-start text-decoration-none fw-bold text-black"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#viaje-collapse-{{ viaje.id }}"
+                            aria-expanded="false"
+                            aria-controls="viaje-collapse-{{ viaje.id }}">
+                            {{ viaje.destino }} - {{ viaje.hora }} - Cupos {{ viaje.cupos}}
+                        </button>
+                    </div>
+                    <div id="viaje-collapse-{{ viaje.id }}" class="collapse">
+                        <div class="card-body">
+                            <p class="card-text">{{ viaje.origen }}</p>
+                            <p class="card-text">Cupos disponibles: {{ viaje.cupos }}</p>
+                            {% for usuario in usuarios %}
+                                {% if usuario.id == viaje.conductor_id %}
+                                    {% if usuario.nombre_completo %}
+                                        <p class="card-text">El Conductor es: {{ usuario.nombre_completo }}</p>
+                                        <p class="card-text">El Nombre de usuario es: {{ usuario.username }}</p>
+                                    {% endif %}
+                                    {% if usuario.patente %}
+                                        <p class="card-text">Patente: {{ usuario.patente }}</p>
+                                    {% endif %}
+                                    {% if usuario.vehiculo %}
+                                        <p class="card-text">Vehículo: {{ usuario.vehiculo }}</p>
+                                    {% endif %}
+                                    {% if usuario.telefono %}
+                                        <p class="card-text">Teléfono del conductor: {{ usuario.telefono }}</p>
+                                    {% endif %}
                                 {% endif %}
-                                {% if usuario.patente %}
-                                    <p class="card-text">Patente: {{ usuario.patente }}</p>
-                                {% endif %}
-                                {% if usuario.vehiculo %}
-                                    <p class="card-text">Vehículo: {{ usuario.vehiculo }}</p>
-                                {% endif %}
-                                {% if usuario.telefono %}
-                                    <p class="card-text">Teléfono del conductor: {{ usuario.telefono }}</p>
-                                {% endif %}
+                            {% endfor %}
+                            {% if viaje.cupos > 0 and not request.user.viaje_set.exists %}
+                                <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-black w-100">Reservar</button>
+                                </form>
+                            {% else %}
+                                <button class="btn btn-secondary w-100" disabled>Vehículo sin cupos</button>
                             {% endif %}
-                        {% endfor %}
-                        {% if viaje.cupos > 0 and not request.user.viaje_set.exists %}
-                            <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-black w-100">Reservar</button>
-                            </form>
-                        {% else %}
-                            <button class="btn btn-secondary w-100" disabled>Vehículo sin cupos</button>
-                        {% endif %}
-                        {% if request.user in viaje.pasajeros.all %}
-                            <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-danger w-100 mt-2">Cancelar Reserva</button>
-                            </form>
-                        {% endif %}
+                            {% if request.user in viaje.pasajeros.all %}
+                                <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger w-100 mt-2">Cancelar Reserva</button>
+                                </form>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
             </div>
+            {% endfor %}
         </div>
-        {% endfor %}
     </div>
 </div>
 
-    <!-- Modales -->
-    <!--Modal que se activa al clickear cerrar sesion, donde pregunte si desea ¿cerrar sesion? -->
-    <div class="modal fade" id="modal-cerrar-sesion">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Cerrar Sesión</h5>
-                    <button type="button" class="btn-close bg-light" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <p>¿Desea cerrar sesión?</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <form method="post" action="/CerrarSesion/">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-danger">Cerrar Sesión</button>
-                    </form>
-                </div>    
+<!--Modal Cerrar Sesión-->
+<div class="modal fade" id="modal-cerrar-sesion" tabindex="-1" aria-labelledby="cerrarSesionLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-danger" id="cerrarSesionLabel">Cerrar Sesión</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-        </div>        
-    </div>
-
-    <!--Modal que muestra configuracion de la aplicacion-->
-    <div class="modal fade" id="modal-configuracion">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Configuración</h5>
-                    <button type="button" class="btn-close bg-light" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="mb-3">Configuración de la aplicación</p>
-                    
-                    <!-- Selección de idioma -->
-                    <div class="mb-3">
-                        <label for="select-idioma" class="form-label">Idioma:</label>
-                        <select id="select-idioma" class="form-select">
-                            <option value="es">Español (En Predeterminado)</option>
-                            <option value="en">Inglés (En Construccion)</option>
-                            <option value="pt">Portugués (En Construccion)</option>
-                        </select>
-                    </div>
-    
-                    <!-- Activar/desactivar notificaciones -->
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="notificaciones" checked>
-                        <label class="form-check-label" for="notificaciones">
-                            Activar notificaciones (En Construccion)
-                        </label>
-                    </div>
-    
-                    <!-- Cambiar contraseña -->
-                    <div class="mb-3">
-                        <button class="btn btn-primary" type="button" id="cambiar-password">
-                            Cambiar contraseña
-                        </button>
-                    </div>
-
-                    <div class="mb-3">
-                        <button class="btn btn-danger" type="button" id="eliminar-cuenta">
-                            Eliminar cuenta
-                        </button>
-                    </div>
-    
-                    <!-- Información de la aplicación -->
-                    <div class="mb-3">
-                        <p>Versión de la aplicación: 1.0.0</p>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                    <button type="button" class="btn btn-success">Guardar cambios</button>
-                </div>
+            <div class="modal-body text-center py-4">
+                <p class="mb-0 fs-5 text-secondary">¿Desea cerrar sesión?</p>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form method="post" action="/CerrarSesion/">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Cerrar Sesión</button>
+                </form>
             </div>
         </div>
     </div>
+</div>
 
-
-    <!-- Modal para cambiar contraseña -->
-    <div class="modal fade" id="modal-cambiar-password">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Cambiar Contraseña</h5>
-                    <button type="button" class="btn-close bg-light" data-bs-dismiss="modal" aria-label="Close"></button>
+<!--Modal Configuración-->
+<div class="modal fade" id="modal-configuracion" tabindex="-1" aria-labelledby="configuracionLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-dark" id="configuracionLabel">Configuración</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body py-4 px-4">
+                <p class="mb-3">Configuración de la aplicación</p>
+                <div class="mb-3">
+                    <label for="select-idioma" class="form-label">Idioma:</label>
+                    <select id="select-idioma" class="form-select">
+                        <option value="es">Español (Predeterminado)</option>
+                        <option value="en">Inglés (En Construcción)</option>
+                        <option value="pt">Portugués (En Construcción)</option>
+                    </select>
                 </div>
-                <div class="modal-body">
-                    <form class="user" method="post" id="form-cambiar-contraseña">
-                        {% csrf_token %}
-                        <div class="mb-3">
-                            <label for="password-actual" class="form-label">Contraseña actual:</label>
-                            <input type="password" id="password-actual" class="form-control" name="password" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="password-nueva" class="form-label">Nueva contraseña:</label>
-                            <input type="password" id="password-nueva" class="form-control" name="password_nueva" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="password-confirmar" class="form-label">Confirmar contraseña:</label>
-                            <input type="password" id="password-confirmar" class="form-control" name="confirmar_password" required>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="btn btn-succes">Guardar cambios</button>
-                        </div>
-                        {% if error %}
-                        <div class="alert alert-danger" id="error-message" style="color: red;" role="alert">
-                            {{ error }}
-                        </div>
-                        {% endif %}
-                    </form>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="notificaciones" checked>
+                    <label class="form-check-label" for="notificaciones">
+                        Activar notificaciones (En Construcción)
+                    </label>
                 </div>
+                <div class="mb-3">
+                    <button class="btn btn-primary" type="button" id="cambiar-password">
+                        Cambiar contraseña
+                    </button>
+                </div>
+                <div class="mb-3">
+                    <button class="btn btn-danger" type="button" id="eliminar-cuenta">
+                        Eliminar cuenta 
+                    </button>
+                </div>
+                <div class="mb-3">
+                    <p>Versión de la aplicación: 1.0.0</p>
+                </div>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary">Guardar cambios</button>
             </div>
         </div>
     </div>
-    
-    <!--Modal para eliminar cuenta-->
-    <div class="modal fade" id="modal-eliminar-cuenta">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Eliminar Cuenta</h5>
-                    <button type="button" class="btn-close bg-light" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <form class="user" method="post" id="form-eliminar-cuenta">
-                        {% csrf_token %}
-                        <div class="mb-3">
-                            <label for="password-actual" class="form-label">Contraseña actual:</label>
-                            <input type="password" id="password-actual" class="form-control" name="password" required>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="btn btn-danger">Eliminar cuenta</button>
-                        </div>
-                        {% if error %}
-                        <div class="alert alert-danger" id="error-message" style="color: red;" role="alert">
-                            {{ error }}
-                        </div>
-                        {% endif %}
-                    </form>
-                </div>
+</div>
+
+<!--Modal Cambiar Contraseña-->
+<div class="modal fade" id="modal-cambiar-password" tabindex="-1" aria-labelledby="cambiarPasswordLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-danger" id="cambiarPasswordLabel">Cambiar Contraseña</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-        </div>
-    </div>
-
-
-    <div class="modal fade" id="modal-acc">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Accesibilidad (En construccion)</h5>
-                    <button type="button" class="btn-close bg-light" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="mb-3">Opciones de accesibilidad (En Construccion)</p>
-    
-                    <!-- Modo Claro/Oscuro -->
-                    <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" id="modo-claro">
-                        <label class="form-check-label" for="modo-claro">
-                            Modo Claro
-                        </label>
-                    </div>
-                    <!-- Modo Daltonismo -->
+            <div class="modal-body py-4 px-4">
+                <form class="user" method="post" id="form-cambiar-contraseña">
+                    {% csrf_token %}
                     <div class="mb-3">
-                        <label for="select-daltonismo" class="form-label">Modo Daltonismo:</label>
-                        <select id="select-daltonismo" class="form-select">
-                            <option value="ninguno" selected>Ninguno</option>
-                            <option value="protanopia">Protanopia</option>
-                            <option value="deuteranopia">Deuteranopia</option>
-                            <option value="tritanopia">Tritanopia</option>
-                        </select>
+                        <label for="password-actual" class="form-label">Contraseña actual:</label>
+                        <input type="password" id="password-actual" class="form-control" name="password" required>
                     </div>
-        
-                    <!-- Asistente de Voz para Ciegos -->
-                    <div class="form-check mb-3">
-                        <input class="form-check-input speak-btn" type="checkbox" id="asistente-voz">
-                        <label class="form-check-label" for="asistente-voz">
-                            Habilitar Asistente de Voz (Solo testeo)
-                        </label>
-                        <button class="btn btn-info speak-btn">Prueba de voz</button>
+                    <div class="mb-3">
+                        <label for="password-nueva" class="form-label">Nueva contraseña:</label>
+                        <input type="password" id="password-nueva" class="form-control" name="password_nueva" required>
                     </div>
-        
-                    <!-- Aumentar Tamaño de Fuente -->
-                    <div class="form-check mb-3">
-                        <input class="form-check-input speak-btn" type="checkbox" id="aumentar-fuente">
-                        <label class="form-check-label" for="aumentar-fuente">
-                            Aumentar Tamaño de Fuente (En Construccion)
-                        </label>
+                    <div class="mb-3">
+                        <label for="password-confirmar" class="form-label">Confirmar contraseña:</label>
+                        <input type="password" id="password-confirmar" class="form-control" name="confirmar_password" required>
                     </div>
-        
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary speak-btn" data-bs-dismiss="modal">Cerrar</button>
-                    <button type="button" class="btn btn-success speak-btn" id="guardar-accesibilidad">Guardar cambios</button>
-                </div>
+                    {% if error %}
+                    <div class="alert alert-danger mt-3" id="error-message" role="alert">
+                        {{ error }}
+                    </div>
+                    {% endif %}
+                    <div class="modal-footer bg-light rounded-bottom-4">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
+</div>
 
+<!--Modal Eliminar Cuenta-->
+<div class="modal fade" id="modal-eliminar-cuenta" tabindex="-1" aria-labelledby="eliminarCuentaLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-danger" id="eliminarCuentaLabel">Eliminar Cuenta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body py-4 px-4">
+                <form class="user" method="post" id="form-eliminar-cuenta">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="password-actual" class="form-label">Contraseña actual:</label>
+                        <input type="password" id="password-actual" class="form-control" name="password" required>
+                    </div>
+                    {% if error %}
+                    <div class="alert alert-danger mt-3" id="error-message" role="alert">
+                        {{ error }}
+                    </div>
+                    {% endif %}
+                    <div class="modal-footer bg-light rounded-bottom-4">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-danger">Eliminar cuenta</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--Modal Accesibilidad-->
+<div class="modal fade" id="modal-acc" tabindex="-1" aria-labelledby="accesibilidadLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-dark" id="accesibilidadLabel">Accesibilidad (En construcción)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body py-4 px-4">
+                <p class="mb-3">Opciones de accesibilidad (En Construcción)</p>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="modo-claro">
+                    <label class="form-check-label" for="modo-claro">
+                        Modo Claro
+                    </label>
+                </div>
+                <div class="mb-3">
+                    <label for="select-daltonismo" class="form-label">Modo Daltonismo:</label>
+                    <select id="select-daltonismo" class="form-select">
+                        <option value="ninguno" selected>Ninguno</option>
+                        <option value="protanopia">Protanopia</option>
+                        <option value="deuteranopia">Deuteranopia</option>
+                        <option value="tritanopia">Tritanopia</option>
+                    </select>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input speak-btn" type="checkbox" id="asistente-voz">
+                    <label class="form-check-label" for="asistente-voz">
+                        Habilitar Asistente de Voz (Solo testeo)
+                    </label>
+                    <button class="btn btn-info speak-btn ms-2">Prueba de voz</button>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input speak-btn" type="checkbox" id="aumentar-fuente">
+                    <label class="form-check-label" for="aumentar-fuente">
+                        Aumentar Tamaño de Fuente (En Construcción)
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-outline-secondary speak-btn" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-success speak-btn" id="guardar-accesibilidad">Guardar cambios</button>
+            </div>
+        </div>
+    </div>
+</div>
 </body>
 
 

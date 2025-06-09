@@ -11,10 +11,11 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link rel="icon" href="{% static 'images/fs.png' %}">
-    <link rel="stylesheet" href="{% static 'css/styleVistaDestinosConductor.css' %}">
+
     <style>
         body {
-            background: linear-gradient(120deg, #f7f8fa 0%, #e9ecef 100%);
+            background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+            margin-top: 0 !important;
         }
         .bg-red {
             background-color: #dc3545 !important;
@@ -49,41 +50,43 @@
     </style>
 </head>
 <body>
-<div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0">
-    <!-- Header -->
-    <div class="w-100 bg-white d-flex align-items-center px-4 py-3 shadow-card" style="max-width: 900px;">
-    <button class="btn btn-outline-secondary me-2" id="menu-toggle" title="Menú Usuario"
-        data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
-        <i class='bx bx-menu'></i>
-    </button>
-    <h1 class="h4 m-0 fw-bold text-danger flex-grow-1 text-center">Mis Destinos</h1>
-    <div class="d-flex align-items-center gap-2 ms-auto position-relative">
-        <!-- Notificaciones y panel juntos -->
-        <div class="position-relative">
-            <button class="btn btn-light position-relative" id="notificaciones-btn" title="Notificaciones">
-                <i class='bx bx-bell'></i>
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
+    <div class="container-fluid d-flex flex-column justify-content-center align-items-center p-0">
+        <!-- Header -->
+        <div class="w-100 bg-dark d-flex align-items-center px-4 py-3 shadow-card">
+            <button class="btn btn-outline-light me-2" id="menu-toggle" title="Menú Usuario"
+                data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
+                <i class='bx bx-menu'></i>
             </button>
-            <div class="dropdown-menu p-0 border-0 shadow" id="alertas-dropdown"
-                style="min-width: 280px; border-radius: 16px; top: 48px; right: 0; position: absolute; display: none;">
-                <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
-                    <h5 class="dropdown-header p-0 m-0 fw-semibold text-dark">Notificaciones</h5>
-                    <button class="btn btn-sm btn-light border-0" id="cerrar-alertas" style="font-size: 1.2rem;">
-                        <i class="bx bx-x"></i>
+            <h1 class="h4 m-0 fw-bold text-white flex-grow-1 text-center">
+                <span class="perfil-badge">Mis Destinos</span>
+            </h1>
+            <div class="d-flex align-items-center gap-2 ms-auto position-relative">
+                <!-- Notificaciones y panel juntos -->
+                <div class="position-relative">
+                    <button class="btn btn-light position-relative text-warning" id="notificaciones-btn" title="Notificaciones">
+                        <i class='bx bx-bell'></i>
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
                     </button>
+                    <div class="dropdown-menu p-0 border-0 shadow" id="alertas-dropdown"
+                        style="min-width: 280px; border-radius: 16px; top: 48px; right: 0; position: absolute; display: none;">
+                        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
+                            <h5 class="dropdown-header p-0 m-0 fw-semibold text-dark">Notificaciones</h5>
+                            <button class="btn btn-sm btn-light border-0" id="cerrar-alertas" style="font-size: 1.2rem;">
+                                <i class="bx bx-x text-warning"></i>
+                            </button>
+                        </div>
+                        <div class="alertas-body text-center text-secondary py-4" id="alertas-body" style="font-size: 1rem;">
+                            <div class="alertas-loading">No tienes notificaciones</div>
+                        </div>
+                    </div>
                 </div>
-                <div class="alertas-body text-center text-secondary py-4" id="alertas-body" style="font-size: 1rem;">
-                    <div class="alertas-loading">No tienes notificaciones</div>
-                </div>
+                <!-- Perfil -->
+                <a href="{% url 'perfilUsuarioPasajero' %}" class="d-inline-block ms-2" title="Ver Perfil">
+                    <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil"
+                        class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
+                </a>
             </div>
         </div>
-        <!-- Perfil -->
-        <a href="{% url 'perfilUsuarioConductor' %}" class="d-inline-block ms-2" title="Ver Perfil">
-            <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil"
-                class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
-        </a>
-    </div>
-</div>
     
 
         <!-- Menú lateral Bootstrap -->

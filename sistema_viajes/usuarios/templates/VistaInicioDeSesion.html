@@ -101,9 +101,6 @@ select.form-select {
 
 </style>
 <body>
-    <svg width="100%" height="120" style="position: absolute; top: 0; left: 0; z-index: 0;" xmlns="http://www.w3.org/2000/svg">
-        <polygon points="0,0 100,0 0,100" fill="#ececec"/>
-    </svg>
     <div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0">
         <div class="row w-100 flex-grow-1 split-container position-relative" style="max-width: 900px;">
             <!-- Panel de inicio de sesión -->
@@ -165,20 +162,25 @@ select.form-select {
                             <i class='bx bxs-envelope position-absolute top-50 end-0 translate-middle-y me-3'></i>
                         </div>
                         <div class="mb-3 position-relative">
-                            <select class="form-select" id="carrera-registro" name="carrera" required>
+                            <select class="form-select" id="sede-registro" name="sede" required>
+                                <option value="" disabled selected>Selecciona una sede</option>
+                                {% for sede in sedes %}
+                                <option value="{{ sede }}">{{ sede }}</option>
+                                {% endfor %}
+                                <option value="Mas sedes proximamente" disabled>Proximamente mas sedes</option>
+                            </select>
+                            <i class='bx bxs-building position-absolute top-50 end-0 translate-middle-y me-3'></i>
+                        </div>
+                        <!-- Carrera -->
+                        <div class="mb-3 position-relative">
+                            <select class="form-select" id="carrera-registro" name="carrera" required disabled>
                                 <option value="" disabled selected>Selecciona tu carrera</option>
-                                <option value="Analista Programador">Analista Programador</option>
+                                {% for carrera in carreras %}
+                                    <option value="{{ carrera }}">{{ carrera }}</option>
+                                {% endfor %}
                                 <option value="Por añadir" disabled>Por añadir</option>
                             </select>
                             <i class='bx bxs-graduation position-absolute top-50 end-0 translate-middle-y me-3'></i>
-                        </div>
-                        <div class="mb-3 position-relative">
-                            <select class="form-select" id="sede-registro" name="sede" required>
-                                <option value="" disabled selected>Selecciona una sede</option>
-                                <option value="San Pedro de la Paz">San Pedro de la Paz</option>
-                                <option value="Mas sedes proximamente" disabled>Proximamente</option>
-                            </select>
-                            <i class='bx bxs-building position-absolute top-50 end-0 translate-middle-y me-3'></i>
                         </div>
                         <div class="mb-3 position-relative">
                             <input type="password" class="form-control" id="contraseña-registro" name="password" placeholder="Contraseña" required>
@@ -235,6 +237,30 @@ select.form-select {
                     <img src="{% static 'images/inacap-logo.png' %}" alt="Logo Inacap" class="img-fluid mb-1" style="max-width: 120px;">
                     <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Hecho por y para estudiantes</p>
                 </footer>
+            </div>
+        </div>
+    </div>
+
+        <!-- Modal Recuperación de Contraseña -->
+    <div class="modal fade" id="recuperarContrasenaModal" tabindex="-1" aria-labelledby="recuperarContrasenaLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content rounded-4">
+                <div class="modal-header bg-white text-black rounded-top-4">
+                    <h5 class="modal-title" id="recuperarContrasenaLabel">Recuperación de contraseña</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="form-recuperar-contrasena">
+                    <div class="mb-3">
+                        <label for="correo-recuperar" class="form-label fw-semibold">Ingrese su correo de estudiante</label>
+                        <input type="email" class="form-control" id="correo-recuperar" name="correo" placeholder="correo@inacapmail.cl" required>
+                    </div>
+                    <div class="alert alert-info py-2" style="font-size: 0.95rem;">
+                        Se le enviará un código y un enlace para recuperar su contraseña.
+                    </div>
+                    <button type="submit" class="btn btn-danger w-100">Enviar correo de recuperación</button>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
@@ -429,8 +455,34 @@ select.form-select {
                     }
                 });
             });
+        }        // Deshabilita el select de carrera al cargar
+        const sedeSelect = document.getElementById('sede-registro');
+        const carreraSelect = document.getElementById('carrera-registro');
+        if (carreraSelect && sedeSelect) {
+            // Si ya hay una sede seleccionada (por ejemplo, tras recarga), habilita carrera
+            if (sedeSelect.value) {
+                carreraSelect.disabled = false;
+            } else {
+                carreraSelect.disabled = true;
+            }
+            sedeSelect.addEventListener('change', function() {
+                if (this.value) {
+                    carreraSelect.disabled = false;
+                } else {
+                    carreraSelect.disabled = true;
+                    carreraSelect.selectedIndex = 0;
+                }
+            });
         }
     });
+    const formOlvLink = document.getElementById('form-olv-link');
+    if (formOlvLink) {
+        formOlvLink.addEventListener('click', function(event) {
+            event.preventDefault();
+            var modal = new bootstrap.Modal(document.getElementById('recuperarContrasenaModal'));
+            modal.show();
+        });
+    }
     </script>
 </body>
 </html>
