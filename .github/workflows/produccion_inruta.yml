@@ -128,3 +128,57 @@ jobs:
           for blob in blobs_list:
               print(f'- {blob.name}')
           "
+
+      - name: Upload static files to Azure Blob Storage
+        run: |
+          cd sistema_viajes
+          python -c "
+          from azure.storage.blob import BlobServiceClient
+          import os
+          
+          # Configuración para la cuenta de almacenamiento
+          account_name = '${{ secrets.AZURE_ACCOUNT_NAME }}'
+          account_key = '${{ secrets.AZURE_ACCOUNT_KEY }}'
+          container_name = 'static'
+          
+          # Crear el cliente para la cuenta de almacenamiento
+          conn_str = f'DefaultEndpointsProtocol=https;AccountName={account_name};AccountKey={account_key};EndpointSuffix=core.windows.net'
+          blob_service_client = BlobServiceClient.from_connection_string(conn_str)
+          
+          # Obtener una referencia al contenedor
+          container_client = blob_service_client.get_container_client(container_name)
+          
+          # Eliminar todos los blobs existentes en el contenedor para limpiarlo
+          try:
+              blobs_list = container_client.list_blobs()
+              for blob in blobs_list:
+                  print(f'Eliminando blob: {blob.name}')
+                  container_client.delete_blob(blob.name)
+          except Exception as e:
+              print(f'Advertencia al intentar limpiar el contenedor: {e}')
+          
+          # Subir todos los archivos de la carpeta staticfiles
+          local_path = 'staticfiles'
+          print(f'Subiendo archivos desde {local_path}')
+          count = 0
+          
+          for root, dirs, files in os.walk(local_path):
+              for file in files:
+                  local_file_path = os.path.join(root, file)
+                  # Calcular la ruta relativa para el blob
+                  rel_path = os.path.relpath(local_file_path, local_path)
+                  blob_path = rel_path.replace('\\\\', '/').replace('\\', '/')
+                  
+                  # Asegurarse de que el nombre del blob no está vacío
+                  if blob_path and len(blob_path.strip()) > 0:
+                      try:
+                          # Subir el archivo
+                          with open(local_file_path, 'rb') as data:
+                              blob_client = container_client.upload_blob(name=blob_path, data=data, overwrite=True)
+                              print(f'Subido: {blob_path}')
+                              count += 1
+                      except Exception as e:
+                          print(f'Error al subir {blob_path}: {e}')
+          
+          print(f'Total de archivos subidos: {count}')
+          "
