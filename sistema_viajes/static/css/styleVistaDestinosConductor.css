@@ -256,7 +256,7 @@ h1{
 .modal-header, button{
     font-size: 18px;
     font-weight: 600px;
-    color: #ffffff;
+    color: #ff0505;
 }
 
 .modal-content {
@@ -265,14 +265,14 @@ h1{
     height: 600px;
     width: 100%;
     max-width: 800px;
-    background-color: #302f2f;
+    background-color: #ffffff;
     border: 2px solid #ff0000;
     flex-direction: column;
     justify-content: center;
     margin-top: 5%;
     font-size: 18px;
     font-weight: 600px;
-    color: #ffffff;
+    color: #000000;
 }
 
 
