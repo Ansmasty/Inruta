@@ -7,155 +7,363 @@
     <title>Inicio de Sesión / Registro</title>
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="icon" href="{% static 'images/logoYoteLLevo.png' %}">
-    <link rel="stylesheet" href="{% static 'css/styleSesion.css' %}">
-    <style>
-        .split-container {
-            display: flex;
-            min-height: 100vh;
-        }
-        .left-panel, .right-panel {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            background: #fff;
-        }
-        .right-panel {
-            overflow: hidden;
-        }
-        .overlay {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(220, 53, 69, 0.97); /* Rojo Bootstrap con opacidad */
-            z-index: 2;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            transition: transform 0.5s, opacity 0.5s;
-            color: #fff; /* Texto blanco para contraste */
-        }
-        .overlay.hidden {
-            transform: translateX(100%);
-            opacity: 0;
-            pointer-events: none;
-        }
-        @media (max-width: 768px) {
-            .split-container {
-                flex-direction: column;
-            }
-            .left-panel, .right-panel {
-                min-height: 50vh;
-            }
-        }
-    </style>
+    <link rel="icon" href="{% static 'images/fs.png' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+
 </head>
+<style>
+
+body {
+    background: url("{% static 'images/mapa2.png' %}") no-repeat center center fixed;
+    background-size: cover;
+}
+#registro-overlay {
+    transition: transform 0.5s cubic-bezier(.77, 0, .18, 1), opacity 0.5s;
+    height: auto;
+    will-change: transform;
+    right: 0;
+    width: 50%; /* Ancho del overlay */
+    transform: translateX(0); /* Por defecto, cubre el panel derecho */
+}
+
+#registro-overlay.left {
+    /* Cuando se añade la clase .left, el overlay se mueve a la izquierda y cubre el panel izquierdo */
+    transform: translateX(-100%);
+}
+
+/* Contenedor principal */
+.split-container,
+.row.flex-grow-1 {
+    max-width: 900px;     /* Antes 1100px, ahora más compacto */
+    margin: auto;
+    min-height: 80vh;     /* Altura ajustada */
+    border-radius: 18px;  /* Bordes redondeados */
+    box-shadow: 0 4px 32px rgba(0, 0, 0, 0.10);
+    background: #fff;
+}
+
+/* Inputs con icono a la derecha */
+input[type="password"].form-control,
+input[type="text"].form-control[id*="contraseña"],
+input[type="text"].form-control[id*="password"] {
+    padding-right: 3.5rem !important;
+}
+
+/* Ícono toggle de mostrar/ocultar contraseña */
+.position-relative .toggle-password {
+    position: absolute;
+    top: 50%;
+    right: 3.0rem;
+    transform: translateY(-50%);
+    cursor: pointer;
+    z-index: 2;
+}
+
+/* Ícono del candado */
+.position-relative .bxs-lock {
+    position: absolute;
+    top: 50%;
+    right: 1rem;
+    transform: translateY(-50%);
+    z-index: 2;
+}
+
+/* Select con ícono */
+select.form-select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: none !important;
+    background: #fff; /* O el color de fondo que uses */
+    padding-right: 3.5rem !important; /* Ajusta según el tamaño de tu ícono */
+}
+
+    /* Íconos dentro del select y otros campos */
+    .position-relative .bxs-user-check,
+    .position-relative .bxs-graduation,
+    .position-relative .bxs-building {
+        position: absolute;
+        top: 50%;
+        right: 1.0rem;
+        transform: translateY(-60%);
+        z-index: 2;
+        pointer-events: none;
+    }
+
+/* Link de recuperar contraseña */
+.form-olv-link, .terminos-link, .privacidad-link {
+    color: #dc3545; /* Rojo acorde al branding */
+    text-decoration: underline dotted;
+    transition: color 0.2s;
+}
+
+.form-olv-link:hover, .terminos-link:hover, .privacidad-link:hover {
+    color: #a71d2a; /* Rojo más oscuro al pasar el mouse */
+    text-decoration: underline solid;
+}
+
+.w-100.px-4.py-5 h1 {
+    margin-top: 0 !important;
+    margin-bottom: 1rem !important;
+}
+.col-md-6.d-flex {
+    align-items: flex-start !important;
+}
+
+@media (max-width: 768px) {
+    .split-container,
+    .row.flex-grow-1 {
+        max-width: 100% !important;
+        min-height: 100vh;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        margin: 0 !important;
+    }
+    .col-md-6 {
+        flex: 0 0 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+    .w-100.px-4.py-5 {
+        padding: 2rem 1rem !important;
+        max-width: 100% !important;
+    }
+    #registro-overlay {
+        left: 0 !important;
+        width: 100% !important;
+        height: 50% !important;
+        top: 0;
+        transform: translateY(100%);
+        border-radius: 0 !important;
+        min-height: 50vh !important;
+        padding: 2rem 1rem !important;
+    }
+    #registro-overlay.left {
+        transform: translateY(0);
+    }
+    .position-relative .bxs-user-check,
+    .position-relative .bxs-graduation,
+    .position-relative .bxs-building {
+        right: 1rem !important;
+        left: auto !important;
+    }
+
+    .position-relative .bxs-user,
+    .position-relative .bxs-user-detail,
+    .position-relative .bxs-envelope,
+    .position-relative .bxs-lock,
+    .position-relative .bx-show {
+        right: 1rem !important;
+        left: auto !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .split-container,
+    .row.flex-grow-1 {
+        min-height: 100vh !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+    }
+    .w-100.px-4.py-5 {
+        padding: 1rem 0.5rem !important;
+        max-width: 100% !important;
+    }
+    .form-control, .form-select {
+        font-size: 1rem !important;
+        padding: 0.75rem 1rem !important;
+    }
+    h1, h5 {
+        font-size: 1.2rem !important;
+    }
+    #registro-overlay {
+        padding: 1rem 0.5rem !important;
+        min-height: 50vh !important;
+    }
+    footer {
+        min-height: 80px !important;
+        padding: 0.5rem 0 !important;
+    }
+    .position-relative .bxs-user-check,
+    .position-relative .bxs-graduation,
+    .position-relative .bxs-building {
+        right: 1rem !important;
+        left: auto !important;
+    }
+
+    .position-relative .bxs-user,
+    .position-relative .bxs-user-detail,
+    .position-relative .bxs-envelope,
+    .position-relative .bxs-lock,
+    .position-relative .bx-show {
+        right: 1rem !important;
+        left: auto !important;
+    }
+}
+
+</style>
 <body>
-    <div class="split-container">
-        <!-- Panel de inicio de sesión -->
-        <div class="left-panel">
-            <div class="wrapper">
-                <form class="user" method="post" id="form-login" action="/InicioDeSesion/">
-                    {% csrf_token %}
-                    <h1>Inicio de Sesion</h1>
-                    <div class="input-box">
-                        <input type="text" placeholder="Usuario" id="idusername" name="username" required>
-                        <i class='bx bxs-user'></i>
+    <div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0">
+        <div class="row w-100 flex-grow-1 split-container position-relative" style="max-width: 900px;">
+            <!-- Panel de inicio de sesión -->
+                <div class="col-12 col-md-6 d-flex align-items-center justify-content-center bg-white p-0">
+                    <div class="w-100 px-4 py-5" style="max-width: 420px;">
+                        <h1 class="text-center fw-bold mb-4" style="font-family: 'Montserrat', sans-serif; color: #dc3545;">Inicio de Sesion</h1>
+                        <form class="user" method="post" id="form-login" action="/InicioDeSesion/">
+                            {% csrf_token %}
+                            <div class="mb-3 position-relative">
+                                <input type="text" class="form-control" placeholder="Nombre de Usuario" id="idusername" name="username" required>
+                                <i class='bx bxs-user position-absolute top-50 end-0 translate-middle-y me-3'></i>
+                            </div>
+                            <div class="mb-3 position-relative">
+                                <input type="password" class="form-control" placeholder="Contraseña" id="id_password" name="password" required>
+                                <i class='bx bxs-lock position-absolute top-50 end-0 translate-middle-y me-3'></i>
+                                <i class='bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-5' style="cursor: pointer;"></i>
+                            </div>
+                            <div class="mb-3 position-relative">
+                                <select class="form-select" name="tipo_usuario" id="tipo-usuario" required>
+                                    <option value="" disabled selected>¿Como deseas iniciar sesión?</option>
+                                    <option value="Pasajero">Pasajero</option>
+                                    <option value="Conductor">Conductor</option>
+                                </select>
+                                <i class='bx bxs-user-check position-absolute top-50 end-0 translate-middle-y me-3'></i>
+                            </div>
+                            <div class="mb-3">
+                                <p class="mb-1">¿Olvidaste tu contraseña? <a href="#" class="form-olv-link" id="form-olv-link">Recuperar Contraseña</a></p>
+                            </div>
+                            <button type="submit" class="btn btn-dark w-100 mb-3">Iniciar Sesion</button>
+                            {% if error %}
+                            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                {{ error }}
+                            </div>
+                            {% endif %}
+                            <div id="cargando" style="display: none;">Cargando...</div>
+                        </form>
+                        <footer class="mt-4 text-center">
+                            <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="Logo BugBuster" class="img-fluid mb-2" style="max-width: 200px;">
+                            <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Desarrollado por Bugbuster Team ©</p>
+                        </footer>
                     </div>
-                    <div class="input-box">
-                        <input type="password" placeholder="Contraseña" id="id_password" name="password" required>
-                        <i class='bx bxs-lock'></i>
-                    </div>  
-                    <div class="input-box">
-                        <select name="tipo_usuario" id="tipo-usuario" title="La opcion se puede cambiar cada vez que inicies sesion" required>
-                            <option value="" disabled selected>Como deseas iniciar sesión</option>
-                            <option value="Pasajero" class="option-usuario">Pasajero</option>
-                            <option value="Conductor" class="option-usuario">Conductor</option>
-                        </select>
-                        <i class='bx bxs-user-check' ></i>
-                    </div>
-                    <div class="recuerda-olvida">
-                        <p>¿Olvidaste tu contraseña? <a href="#" class="form-olv-link" id="form-olv-link">Recuperar Contraseña</a></p>
-                    </div>  
-                    <button type="submit" class="boton">Iniciar Sesion</button>
-                    {% if error %}
-                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                            {{ error }}
+                </div>
+            <!-- Panel de registro -->
+            <div class="col-12 col-md-6 d-flex align-items-center justify-content-center bg-white p-0">
+                <div class="w-100 px-4 py-5" style="max-width: 420px;">
+                    <form class="user" method="post" id="form-registro" action="/RegistrarUsuario/">
+                        <h1 class="text-center fw-bold mb-4" style="font-family: 'Montserrat', sans-serif; color: #dc3545;">Registro</h1>
+                        {% csrf_token %}
+                        <div class="mb-3 position-relative">
+                            <input type="text" class="form-control" id="usuario-registro" name="username" placeholder="Nombre de usuario" required>
+                            <i class='bx bxs-user position-absolute top-50 end-0 translate-middle-y me-3'></i>
                         </div>
-                    {% endif %}
-                    <div id="cargando" style="display: none;">Cargando...</div>
-                    <div class="link-registro">
-                        <button type="button" class="btn btn-link" id="mostrar-registro">¿No tienes cuenta? Regístrate</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-        <!-- Panel de registro -->
-        <div class="right-panel position-relative">
-            <div class="wrapper">
-                <form class="user" method="post" id="form-registro" action="/RegistrarUsuario/">
-                    {% csrf_token %}
-                    <h1>Registro</h1>
-                    <div class="input-box">
-                        <input type="text" id="usuario-registro" name="username" placeholder="Nombre de usuario" required>
-                        <i class='bx bxs-user'></i>
-                    </div>
-                    <div class="input-box">
-                        <input type="text" id="nombre-completo" name="nombre_completo" placeholder="Nombre Completo" required>
-                        <i class='bx bxs-user-detail'></i>
-                    </div>
-                    <div class="input-box">
-                        <input type="email" id="correo-registro" name="email" placeholder="Correo Institucional" required>
-                        <i class='bx bxs-envelope'></i>
-                    </div>
-                    <div class="input-box">
-                        <select id="carrera-registro" name="carrera" required>
-                            <option value="" disabled selected class="option-usuario">Selecciona tu carrera</option>
-                            <option value="Analista Programador" class="option-usuario">Analista Programador</option>
-                            <option value="Por añadir" class="option-usuario" disabled>Por añadir</option>
-                        </select>
-                        <i class='bx bxs-graduation'></i>
-                    </div>
-                    <div class="input-box">
-                        <select id="sede-registro" name="sede" required>
-                            <option value="" disabled selected class="option-usuario">Selecciona una sede</option>
-                            <option value="San Pedro de la Paz" class="option-usuario">San Pedro de la Paz</option>
-                            <option value="Mas sedes proximamente" class="option-usuario" disabled>Proximamente</option>
-                        </select>
-                        <i class='bx bxs-building'></i>
-                    </div>
-                    <div class="input-box">
-                        <input type="password" id="contraseña-registro" name="password" placeholder="Contraseña" required>
-                        <i class="bx bxs-lock"></i>
-                    </div>
-                    <div class="input-box">
-                        <input type="password" id="confirmar-contraseña" name="password2" placeholder="Confirmar Contraseña" required>
-                        <i class="bx bxs-lock"></i>
-                    </div>
-                    <div class="terminos-check">
-                        <label><input type="checkbox" required> Acepto los <a href="#" id="terminos-link">Terminos de uso y Condiciones</a></label>
-                        <label><input type="checkbox" required> Acepto la <a href="#" id="privacidad-link">Politica de Privacidad</a></label>
-                    </div>
-                    <div>
-                        <button type="submit" class="boton">Registrarse</button>
-                    </div>
-                    <div class="link-login mt-2">
-                        <button type="button" class="btn btn-link" id="volver-login">¿Ya tienes cuenta? Inicia sesión</button>
-                    </div>
-                    {% if error %}
+                        <div class="mb-3 position-relative">
+                            <input type="text" class="form-control" id="nombre-completo" name="nombre_completo" placeholder="Nombre Completo" required>
+                            <i class='bx bxs-user-detail position-absolute top-50 end-0 translate-middle-y me-3'></i>
+                        </div>
+                        <div class="mb-3 position-relative">
+                            <input type="email" class="form-control" id="correo-registro" name="email" placeholder="Correo Institucional" required>
+                            <i class='bx bxs-envelope position-absolute top-50 end-0 translate-middle-y me-3'></i>
+                        </div>
+                        <div class="mb-3 position-relative">
+                            <select class="form-select" id="sede-registro" name="sede" required>
+                                <option value="" disabled selected>Selecciona una sede</option>
+                                {% for sede in sedes %}
+                                <option value="{{ sede }}">{{ sede }}</option>
+                                {% endfor %}
+                                <option value="Mas sedes proximamente" disabled>Proximamente mas sedes</option>
+                            </select>
+                            <i class='bx bxs-building position-absolute top-50 end-0 translate-middle-y me-3'></i>
+                        </div>
+                        <!-- Carrera -->
+                        <div class="mb-3 position-relative">
+                            <select class="form-select" id="carrera-registro" name="carrera" required disabled>
+                                <option value="" disabled selected>Selecciona tu carrera</option>
+                                {% for carrera in carreras %}
+                                    <option value="{{ carrera }}">{{ carrera }}</option>
+                                {% endfor %}
+                                <option value="Por añadir" disabled>Por añadir</option>
+                            </select>
+                            <i class='bx bxs-graduation position-absolute top-50 end-0 translate-middle-y me-3'></i>
+                        </div>
+                        <div class="mb-3 position-relative">
+                            <input type="password" class="form-control" id="contraseña-registro" name="password" placeholder="Contraseña (8-16 Caracteres)" required>
+                            <i class="bx bxs-lock position-absolute top-50 end-0 translate-middle-y me-3"></i>
+                            <i class="bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-5" style="cursor: pointer;"></i>
+                        </div>
+                        <div class="mb-3 position-relative">
+                            <input type="password" class="form-control" id="confirmar-contraseña" name="password2" placeholder="Confirmar Contraseña" required>
+                            <i class="bx bxs-lock position-absolute top-50 end-0 translate-middle-y me-3"></i>
+                            <i class="bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-5" style="cursor: pointer;"></i>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" required id="check-terminos">
+                                <label class="form-check-label" for="check-terminos">
+                                    Acepto los <a href="#" id="terminos-link" class="terminos-link">Terminos de uso y Condiciones</a>
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" required id="check-privacidad">
+                                <label class="form-check-label" for="check-privacidad">
+                                    Acepto la <a href="#" id="privacidad-link" class="privacidad-link">Politica de Privacidad</a>
+                                </label>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-dark w-100 mb-3">Registrarse</button>
+                        {% if error %}
                         <div class="alert alert-danger alert-dismissible fade show" role="alert">
                             {{ error }}
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
-                    {% endif %}
-                </form>
+                        {% endif %}
+                    </form>
+                </div>
             </div>
-            <!-- Overlay para mostrar el botón de registro -->
-            <div class="overlay" id="registro-overlay">
-                <h2>¿No tienes cuenta?</h2>
-                <button class="btn btn-primary" id="mostrar-registro-overlay">Registrarse</button>
+            <!-- Overlay -->
+            <div class="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center bg-danger text-white p-4" id="registro-overlay" style=" z-index: 10; transition: transform 0.5s cubic-bezier(.77,0,.18,1), opacity 0.5s; border: 2.5px solid #010101; background: linear-gradient(135deg, #dc3545 80%, #a71d2a 100%);">
+                <div class="w-100 d-flex justify-content-center mb-4">
+                    <img src="{% static 'images/fs.png' %}" alt="Logo BugBuster" class="img-fluid" style="max-width: 120px;">
+                </div>
+                <h1 class="fw-bold text-white mb-2 text-center" style="font-family: 'Montserrat', sans-serif;">¡Bienvenido a InRuta!</h1>
+                <div class="overlay-content flex-column align-items-center" id="overlay-content-registro">
+                    <h5>¿No tienes cuenta? Registrate</h5>
+                    <button class="btn btn-dark mb-2" id="mostrar-registro-overlay">Registrarse</button>
+                </div>
+                <div class="overlay-content flex-column align-items-center" id="overlay-content-login" style="display:none;">
+                    <h5>¿Ya tienes cuenta? Ingresa</h5>
+                    <button class="btn btn-dark mb-2" id="mostrar-login-overlay">Iniciar sesión</button>
+                </div>
+                <div id="frases-carrusel" class="w-100 d-flex align-items-center justify-content-center mb-3" style="min-height: 48px;">
+                    <span id="frase-actual" class="text-white text-center w-100"></span>
+                </div>
+                <footer class="w-100 d-flex flex-column align-items-center bg-white py-2 rounded-bottom" style="min-height: 120px;">
+                    <img src="{% static 'images/inacap-logo.png' %}" alt="Logo Inacap" class="img-fluid mb-1" style="max-width: 120px;">
+                    <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Hecho por y para estudiantes</p>
+                </footer>
+            </div>
+        </div>
+    </div>
+
+        <!-- Modal Recuperación de Contraseña -->
+    <div class="modal fade" id="recuperarContrasenaModal" tabindex="-1" aria-labelledby="recuperarContrasenaLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content rounded-4">
+                <div class="modal-header bg-white text-black rounded-top-4">
+                    <h5 class="modal-title" id="recuperarContrasenaLabel">Recuperación de contraseña</h5>
+                    <button type="button" class="btn-close btn-close-black" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="form-recuperar-contrasena">
+                    <div class="mb-3">
+                        <label for="correo-recuperar" class="form-label fw-semibold">Ingrese su correo de estudiante</label>
+                        <input type="email" class="form-control" id="correo-recuperar" name="correo" placeholder="correo@inacapmail.cl" required>
+                    </div>
+                    <div class="alert alert-info py-2" style="font-size: 0.95rem;">
+                        Se le enviará un código y un enlace para recuperar su contraseña.
+                    </div>
+                    <button type="submit" class="btn btn-danger w-100">Enviar correo de recuperación</button>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
@@ -169,7 +377,6 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body mt-4">
-                    <!-- Aquí va el contenido de los términos (puedes copiarlo de tu template actual) -->
                     <p>Contenido de términos...</p>
                 </div>
                 <div class="modal-footer">
@@ -198,148 +405,188 @@
     <!-- Scripts -->
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
-   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Overlay y alternancia de formularios
-    const overlay = document.getElementById('registro-overlay');
-    const btnMostrarRegistro = document.getElementById('mostrar-registro');
-    const btnMostrarOverlay = document.getElementById('mostrar-registro-overlay');
-    const btnVolver = document.getElementById('volver-login');
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{% static 'js/script.js' %}"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Overlay y alternancia de formularios
+        const overlay = document.getElementById('registro-overlay');
+        const btnMostrarRegistro = document.getElementById('mostrar-registro');
+        const btnMostrarRegistroOverlay = document.getElementById('mostrar-registro-overlay');
+        const btnMostrarLoginOverlay = document.getElementById('mostrar-login-overlay');
+        const btnVolver = document.getElementById('volver-login');
+        const overlayContentRegistro = document.getElementById('overlay-content-registro');
+        const overlayContentLogin = document.getElementById('overlay-content-login');
 
-    if (btnMostrarRegistro) {
-        btnMostrarRegistro.addEventListener('click', function() {
-            overlay.classList.add('hidden');
-        });
-    }
-    if (btnMostrarOverlay) {
-        btnMostrarOverlay.addEventListener('click', function() {
-            overlay.classList.add('hidden');
-        });
-    }
-    if (btnVolver) {
-        btnVolver.addEventListener('click', function(e) {
-            e.preventDefault();
-            overlay.classList.remove('hidden');
-        });
-    }
+        // Mostrar overlay a la izquierda (tapa login)
+        function mostrarOverlayIzquierda() {
+            overlay.classList.add('left');
+            overlayContentRegistro.style.display = 'none';
+            overlayContentLogin.style.display = 'flex';
+        }
 
-    // Modales de términos y privacidad
-    const terminosLink = document.getElementById('terminos-link');
-    const privacidadLink = document.getElementById('privacidad-link');
-    if (terminosLink) {
-        terminosLink.addEventListener('click', function(event) {
-            event.preventDefault();
-            $('#terminosModal').modal('show');
-        });
-    }
-    if (privacidadLink) {
-        privacidadLink.addEventListener('click', function(event) {
-            event.preventDefault();
-            $('#privacidadModal').modal('show');
-        });
-    }
+        // Mostrar overlay a la derecha (tapa registro)
+        function mostrarOverlayDerecha() {
+            overlay.classList.remove('left');
+            overlayContentRegistro.style.display = 'flex';
+            overlayContentLogin.style.display = 'none';
+        }
 
-    // SweetAlert para inicio de sesión
-         const form = document.getElementById('form-login');
+        // Inicialmente, overlay tapa registro
+        mostrarOverlayDerecha();
 
-        form.addEventListener('submit', function(event) {
-            event.preventDefault(); // Evita el envío estándar del formulario
-
-            const formData = new FormData(form);
-
-            console.log('Form data:', Array.from(formData.entries())); // Log de los datos del formulario
-
-            fetch('/InicioDeSesion/', {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': '{{ csrf_token }}'
-                }
-            })
-            .then(response => {
-                console.log('Response status:', response.status); // Log del estado de la respuesta
-                if (!response.ok) {
-                    throw new Error('Network response was not ok');
-                }
-                return response.json();
-            })
-            .then(data => {
-                console.log('Response data:', data); // Log de los datos de la respuesta
-                if (data.success) {
-                    Swal.fire({
-                        title: 'Éxito',
-                        text: 'Inicio de sesión exitoso, ahora serás redirigido a la pagina principal',
-                        icon: 'success',
-                        confirmButtonText: 'OK'
-                    }).then(() => {
-                        if (data.tipo_usuario === 'Conductor') {
-                            window.location.href = "{% url 'homeConductor' %}";
-                        } else if (data.tipo_usuario === 'Pasajero') {
-                            window.location.href = "{% url 'homePasajero' %}";
-                        }
-                    });
-                } else {
-                    Swal.fire({
-                        title: 'Ocurrio un Error',
-                        text: data.message + ', intentalo nuevamente.',
-                        icon: 'error',
-                        confirmButtonText: 'OK'
-                    });
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error); // Log del error
-                Swal.fire({
-                    title: 'Error',
-                    text: 'Ups! ocurrió un error, intentalo nuevamente.',
-                    icon: 'error',
-                    confirmButtonText: 'OK'
-                });
+        if (btnMostrarRegistro) {
+            btnMostrarRegistro.addEventListener('click', mostrarOverlayIzquierda);
+        }
+        if (btnMostrarRegistroOverlay) {
+            btnMostrarRegistroOverlay.addEventListener('click', mostrarOverlayIzquierda);
+        }
+        if (btnMostrarLoginOverlay) {
+            btnMostrarLoginOverlay.addEventListener('click', mostrarOverlayDerecha);
+        }
+        if (btnVolver) {
+            btnVolver.addEventListener('click', function(e) {
+                e.preventDefault();
+                mostrarOverlayDerecha();
             });
-        });
+        }
 
+        // Modales de términos y privacidad
+        const terminosLink = document.getElementById('terminos-link');
+        const privacidadLink = document.getElementById('privacidad-link');
+        if (terminosLink) {
+            terminosLink.addEventListener('click', function(event) {
+                event.preventDefault();
+                $('#terminosModal').modal('show');
+            });
+        }
+        if (privacidadLink) {
+            privacidadLink.addEventListener('click', function(event) {
+                event.preventDefault();
+                $('#privacidadModal').modal('show');
+            });
+        }
 
+        // SweetAlert para inicio de sesión
+        const form = document.getElementById('form-login');
+        if (form) {
+            form.addEventListener('submit', function(event) {
+                event.preventDefault(); // Evita el envío estándar del formulario
 
+                const formData = new FormData(form);
 
-    // SweetAlert para registro
-    const formRegistro = document.getElementById('form-registro');
-    if (formRegistro) {
-        formRegistro.addEventListener('submit', function(event) {
-        // Si usas AJAX, descomenta las siguientes líneas y ajusta según tu backend
-            event.preventDefault();
-            const formData = new FormData(formRegistro);
-            fetch('/RegistrarUsuario/', {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': '{{ csrf_token }}'
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    Swal.fire({
-                        title: '¡Registro exitoso!',
-                        text: 'Tu cuenta ha sido creada. Ahora puedes iniciar sesión.',
-                        icon: 'success',
-                        confirmButtonText: 'OK'
-                    }).then(() => {
-                        overlay.classList.remove('hidden');
-                    });
-                } else {
+                fetch('/InicioDeSesion/', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    }
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        Swal.fire({
+                            title: 'Éxito',
+                            text: 'Inicio de sesión exitoso, ahora serás redirigido a la pagina principal',
+                            icon: 'success',
+                            confirmButtonText: 'OK'
+                        }).then(() => {
+                            if (data.tipo_usuario === 'Conductor') {
+                                window.location.href = "{% url 'homeConductor' %}";
+                            } else if (data.tipo_usuario === 'Pasajero') {
+                                window.location.href = "{% url 'homePasajero' %}";
+                            }
+                        });
+                    } else {
+                        Swal.fire({
+                            title: 'Ocurrio un Error',
+                            text: data.message + ', intentalo nuevamente.',
+                            icon: 'error',
+                            confirmButtonText: 'OK'
+                        });
+                    }
+                })
+                .catch(error => {
                     Swal.fire({
                         title: 'Error',
-                        text: data.message || 'Ocurrió un error en el registro.',
+                        text: 'Ups! ocurrió un error, intentalo nuevamente.',
                         icon: 'error',
                         confirmButtonText: 'OK'
                     });
+                });
+            });
+        }
+
+        // SweetAlert para registro
+        const formRegistro = document.getElementById('form-registro');
+        if (formRegistro) {
+            formRegistro.addEventListener('submit', function(event) {
+                event.preventDefault();
+                const formData = new FormData(formRegistro);
+                fetch('/RegistrarUsuario/', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        Swal.fire({
+                            title: '¡Registro exitoso!',
+                            text: 'Tu cuenta ha sido creada. Ahora puedes iniciar sesión.',
+                            icon: 'success',
+                            confirmButtonText: 'OK'
+                        }).then(() => {
+                            
+                            formRegistro.reset(); // Limpia el formulario de registro
+                            mostrarOverlayDerecha();
+                        });
+                    } else {
+                        Swal.fire({
+                            title: 'Error',
+                            text: data.message || 'Ocurrió un error en el registro.',
+                            icon: 'error',
+                            confirmButtonText: 'OK'
+                        });
+                    }
+                });
+            });
+        }        // Deshabilita el select de carrera al cargar
+        const sedeSelect = document.getElementById('sede-registro');
+        const carreraSelect = document.getElementById('carrera-registro');
+        if (carreraSelect && sedeSelect) {
+            // Si ya hay una sede seleccionada (por ejemplo, tras recarga), habilita carrera
+            if (sedeSelect.value) {
+                carreraSelect.disabled = false;
+            } else {
+                carreraSelect.disabled = true;
+            }
+            sedeSelect.addEventListener('change', function() {
+                if (this.value) {
+                    carreraSelect.disabled = false;
+                } else {
+                    carreraSelect.disabled = true;
+                    carreraSelect.selectedIndex = 0;
                 }
             });
-            // Si usas submit tradicional, el backend debe pasar mensajes vía contexto y puedes mostrar SweetAlert según variables de Django.
+        }
+    });
+    const formOlvLink = document.getElementById('form-olv-link');
+    if (formOlvLink) {
+        formOlvLink.addEventListener('click', function(event) {
+            event.preventDefault();
+            var modal = new bootstrap.Modal(document.getElementById('recuperarContrasenaModal'));
+            modal.show();
         });
     }
-});
-</script>
+    </script>
 </body>
 </html>
