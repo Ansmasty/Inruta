@@ -17,9 +17,9 @@ if (fraseActual && frases.length > 0) {
 
 
 document.addEventListener('DOMContentLoaded', function() {
+    // Mostrar/ocultar contraseña
     document.querySelectorAll('.toggle-password').forEach(function(toggle) {
         toggle.addEventListener('click', function() {
-            // Busca el input anterior al icono dentro del mismo input-box
             const input = this.parentElement.querySelector('input[type="password"], input[type="text"]');
             if (input) {
                 const type = input.type === 'password' ? 'text' : 'password';
@@ -28,16 +28,21 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
-});
 
-
-document.addEventListener('DOMContentLoaded', function() {
+    // Avatar imagen desde localStorage
     const avatarHeader = document.getElementById('avatar-header-img');
     const savedImage = localStorage.getItem('avatarImage');
     if (avatarHeader && savedImage) {
         avatarHeader.src = savedImage;
     }
+
+    // Tooltips Bootstrap
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.forEach(function (tooltipTriggerEl) {
+        new bootstrap.Tooltip(tooltipTriggerEl);
+    });
 });
+
 
 
 function mostrarOverlayIzquierda() {
@@ -78,3 +83,4 @@ document.querySelector('form').addEventListener('submit', function(e) {
         window.location.href = "{% url '' %}";
     });
 });
+
