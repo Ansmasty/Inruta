@@ -422,6 +422,7 @@ select.form-select {
         // SweetAlert para registro
         const formRegistro = document.getElementById('form-registro');
         if (formRegistro) {
+            // Mejora el envío del formulario de registro
             formRegistro.addEventListener('submit', function(event) {
                 event.preventDefault();
                 const formData = new FormData(formRegistro);
@@ -432,23 +433,34 @@ select.form-select {
                 submitBtn.disabled = true;
                 submitBtn.textContent = 'Procesando...';
                 
-                fetch('/RegistrarUsuario/', {
+                // Log para depuración
+                console.log("Iniciando solicitud de registro");
+                
+                // Usar la URL completa
+                const registroUrl = window.location.origin + '/RegistrarUsuario/';
+                console.log("URL de destino:", registroUrl);
+                
+                fetch(registroUrl, {
                     method: 'POST',
                     body: formData,
                     headers: {
-                        'X-CSRFToken': '{{ csrf_token }}',
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
                         'X-Requested-With': 'XMLHttpRequest'
-                    }
+                    },
+                    credentials: 'same-origin'
                 })
                 .then(response => {
+                    console.log("Estado de respuesta:", response.status);
                     if (!response.ok) {
                         return response.text().then(text => {
-                            throw new Error(`Error HTTP ${response.status}: ${text}`);
+                            console.error("Error respuesta:", text);
+                            throw new Error(`Error HTTP ${response.status}`);
                         });
                     }
                     return response.json();
                 })
                 .then(data => {
+                    console.log("Respuesta de éxito:", data);
                     if (data.success) {
                         Swal.fire({
                             title: '¡Registro exitoso!',
@@ -457,6 +469,7 @@ select.form-select {
                             confirmButtonText: 'OK'
                         }).then(() => {
                             formRegistro.reset();
+                            // Redirigir o mostrar el formulario de inicio de sesión
                             mostrarOverlayDerecha();
                         });
                     } else {
@@ -472,7 +485,7 @@ select.form-select {
                     console.error('Error en registro:', error);
                     Swal.fire({
                         title: 'Error de conexión',
-                        text: 'No se pudo completar el registro. Por favor, intenta nuevamente. Detalles: ' + error.message,
+                        text: 'No se pudo completar el registro. Detalles: ' + error.message,
                         icon: 'error',
                         confirmButtonText: 'OK'
                     });

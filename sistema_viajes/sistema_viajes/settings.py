@@ -133,3 +133,17 @@ LOGIN_URL = ''  # URL a la que se redirige si el usuario no está autenticado
 
 # Configuración de CORS
 CORS_ALLOW_ALL_ORIGINS = True
+
+# Lista de dominios confiables para CSRF
+CSRF_TRUSTED_ORIGINS = [
+    'https://inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net',
+    'http://inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net'
+]
+
+# Configuración de CORS si es necesario
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_CREDENTIALS = True
+
+# Para desarrollo
+if DEBUG:
+    CORS_ALLOW_ALL_ORIGINS = True
