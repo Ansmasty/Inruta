@@ -52,7 +52,10 @@ jobs:
           # Usar la configuración local en lugar de Azure Storage para collectstatic
           python -c "
           import os
+          import django
+          os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'sistema_viajes.settings')
           os.environ['DEBUG'] = 'True'  # Forzar modo DEBUG para usar la configuración local
+          django.setup()
           from django.core.management import execute_from_command_line
           execute_from_command_line(['manage.py', 'collectstatic', '--noinput', '--clear'])
           "

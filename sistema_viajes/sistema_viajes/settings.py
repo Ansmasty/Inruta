@@ -161,3 +161,14 @@ CORS_ALLOW_CREDENTIALS = True
 # Para desarrollo
 if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = True
+
+# Verifica si el directorio staticfiles existe
+if not os.path.exists('staticfiles'):
+    print("¡Advertencia! El directorio 'staticfiles' no existe.")
+    print("Directorios disponibles:", os.listdir('.'))
+    if os.path.exists('static'):
+        print("Se encontró el directorio 'static'. Intentando usar ese en su lugar.")
+        local_path = 'static'
+    else:
+        print("No se pudo encontrar un directorio de archivos estáticos.")
+        exit(1)
