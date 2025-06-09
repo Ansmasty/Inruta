@@ -31,6 +31,18 @@ jobs:
       - name: Install cors-headers
         run: pip install django-cors-headers
         
+      - name: Create temporary .env file for collectstatic
+        run: |
+          echo "DB_NAME=temp_db" > sistema_viajes/.env
+          echo "DB_USER=temp_user" >> sistema_viajes/.env
+          echo "DB_PASSWORD=temp_pass" >> sistema_viajes/.env
+          echo "DB_HOST=localhost" >> sistema_viajes/.env
+          echo "DB_PORT=3306" >> sistema_viajes/.env
+          echo "MYSQL_SSL_CA=None" >> sistema_viajes/.env
+          echo "SECRET_KEY=temp-key-for-collectstatic" >> sistema_viajes/.env
+          echo "DEBUG=True" >> sistema_viajes/.env
+          echo "ALLOWED_HOSTS=*" >> sistema_viajes/.env
+      
       - name: Run collectstatic
         run: |
           cd sistema_viajes
