@@ -78,4 +78,11 @@ jobs:
         with:
           app-name: 'inruta'
           slot-name: 'Production'
-          
+
+      - name: Install cors-headers
+        run: pip install django-cors-headers
+
+      - name: Run collectstatic
+        run: /
+          cd sistema_viajes
+          python manage.py collectstatic --noinput --clear
