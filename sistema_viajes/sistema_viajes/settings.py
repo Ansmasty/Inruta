@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from decouple import config, Csv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -8,12 +9,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-dh*%03&o%nmw=rj6jd5vewgsk(a@-pa3p#%v#b(ejxwe3yzp4-'
+SECRET_KEY = config('SECRET_KEY', default='django-insecure-dh*%03&o%nmw=rj6jd5vewgsk(a@-pa3p#%v#b(ejxwe3yzp4-')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = config('DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = ['192.168.1.4', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', 
+                       default='inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net,localhost,127.0.0.1', 
+                       cast=Csv())
 
 
 # Application definition
@@ -26,10 +29,13 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'usuarios',
+    'corsheaders', 
+    'storages',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',  
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -64,11 +70,15 @@ WSGI_APPLICATION = 'sistema_viajes.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'YoTeLlevo',
-        'USER': 'root',
-        'PASSWORD': 'dodopro12345',
-        'HOST': 'localhost',
-        'PORT': '3306',
+        'NAME': config('DB_NAME'),
+        'USER': config('DB_USER'),
+        'PASSWORD': config('DB_PASSWORD'),
+        'HOST': config('DB_HOST'),
+        'PORT': config('DB_PORT'),
+        'OPTIONS': {
+            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            'ssl': {'ca': config('MYSQL_SSL_CA', default=None, cast=lambda x: x if x != 'None' else None)}
+        }
     }
 }
 
@@ -104,8 +114,27 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-STATIC_URL = 'sistema_viajes/static/'
-STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+# Configuración para Azure Storage para archivos estáticos
+if not DEBUG:  # Solo en producción
+    DEFAULT_FILE_STORAGE = 'storages.backends.azure_storage.AzureStorage'
+    STATICFILES_STORAGE = 'storages.backends.azure_storage.AzureStorage'
+    
+    AZURE_ACCOUNT_NAME = config('AZURE_ACCOUNT_NAME')
+    AZURE_ACCOUNT_KEY = config('AZURE_ACCOUNT_KEY')
+    AZURE_CONTAINER = 'static'
+    AZURE_CUSTOM_DOMAIN = f'{AZURE_ACCOUNT_NAME}.blob.core.windows.net'
+    
+    # URL de archivos estáticos
+    STATIC_URL = f'https://{AZURE_CUSTOM_DOMAIN}/{AZURE_CONTAINER}/'
+else:
+    # Configuración local
+    STATIC_URL = '/static/'
+    STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+    STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+
+# Para servir archivos multimedia
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
@@ -115,3 +144,30 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Authentication settings
 AUTH_USER_MODEL = 'usuarios.Usuario' # Modelo de usuario personalizado
 LOGIN_URL = ''  # URL a la que se redirige si el usuario no está autenticado
+
+# Configuración de CORS
+CORS_ALLOW_ALL_ORIGINS = True
+
+# Lista de dominios confiables para CSRF
+CSRF_TRUSTED_ORIGINS = [
+    'https://inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net',
+    'http://inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net'
+]
+
+# Configuración de CORS si es necesario
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_CREDENTIALS = True
+
+# Para desarrollo
+if DEBUG:
+    CORS_ALLOW_ALL_ORIGINS = True
+
+# Log informativo que no termine la aplicación
+if not os.path.exists(os.path.join(BASE_DIR, 'staticfiles')):
+    print("¡Advertencia! El directorio 'staticfiles' no existe.")
+    print("Directorios disponibles:", os.listdir(BASE_DIR))
+    if os.path.exists(os.path.join(BASE_DIR, 'static')):
+        print("Se encontró el directorio 'static'.")
+    else:
+        print("No se pudo encontrar un directorio de archivos estáticos.")
+        os.makedirs(os.path.join(BASE_DIR, 'staticfiles'), exist_ok=True)

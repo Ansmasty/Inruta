@@ -113,10 +113,10 @@ def RegistrarUsuario(request):
         password = request.POST.get('password')
         confirmar_password = request.POST.get('password2')
 
-        # Si la petición es AJAX, responde con JSON
-        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+        # Si la petición es AJAX, responde con JSON (corrección en mayúsculas/minúsculas)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.headers.get('x-requested-with') == 'XMLHttpRequest':
             if not email.endswith('@inacapmail.cl'):
-                return JsonResponse({'success': False, 'message': 'El tipo correo electronico debe ser de INACAP.cl'})
+                return JsonResponse({'success': False, 'message': 'El correo electrónico debe ser de INACAP.cl'})
             if Usuario.objects.filter(email=email).exists():
                 return JsonResponse({'success': False, 'message': 'El correo electrónico ya está registrado'})
             if password != confirmar_password:
@@ -124,12 +124,45 @@ def RegistrarUsuario(request):
             if Usuario.objects.filter(username=username).exists():
                 return JsonResponse({'success': False, 'message': 'El nombre de usuario ya está registrado'})
 
-            user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
-            return JsonResponse({'success': True})
+            try:
+                user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
+                return JsonResponse({'success': True, 'message': 'Registro exitoso'})
+            except Exception as e:
+                return JsonResponse({'success': False, 'message': f'Error al registrar: {str(e)}'})
+        else:
+            # Si no es AJAX, manejamos el formulario normal
+            try:
+                if not email.endswith('@inacapmail.cl'):
+                    return render(request, 'VistaInicioDeSesion.html', {'error': 'El correo electrónico debe ser de INACAP.cl'})
+                if Usuario.objects.filter(email=email).exists():
+                    return render(request, 'VistaInicioDeSesion.html', {'error': 'El correo electrónico ya está registrado'})
+                if password != confirmar_password:
+                    return render(request, 'VistaInicioDeSesion.html', {'error': 'Las contraseñas no coinciden'})
+                if Usuario.objects.filter(username=username).exists():
+                    return render(request, 'VistaInicioDeSesion.html', {'error': 'El nombre de usuario ya está registrado'})
+                
+                user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
+                return redirect('VistaInicioDeSesion')
+            except Exception as e:
+                return render(request, 'VistaInicioDeSesion.html', {'error': f'Error al registrar: {str(e)}'})
 
-        return redirect('VistaInicioDeSesion')
-
-    return render(request, 'VistaInicioDeSesion.html')
+    # Si no es POST, devolvemos la vista con los datos necesarios para el formulario
+    carreras = [
+        "Analista Programador",
+        "Ingeniería en Informática",
+        "Ingeniería en Ciberseguridad",
+        "Ingeniería en Automatización",
+        "Ingeniería en Administración"
+    ]
+    sedes = [
+        "San Pedro de la Paz",
+        "Concepción-Talcahuano",
+        "Chillán",
+        "Los Ángeles",
+        "Temuco"
+    ]
+    csrf_token = get_token(request)
+    return render(request, 'VistaInicioDeSesion.html', {'csrf_token': csrf_token, 'sedes': sedes, 'carreras': carreras})
 
 @login_required
 def CerrarSesion(request):
@@ -405,7 +438,7 @@ def ver_alertas(request):
     for alerta in alertas:
         alertas_data.append({
             'id': alerta.id,
-            'tutlo':alerta.titulo,
+            'titulo':alerta.titulo,
             'mensaje': alerta.mensaje,
             'fecha_creacion': alerta.fecha_creacion.strftime('%Y-%m-%d %H:%M:%S'),
             'leida': alerta.leida,
