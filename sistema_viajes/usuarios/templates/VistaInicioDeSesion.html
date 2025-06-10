@@ -177,9 +177,19 @@ select.form-select {
     h1, h5 {
         font-size: 1.2rem !important;
     }
+    h1 {
+        margin-top: 5%;
+    }
     #registro-overlay {
-        padding: 1rem 0.5rem !important;
-        min-height: 50vh !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: 50% !important;
+        transform: translateY(100%); /* Por defecto, cubre el panel de registro (abajo) */
+        transition: transform 0.5s cubic-bezier(.77,0,.18,1), top 0.5s;
+    }
+    #registro-overlay.left {
+        top: 0 !important;
+        transform: translateY(0); /* Ahora cubre el panel de inicio (arriba) */
     }
     footer {
         min-height: 80px !important;
@@ -204,11 +214,12 @@ select.form-select {
 
 </style>
 <body>
-    <div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0">
+    <div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0" id="panel-incio">
         <div class="row w-100 flex-grow-1 split-container position-relative" style="max-width: 900px;">
             <!-- Panel de inicio de sesión -->
                 <div class="col-12 col-md-6 d-flex align-items-center justify-content-center bg-white p-0">
                     <div class="w-100 px-4 py-5" style="max-width: 420px;">
+                        <br>
                         <h1 class="text-center fw-bold mb-4" style="font-family: 'Montserrat', sans-serif; color: #dc3545;">Inicio de Sesion</h1>
                         <form class="user" method="post" id="form-login" action="/InicioDeSesion/">
                             {% csrf_token %}
@@ -233,6 +244,12 @@ select.form-select {
                                 <p class="mb-1">¿Olvidaste tu contraseña? <a href="#" class="form-olv-link" id="form-olv-link">Recuperar Contraseña</a></p>
                             </div>
                             <button type="submit" class="btn btn-dark w-100 mb-3">Iniciar Sesion</button>
+                            <button type="button" id="btn-ir-registro" class="btn btn-outline-danger w-100 mb-3 d-block d-md-none">
+                                ¿No tienes cuenta? Ir a Registro
+                            </button>
+                            <div>
+
+                            </div>
                             {% if error %}
                             <div class="alert alert-danger alert-dismissible fade show" role="alert">
                                 {{ error }}
@@ -250,6 +267,7 @@ select.form-select {
             <div class="col-12 col-md-6 d-flex align-items-center justify-content-center bg-white p-0">
                 <div class="w-100 px-4 py-5" style="max-width: 420px;">
                     <form class="user" method="post" id="form-registro" action="/RegistrarUsuario/">
+                        <br>
                         <h1 class="text-center fw-bold mb-4" style="font-family: 'Montserrat', sans-serif; color: #dc3545;">Registro</h1>
                         {% csrf_token %}
                         <div class="mb-3 position-relative">
@@ -604,14 +622,18 @@ select.form-select {
                 .then(data => {
                     console.log("Respuesta de éxito:", data);
                     if (data.success) {
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
                         Swal.fire({
                             title: '¡Registro exitoso!',
                             text: 'Tu cuenta ha sido creada. Ahora puedes iniciar sesión.',
                             icon: 'success',
                             confirmButtonText: 'OK'
                         }).then(() => {
-
-                            formRegistro.reset();
+                            form.reset(); // Limpia el formulario de inicio de sesión
+                            formRegistro.reset(); // Limpia el formulario de registro
+                            setTimeout(() => {
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }, 300);
                             mostrarOverlayDerecha();
                         });
                     } else {
@@ -637,7 +659,7 @@ select.form-select {
                     submitBtn.textContent = originalText;
                 });
             });
-        }        // Deshabilita el select de carrera al cargar
+        }       // Deshabilita el select de carrera al cargar
         const sedeSelect = document.getElementById('sede-registro');
         const carreraSelect = document.getElementById('carrera-registro');
         if (carreraSelect && sedeSelect) {

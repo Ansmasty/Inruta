@@ -41,6 +41,24 @@ document.addEventListener('DOMContentLoaded', function() {
     tooltipTriggerList.forEach(function (tooltipTriggerEl) {
         new bootstrap.Tooltip(tooltipTriggerEl);
     });
+
+    const btnIrRegistro = document.getElementById('btn-ir-registro');
+    if (btnIrRegistro) {
+        btnIrRegistro.addEventListener('click', function() {
+            if (window.innerWidth <= 800) {
+            const overlay = document.getElementById('registro-overlay');
+            if (overlay) {
+                overlay.classList.add('left');
+                document.getElementById('overlay-content-registro').style.display = 'none';
+                document.getElementById('overlay-content-login').style.display = 'flex';
+            }
+            // Espera un instante para que el overlay se mueva antes de hacer scroll
+            setTimeout(() => {
+                window.scrollBy({ top: window.innerHeight, behavior: 'smooth' });
+            }, 200); // 300ms suele ser suficiente para la transición
+            }
+        });
+    }
 });
 
 
