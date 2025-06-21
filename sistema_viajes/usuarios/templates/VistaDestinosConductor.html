@@ -143,25 +143,25 @@
         </div>
     </div>
     <!--Modal que se activa al clickear cerrar sesion, donde pregunte si desea ¿cerrar sesion? -->
-    <div class="modal fade" id="modal-cerrar-sesion">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Cerrar Sesión</h5>
-                    <button type="button" class="btn-close bg-light" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <p>¿Desea cerrar sesión?</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <form method="post" action="/CerrarSesion/">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-danger">Cerrar Sesión</button>
-                    </form>
-                </div>    
+    <div class="modal fade" id="modal-cerrar-sesion" tabindex="-1" aria-labelledby="cerrarSesionLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-danger" id="cerrarSesionLabel">Cerrar Sesión</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-        </div>        
+            <div class="modal-body text-center py-4">
+                <p class="mb-0 fs-5 text-secondary">¿Desea cerrar sesión?</p>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form method="post" action="/CerrarSesion/">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Cerrar Sesión</button>
+                </form>
+            </div>
+        </div>
+    </div>
     </div>
 
     <!--Modal que muestra configuracion de la aplicacion-->
