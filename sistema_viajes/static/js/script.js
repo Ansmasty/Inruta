@@ -74,31 +74,4 @@ function mostrarOverlayDerecha() {
     overlayContentLogin.style.display = 'none';
 }
 
-document.querySelector('form').addEventListener('submit', function(e) {
-    e.preventDefault();
-
-    // Simulación de validación (puedes mejorarla luego)
-    const pass1 = document.getElementById('nueva-contrasena').value;
-    const pass2 = document.getElementById('confirmar-contrasena').value;
-
-    if (pass1 !== pass2) {
-        Swal.fire({
-            icon: 'error',
-            title: 'Las contraseñas no coinciden',
-            text: 'Por favor, verifica que ambas contraseñas sean iguales.',
-            confirmButtonColor: '#dc3545'
-        });
-        return;
-    }
-
-    // Simulación de éxito
-    Swal.fire({
-        icon: 'success',
-        title: 'Contraseña cambiada',
-        text: 'Tu contraseña se ha cambiado exitosamente.',
-        confirmButtonColor: '#dc3545'
-    }).then(() => {
-        window.location.href = "{% url '' %}";
-    });
-});
 
