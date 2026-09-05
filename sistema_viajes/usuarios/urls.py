@@ -11,6 +11,9 @@ urlpatterns = [
     path('', views.vista_login, name='VistaInicioDeSesion'),
     path('destinoConductor/', views.vista_destinos, name='destinoConductor'),
     path('InicioDeSesion/', views.InicioDeSesion, name='InicioDeSesion'),
+    path('activar-cuenta/<str:token>/', views.activar_cuenta, name='activar_cuenta'),
+    path('solicitar-recuperacion/', views.solicitar_recuperacion, name='solicitar_recuperacion'),
+    path('restablecer-contrasena/<str:token>/', views.RestablecerContraseña, name='restablecer_contrasena'),
 
     # Funciones
     
@@ -29,4 +32,5 @@ urlpatterns = [
     path('modificar_viaje/<int:viaje_id>/', views.modificar_viaje, name='modificar_viaje'),
     path('alertas/', views.ver_alertas, name='ver_alertas'),
     path('alertas/contar/', views.contar_alertas_no_leidas, name='contar_alertas_no_leidas'),
+    path('<path:ruta_inexistente>', views.pagina_no_encontrada, name='pagina_no_encontrada'),
 ]    

@@ -143,7 +143,23 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Authentication settings
 AUTH_USER_MODEL = 'usuarios.Usuario' # Modelo de usuario personalizado
-LOGIN_URL = ''  # URL a la que se redirige si el usuario no está autenticado
+LOGIN_URL = 'VistaInicioDeSesion'  # URL a la que se redirige si el usuario no está autenticado
+
+# Correo transaccional mediante django-anymail y Brevo.
+EMAIL_BACKEND = config(
+    'EMAIL_BACKEND',
+    default='anymail.backends.brevo.EmailBackend'
+)
+DEFAULT_FROM_EMAIL = config('CORREO_REMITENTE', default='no-reply@inruta.cl')
+ANYMAIL = {
+    'BREVO_API_KEY': config('CLAVE_API_BREVO', default=''),
+}
+TIEMPO_TOKEN_ACTIVACION_MINUTOS = config(
+    'TIEMPO_TOKEN_ACTIVACION_MINUTOS', default=24 * 60, cast=int
+)
+TIEMPO_TOKEN_RECUPERACION_MINUTOS = config(
+    'TIEMPO_TOKEN_RECUPERACION_MINUTOS', default=30, cast=int
+)
 
 # Configuración de CORS
 CORS_ALLOW_ALL_ORIGINS = True

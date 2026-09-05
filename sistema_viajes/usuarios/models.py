@@ -31,6 +31,27 @@ class Usuario(AbstractUser):
         verbose_name='user permissions'
     )
 
+
+class TokenUsuario(models.Model):
+    TIPO_ACTIVACION = 'activacion'
+    TIPO_RECUPERACION = 'recuperacion'
+    TIPOS = [
+        (TIPO_ACTIVACION, 'Activacion de cuenta'),
+        (TIPO_RECUPERACION, 'Recuperacion de contrasena'),
+    ]
+
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='tokens_seguridad')
+    token = models.CharField(max_length=64, unique=True)
+    tipo = models.CharField(max_length=20, choices=TIPOS)
+    creado = models.DateTimeField(auto_now_add=True)
+    expira = models.DateTimeField()
+    usado = models.BooleanField(default=False)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['token', 'tipo', 'usado']),
+        ]
+
 #Modelo Viaje que contiene los campos de un viaje
 class Viaje(models.Model):
     origen = models.CharField(max_length=255)
