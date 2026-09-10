@@ -458,50 +458,36 @@ def editar_usuario_pasajero(request):
 #Función que permite cambiar la contraseña del usuario
 @login_required
 def CambiarContraseña(request):
-    if request.method == 'POST':
-        usuario = request.user
-        password = request.POST.get('password') or ''
-        nueva_contrasena = request.POST.get('password_nueva') or ''
-        confirmar_contrasena = request.POST.get('confirmar_password') or ''
-
-        if not check_password(password, usuario.password):
-            return JsonResponse({'success': False, 'message': 'Contraseña incorrecta'})
-
-        if nueva_contrasena != confirmar_contrasena:
-            return JsonResponse({'success': False, 'message': 'Las contraseñas no coinciden'})
-
-        try:
-            validate_password(nueva_contrasena, usuario)
-        except ValidationError as error:
-            return JsonResponse({'success': False, 'message': ' '.join(error.messages)})
-
-        try:
-            token_plano = generar_token_seguro(
-                usuario,
-                TokenUsuario.TIPO_RECUPERACION,
-                settings.TIEMPO_TOKEN_RECUPERACION_MINUTOS,
-            )
-            url_cambio = request.build_absolute_uri(
-                reverse('restablecer_contrasena', args=[token_plano])
-            )
-            enviar_correo_institucional(
-                usuario,
-                'Autoriza el cambio de contraseña de InRuta',
-                'Confirma el cambio de tus credenciales desde este correo.',
-                url_cambio,
-            )
-        except Exception:
-            return JsonResponse({
-                'success': False,
-                'message': 'No fue posible enviar el correo de autorización.',
-            }, status=500)
-
-        return JsonResponse({
-            'success': True,
-            'message': 'Revisa tu correo institucional para autorizar el cambio.',
-        })
-    else:
+    if request.method != 'POST':
         return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+
+    usuario = request.user
+    try:
+        token_plano = generar_token_seguro(
+            usuario,
+            TokenUsuario.TIPO_RECUPERACION,
+            settings.TIEMPO_TOKEN_RECUPERACION_MINUTOS,
+        )
+        url_cambio = request.build_absolute_uri(
+            reverse('restablecer_contrasena', args=[token_plano])
+        )
+        enviar_correo_institucional(
+            usuario,
+            'Autoriza el cambio de contraseña de InRuta',
+            'Confirma el cambio de tus credenciales desde este correo.',
+            url_cambio,
+        )
+    except Exception:
+        registrador.exception('Error al enviar correo de cambio de contraseña')
+        return JsonResponse({
+            'success': False,
+            'message': 'No fue posible enviar el correo de autorización.',
+        }, status=500)
+
+    return JsonResponse({
+        'success': True,
+        'message': 'Revisa tu correo institucional para autorizar el cambio.',
+    })
 
 #Función que permite a un pasajero reservar viajes
 @login_required
