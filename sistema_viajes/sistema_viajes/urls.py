@@ -22,3 +22,5 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('usuarios.urls')), 
 ]
+
+handler404 = 'usuarios.views.pagina_no_encontrada'

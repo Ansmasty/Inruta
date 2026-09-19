@@ -374,7 +374,7 @@ select.form-select {
                     <form id="form-recuperar-contrasena">
                     <div class="mb-3">
                         <label for="correo-recuperar" class="form-label fw-semibold">Ingrese su correo de estudiante</label>
-                        <input type="email" class="form-control" id="correo-recuperar" name="correo" placeholder="correo@inacapmail.cl" required>
+                        <input type="email" class="form-control" id="correo-recuperar" name="email" placeholder="correo@inacapmail.cl" required>
                     </div>
                     <div class="alert alert-info py-2" style="font-size: 0.95rem;">
                         Se le enviará un código y un enlace para recuperar su contraseña.
@@ -626,7 +626,7 @@ select.form-select {
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                         Swal.fire({
                             title: '¡Registro exitoso!',
-                            text: 'Tu cuenta ha sido creada. Ahora puedes iniciar sesión.',
+                            text: data.message || 'Te enviamos un correo para verificar tu cuenta.',
                             icon: 'success',
                             confirmButtonText: 'OK'
                         }).then(() => {
@@ -661,6 +661,32 @@ select.form-select {
                 });
             });
         }       // Deshabilita el select de carrera al cargar
+        const formularioRecuperacion = document.getElementById('form-recuperar-contrasena');
+        if (formularioRecuperacion) {
+            formularioRecuperacion.addEventListener('submit', function(event) {
+                event.preventDefault();
+                fetch("{% url 'solicitar_recuperacion' %}", {
+                    method: 'POST',
+                    body: new FormData(formularioRecuperacion),
+                    headers: {'X-CSRFToken': '{{ csrf_token }}'}
+                })
+                .then(response => response.json())
+                .then(data => Swal.fire({
+                    title: data.success ? 'Solicitud enviada' : 'No fue posible continuar',
+                    text: data.message,
+                    icon: data.success ? 'success' : 'error',
+                    confirmButtonText: 'OK'
+                }))
+                .catch(() => Swal.fire({
+                    title: 'Error',
+                    text: 'No se pudo procesar la solicitud.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                }));
+            });
+        }
+
+        // Deshabilita el select de carrera al cargar
         const sedeSelect = document.getElementById('sede-registro');
         const carreraSelect = document.getElementById('carrera-registro');
         if (carreraSelect && sedeSelect) {

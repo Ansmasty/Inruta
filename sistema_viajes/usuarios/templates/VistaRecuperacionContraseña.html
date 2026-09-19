@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load static %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -16,15 +17,16 @@
 <body class="bg-light d-flex align-items-center justify-content-center" style="min-height: 100vh;">
     <div class="card shadow rounded-4 p-4" style="max-width: 400px; width: 100%;">
         <h4 class="mb-4 text-center text-danger fw-bold">Cambiar Contraseña</h4>
-        <form>
+        <form method="post" action="{% url 'restablecer_contrasena' token %}">
+            {% csrf_token %}
             <div class="mb-3 input-box position-relative">
                 <label for="nueva-contrasena" class="form-label fw-semibold">Nueva contraseña</label>
-                <input type="password" class="form-control" id="nueva-contrasena" placeholder="Ingresa nueva contraseña" required>
+                <input type="password" class="form-control" id="nueva-contrasena" name="password_nueva" placeholder="Ingresa nueva contraseña" required>
                 <i class="bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-3" style="cursor:pointer;"></i>
             </div>
             <div class="mb-3 input-box position-relative">
                 <label for="confirmar-contrasena" class="form-label fw-semibold">Confirmar contraseña</label>
-                <input type="password" class="form-control" id="confirmar-contrasena" placeholder="Confirma contraseña" required>
+                <input type="password" class="form-control" id="confirmar-contrasena" name="confirmar_password" placeholder="Confirma contraseña" required>
                 <i class="bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-3" style="cursor:pointer;"></i>
             </div>
             <button type="submit" class="btn btn-danger w-100 fw-semibold">Guardar nueva contraseña</button>

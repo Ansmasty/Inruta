@@ -1,40 +1,139 @@
+from datetime import timedelta
+import hashlib
+import html
+import logging
+import secrets
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.mail import EmailMultiAlternatives
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required 
-from .models import Usuario, Viaje, Alerta
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.middleware.csrf import get_token
 from django.http import JsonResponse, HttpResponseBadRequest
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 from django.db.models import Q
+from django.urls import reverse
+from django.utils import timezone
 import json
 from django.contrib import messages
+
+from .models import Usuario, Viaje, Alerta, TokenUsuario
+
+registrador = logging.getLogger(__name__)
+
+
+def generar_token_seguro(usuario, tipo, minutos_validez):
+    TokenUsuario.objects.filter(
+        usuario=usuario,
+        tipo=tipo,
+        usado=False,
+    ).update(usado=True)
+
+    while True:
+        token_plano = secrets.token_urlsafe(48)
+        token_hash = hashlib.sha256(token_plano.encode('utf-8')).hexdigest()
+        try:
+            TokenUsuario.objects.create(
+                usuario=usuario,
+                token=token_hash,
+                tipo=tipo,
+                expira=timezone.now() + timedelta(minutes=minutos_validez),
+            )
+            return token_plano
+        except IntegrityError:
+            continue
+
+
+def obtener_token_valido(token_plano, tipo):
+    token_hash = hashlib.sha256(token_plano.encode('utf-8')).hexdigest()
+    return TokenUsuario.objects.filter(
+        token=token_hash,
+        tipo=tipo,
+        usado=False,
+        expira__gt=timezone.now(),
+    ).first()
+
+
+def consumir_token_seguro(token_plano, tipo):
+    token_hash = hashlib.sha256(token_plano.encode('utf-8')).hexdigest()
+    with transaction.atomic():
+        token_usuario = TokenUsuario.objects.select_for_update().filter(
+            token=token_hash,
+            tipo=tipo,
+            usado=False,
+            expira__gt=timezone.now(),
+        ).first()
+        if token_usuario is None:
+            return None
+        token_usuario.usado = True
+        token_usuario.save(update_fields=['usado'])
+        return token_usuario.usuario
+
+
+def enviar_correo_institucional(usuario, asunto, mensaje, url_enlace):
+    mensaje_completo = f'{mensaje}\n\nAccede desde este enlace:\n{url_enlace}'
+    mensaje_html = (
+        f'<p>{html.escape(mensaje)}</p>'
+        f'<p><a href="{html.escape(url_enlace, quote=True)}">'
+        'Acceder de forma segura</a></p>'
+    )
+    correo = EmailMultiAlternatives(
+        subject=asunto,
+        body=mensaje_completo,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[usuario.email],
+    )
+    correo.attach_alternative(mensaje_html, 'text/html')
+    correo.send(fail_silently=False)
 
 #Función que permite el inicio de sesión de un usuario, obteniendo el token de la sesión
 
 def InicioDeSesion(request):
     if request.method == 'POST':
         tipo_usuario = request.POST.get('tipo_usuario')
-        username = request.POST['username']
-        password = request.POST['password']
+        username = (request.POST.get('username') or '').strip()
+        password = request.POST.get('password') or ''
+
+        if not username or not password:
+            return JsonResponse({
+                'success': False,
+                'message': 'Debes ingresar usuario y contraseña.',
+            }, status=400)
+
+        if tipo_usuario not in ('Conductor', 'Pasajero'):
+            return JsonResponse({
+                'success': False,
+                'message': 'Selecciona si ingresarás como pasajero o conductor.',
+            }, status=400)
         
-        try:
-            user = Usuario.objects.get(username=username)
-            if user.check_password(password):
-                login(request, user)
-                if tipo_usuario == 'Conductor':
-                    return JsonResponse({'success': True, 'tipo_usuario': 'Conductor'})
-                elif tipo_usuario == 'Pasajero':
-                    return JsonResponse({'success': True, 'tipo_usuario': 'Pasajero'})
-                else:
-                    return JsonResponse({'success': False, 'message': 'Tipo de usuario incorrecto'})
-            else:
-                return JsonResponse({'success': False, 'message': 'Contraseña incorrecta'})
-        except Usuario.DoesNotExist:
-            return JsonResponse({'success': False, 'message': 'Nombre de usuario incorrecto'})
+        usuario = Usuario.objects.filter(username=username).first()
+        if usuario is None:
+            return JsonResponse({
+                'success': False,
+                'message': 'El usuario no está registrado.',
+            }, status=401)
+
+        if not usuario.is_active:
+            return JsonResponse({
+                'success': False,
+                'message': 'Debes verificar tu correo institucional antes de iniciar sesión.',
+            }, status=403)
+
+        if not usuario.check_password(password):
+            return JsonResponse({
+                'success': False,
+                'message': 'La contraseña es incorrecta.',
+            }, status=401)
+
+        login(request, usuario)
+        return JsonResponse({'success': True, 'tipo_usuario': tipo_usuario})
     else:
         carreras = [
             "Analista Programador",
@@ -107,44 +206,68 @@ def RegistrarUsuario(request):
     if request.method == 'POST':
         username = request.POST.get('username')
         nombre_completo = request.POST.get('nombre_completo')
-        email = request.POST.get('email')
+        email = (request.POST.get('email') or '').strip().lower()
         carrera = request.POST.get('carrera')
         sede = request.POST.get('sede')
         password = request.POST.get('password')
         confirmar_password = request.POST.get('password2')
 
-        # Si la petición es AJAX, responde con JSON (corrección en mayúsculas/minúsculas)
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.headers.get('x-requested-with') == 'XMLHttpRequest':
-            if not email.endswith('@inacapmail.cl'):
-                return JsonResponse({'success': False, 'message': 'El correo electrónico debe ser de INACAP.cl'})
-            if Usuario.objects.filter(email=email).exists():
-                return JsonResponse({'success': False, 'message': 'El correo electrónico ya está registrado'})
-            if password != confirmar_password:
-                return JsonResponse({'success': False, 'message': 'Las contraseñas no coinciden'})
-            if Usuario.objects.filter(username=username).exists():
-                return JsonResponse({'success': False, 'message': 'El nombre de usuario ya está registrado'})
+        es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
 
-            try:
-                user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
-                return JsonResponse({'success': True, 'message': 'Registro exitoso'})
-            except Exception as e:
-                return JsonResponse({'success': False, 'message': f'Error al registrar: {str(e)}'})
+        if not email.endswith('@inacapmail.cl'):
+            mensaje_error = 'El correo electrónico debe ser de INACAP.cl'
+        elif Usuario.objects.filter(email=email).exists():
+            mensaje_error = 'El correo electrónico ya está registrado'
+        elif password != confirmar_password:
+            mensaje_error = 'Las contraseñas no coinciden'
+        elif Usuario.objects.filter(username=username).exists():
+            mensaje_error = 'El nombre de usuario ya está registrado'
         else:
-            # Si no es AJAX, manejamos el formulario normal
-            try:
-                if not email.endswith('@inacapmail.cl'):
-                    return render(request, 'VistaInicioDeSesion.html', {'error': 'El correo electrónico debe ser de INACAP.cl'})
-                if Usuario.objects.filter(email=email).exists():
-                    return render(request, 'VistaInicioDeSesion.html', {'error': 'El correo electrónico ya está registrado'})
-                if password != confirmar_password:
-                    return render(request, 'VistaInicioDeSesion.html', {'error': 'Las contraseñas no coinciden'})
-                if Usuario.objects.filter(username=username).exists():
-                    return render(request, 'VistaInicioDeSesion.html', {'error': 'El nombre de usuario ya está registrado'})
-                
-                user = Usuario.objects.create_user(username=username, nombre_completo=nombre_completo, email=email, password=password, carrera=carrera, sede=sede)
-                return redirect('VistaInicioDeSesion')
-            except Exception as e:
-                return render(request, 'VistaInicioDeSesion.html', {'error': f'Error al registrar: {str(e)}'})
+            mensaje_error = None
+
+        if mensaje_error:
+            if es_ajax:
+                return JsonResponse({'success': False, 'message': mensaje_error})
+            return render(request, 'VistaInicioDeSesion.html', {'error': mensaje_error})
+
+        try:
+            with transaction.atomic():
+                usuario = Usuario.objects.create_user(
+                    username=username,
+                    nombre_completo=nombre_completo,
+                    email=email,
+                    password=password,
+                    carrera=carrera,
+                    sede=sede,
+                    is_active=False,
+                )
+                token_plano = generar_token_seguro(
+                    usuario,
+                    TokenUsuario.TIPO_ACTIVACION,
+                    settings.TIEMPO_TOKEN_ACTIVACION_MINUTOS,
+                )
+                url_activacion = request.build_absolute_uri(
+                    reverse('activar_cuenta', args=[token_plano])
+                )
+                enviar_correo_institucional(
+                    usuario,
+                    'Activa tu cuenta de InRuta',
+                    'Confirma tu identidad institucional para activar tu cuenta.',
+                    url_activacion,
+                )
+        except Exception:
+            registrador.exception('Error al registrar usuario o enviar correo')
+            mensaje_error = 'No fue posible completar el registro. Inténtalo nuevamente.'
+            if es_ajax:
+                return JsonResponse({'success': False, 'message': mensaje_error}, status=500)
+            return render(request, 'VistaInicioDeSesion.html', {'error': mensaje_error})
+
+        if es_ajax:
+            return JsonResponse({
+                'success': True,
+                'message': 'Registro exitoso. Revisa tu correo institucional para activar la cuenta.',
+            })
+        return redirect('VistaInicioDeSesion')
 
     # Si no es POST, devolvemos la vista con los datos necesarios para el formulario
     carreras = [
@@ -163,6 +286,98 @@ def RegistrarUsuario(request):
     ]
     csrf_token = get_token(request)
     return render(request, 'VistaInicioDeSesion.html', {'csrf_token': csrf_token, 'sedes': sedes, 'carreras': carreras})
+
+
+def activar_cuenta(request, token):
+    if request.method != 'GET':
+        return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+
+    usuario = consumir_token_seguro(token, TokenUsuario.TIPO_ACTIVACION)
+    if usuario is None:
+        return JsonResponse({
+            'success': False,
+            'message': 'El enlace de activación no es válido o ya expiró.',
+        }, status=400)
+
+    usuario.is_active = True
+    usuario.save(update_fields=['is_active'])
+    return JsonResponse({
+        'success': True,
+        'message': 'Cuenta activada correctamente. Ya puedes iniciar sesión.',
+    })
+
+
+def solicitar_recuperacion(request):
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+
+    email = (request.POST.get('email') or '').strip().lower()
+    usuario = Usuario.objects.filter(email=email, is_active=True).first()
+
+    if usuario is not None and email.endswith('@inacapmail.cl'):
+        token_plano = generar_token_seguro(
+            usuario,
+            TokenUsuario.TIPO_RECUPERACION,
+            settings.TIEMPO_TOKEN_RECUPERACION_MINUTOS,
+        )
+        url_recuperacion = request.build_absolute_uri(
+            reverse('restablecer_contrasena', args=[token_plano])
+        )
+        enviar_correo_institucional(
+            usuario,
+            'Recupera tu contraseña de InRuta',
+            'Hemos recibido una solicitud para cambiar tu contraseña.',
+            url_recuperacion,
+        )
+
+    return JsonResponse({
+        'success': True,
+        'message': 'Si el correo está registrado, recibirás un enlace para continuar.',
+    })
+
+
+def pagina_no_encontrada(request, exception=None, ruta_inexistente=None):
+    return render(request, '404.html', status=404)
+
+
+def RestablecerContraseña(request, token):
+    token_usuario = obtener_token_valido(token, TokenUsuario.TIPO_RECUPERACION)
+    if token_usuario is None:
+        return JsonResponse({
+            'success': False,
+            'message': 'El enlace de recuperación no es válido o ya expiró.',
+        }, status=400)
+
+    if request.method == 'GET':
+        return render(request, 'VistaRecuperacionContraseña.html', {'token': token})
+
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+
+    nueva_contrasena = request.POST.get('password_nueva') or ''
+    confirmar_contrasena = request.POST.get('confirmar_password') or ''
+    if nueva_contrasena != confirmar_contrasena:
+        return JsonResponse({'success': False, 'message': 'Las contraseñas no coinciden'})
+
+    try:
+        validate_password(nueva_contrasena, token_usuario.usuario)
+    except ValidationError as error:
+        return JsonResponse({'success': False, 'message': ' '.join(error.messages)})
+
+    usuario = consumir_token_seguro(token, TokenUsuario.TIPO_RECUPERACION)
+    if usuario is None:
+        return JsonResponse({
+            'success': False,
+            'message': 'El enlace de recuperación ya fue utilizado.',
+        }, status=400)
+
+    usuario.set_password(nueva_contrasena)
+    usuario.save(update_fields=['password'])
+    return JsonResponse({
+        'success': True,
+        'message': 'Contraseña actualizada correctamente.',
+    })
+
 
 @login_required
 def CerrarSesion(request):
@@ -243,23 +458,36 @@ def editar_usuario_pasajero(request):
 #Función que permite cambiar la contraseña del usuario
 @login_required
 def CambiarContraseña(request):
-    if request.method == 'POST':
-        user = request.user
-        password = request.POST['password']
-        new_password = request.POST['password_nueva']
-        confirm_password = request.POST['confirmar_password']
-
-        if not check_password(password, user.password):
-            return JsonResponse({'success': False, 'message': 'Contraseña incorrecta'})
-
-        if new_password != confirm_password:
-            return JsonResponse({'success': False, 'message': 'Las contraseñas no coinciden'})
-
-        user.set_password(new_password)
-        user.save()
-        return JsonResponse({'success': True, 'message': 'Contraseña cambiada exitosamente'})
-    else:
+    if request.method != 'POST':
         return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+
+    usuario = request.user
+    try:
+        token_plano = generar_token_seguro(
+            usuario,
+            TokenUsuario.TIPO_RECUPERACION,
+            settings.TIEMPO_TOKEN_RECUPERACION_MINUTOS,
+        )
+        url_cambio = request.build_absolute_uri(
+            reverse('restablecer_contrasena', args=[token_plano])
+        )
+        enviar_correo_institucional(
+            usuario,
+            'Autoriza el cambio de contraseña de InRuta',
+            'Confirma el cambio de tus credenciales desde este correo.',
+            url_cambio,
+        )
+    except Exception:
+        registrador.exception('Error al enviar correo de cambio de contraseña')
+        return JsonResponse({
+            'success': False,
+            'message': 'No fue posible enviar el correo de autorización.',
+        }, status=500)
+
+    return JsonResponse({
+        'success': True,
+        'message': 'Revisa tu correo institucional para autorizar el cambio.',
+    })
 
 #Función que permite a un pasajero reservar viajes
 @login_required

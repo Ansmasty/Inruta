@@ -194,13 +194,11 @@
                         </label>
                     </div>
     
-                    <!-- Cambiar contraseña -->
                     <div class="mb-3">
                         <button class="btn btn-primary" type="button" id="cambiar-password">
                             Cambiar contraseña
                         </button>
                     </div>
-
                     <div class="mb-3">
                         <button class="btn btn-danger" type="button" id="eliminar-cuenta">
                             Eliminar cuenta
@@ -221,45 +219,6 @@
     </div>
 
 
-    <!-- Modal para cambiar contraseña -->
-    <!-- Modal para cambiar contraseña -->
-    <div class="modal fade" id="modal-cambiar-password">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Cambiar Contraseña</h5>
-                    <button type="button" class="btn-close bg-light" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <form class="user" method="post" id="form-cambiar-contraseña">
-                        {% csrf_token %}
-                        <div class="mb-3">
-                            <label for="password-actual" class="form-label">Contraseña actual:</label>
-                            <input type="password" id="password-actual" class="form-control" name="password" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="password-nueva" class="form-label">Nueva contraseña:</label>
-                            <input type="password" id="password-nueva" class="form-control" name="password_nueva" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="password-confirmar" class="form-label">Confirmar contraseña:</label>
-                            <input type="password" id="password-confirmar" class="form-control" name="confirmar_password" required>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="btn btn-success">Guardar cambios</button>
-                        </div>
-                        {% if error %}
-                        <div class="alert alert-danger" id="error-message" style="color: red;" role="alert">
-                            {{ error }}
-                        </div>
-                        {% endif %}
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-    
     <!--Modal para eliminar cuenta-->
     <div class="modal fade" id="modal-eliminar-cuenta">
         <div class="modal-dialog">
@@ -343,6 +302,25 @@
             </div>
         </div>
     </div>
+<script>
+document.getElementById('cambiar-password').addEventListener('click', function() {
+    const boton = this;
+    boton.disabled = true;
+    fetch("{% url 'CambiarContraseña' %}", {
+        method: 'POST',
+        headers: {'X-CSRFToken': '{{ csrf_token }}'}
+    })
+    .then(respuesta => respuesta.json())
+    .then(datos => Swal.fire({
+        title: datos.success ? 'Solicitud enviada' : 'No fue posible continuar',
+        text: datos.message,
+        icon: datos.success ? 'success' : 'error',
+        confirmButtonText: 'OK'
+    }))
+    .catch(() => Swal.fire('Error', 'No se pudo enviar la solicitud.', 'error'))
+    .finally(() => { boton.disabled = false; });
+});
+</script>
 </body>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -422,9 +400,6 @@
 </script>
 
 <script>
-    document.getElementById('cambiar-password').addEventListener('click', function(){
-        $('#modal-cambiar-password').modal('show');
-    });
 </script>
 
 <script>
@@ -486,51 +461,6 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const form = document.getElementById('form-cambiar-contraseña');
-
-        form.addEventListener('submit', function(event) {
-            event.preventDefault(); // Evita el envío estándar del formulario
-
-            const formData = new FormData(form);
-
-            fetch('/CambiarContraseña/', {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': '{{ csrf_token }}'
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    Swal.fire({
-                        title: 'Éxito',
-                        text: data.message + ', ahora serás redirigido a la página principal',
-                        icon: 'success',
-                        confirmButtonText: 'OK'
-                    }).then(() => {
-                        window.location.href = "{% url 'login' %}"; // Reemplazar por la URL de la página principal
-                    });
-                } else {
-                    Swal.fire({
-                        title: 'Error',
-                        text: data.message,
-                        icon: 'error',
-                        confirmButtonText: 'OK'
-                    });
-                }
-            })
-            .catch(error => {
-                Swal.fire({
-                    title: 'Error',
-                    text: 'Ocurrió un error al procesar la solicitud. Inténtalo nuevamente.',
-                    icon: 'error',
-                    confirmButtonText: 'OK'
-                });
-            });
-        });
-    });
 </script>
 
 <script>
