@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+
+{% block title %}Ranking de colaboradores | InRuta{% endblock %}
+
+{% block content %}
+<section class="admin-page-heading">
+    <div>
+        <span class="admin-kicker">PARTICIPACION</span>
+        <h2>Ranking de colaboradores</h2>
+        <p>Clasificacion basada en evaluaciones validas y viajes completados. Los usuarios aparecen con referencias anonimizadas.</p>
+    </div>
+</section>
+
+<div class="row g-4">
+    <section class="col-12 col-lg-8">
+        <div class="admin-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="admin-panel-title mb-0">Mejores posiciones</div>
+                <span class="badge text-bg-light">Minimo {{ min_evaluaciones|default:'3' }} evaluaciones</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>#</th><th>Referencia</th><th>Reputacion</th><th>Viajes completados</th><th>Evaluaciones</th><th></th></tr></thead>
+                    <tbody>
+                        {% for colaborador in ranking %}
+                            <tr>
+                                <td class="rank-number">{{ forloop.counter }}</td>
+                                <td><span class="anonymous-ref">{{ colaborador.usuario_ref }}</span></td>
+                                <td>{{ colaborador.reputacion|floatformat:2 }} / 5</td>
+                                <td>{{ colaborador.viajes_completados }}</td>
+                                <td>{{ colaborador.evaluaciones_validas }}</td>
+                                <td><button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="modal" data-bs-target="#rewardModal" data-user-ref="{{ colaborador.usuario_ref }}" data-user-token="{{ colaborador.usuario_token }}">Beneficio</button></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="6" class="text-center text-secondary py-5">No hay suficientes datos para mostrar el ranking.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <aside class="col-12 col-lg-4">
+        <div class="admin-panel">
+            <div class="admin-panel-title">Beneficios vigentes</div>
+            {% for recompensa in recompensas %}
+                <div class="border-bottom py-3">
+                    <strong>{{ recompensa.nombre }}</strong>
+                    <div class="small text-secondary">{{ recompensa.socio_comercial }}</div>
+                    <div class="small mt-1">Desde {{ recompensa.vigente_desde }}{% if recompensa.vigente_hasta %} hasta {{ recompensa.vigente_hasta }}{% endif %}</div>
+                </div>
+            {% empty %}
+                <p class="text-secondary mb-0">No hay partnerships configurados.</p>
+            {% endfor %}
+        </div>
+    </aside>
+</div>
+
+<div class="modal fade" id="rewardModal" tabindex="-1" aria-labelledby="rewardModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="rewardModalLabel">Asignar beneficio</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+            <form method="post" action="{{ assign_reward_url|default:'' }}">
+                {% csrf_token %}
+                <div class="modal-body"><p class="text-secondary">Selecciona una recompensa para la referencia protegida <strong id="selectedUserRef"></strong>.</p><label class="form-label" for="recompensa">Recompensa</label><select class="form-select" id="recompensa" name="recompensa_id" required>{% for recompensa in recompensas %}<option value="{{ recompensa.id }}">{{ recompensa.nombre }} - {{ recompensa.socio_comercial }}</option>{% endfor %}</select><input type="hidden" id="usuarioToken" name="usuario_token"></div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-dark" type="submit">Asignar beneficio</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('rewardModal')?.addEventListener('show.bs.modal', (event) => {
+    const reference = event.relatedTarget?.dataset.userRef || '';
+    document.getElementById('selectedUserRef').textContent = reference;
+    document.getElementById('usuarioToken').value = event.relatedTarget?.dataset.userToken || '';
+});
+</script>
+{% endblock %}
