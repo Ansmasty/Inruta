@@ -6,13 +6,12 @@ from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
 
+from .fechas import filtrar_por_fecha
 from .models import HistorialExportacion, RegistroEventoViaje
 from .services import FiltrosDashboard, ServicioDashboard
 
@@ -56,17 +55,14 @@ def construir_consulta_reporte(filters: FiltrosDashboard) -> Any:
         'viaje__conductor',
         'usuario_actor',
         'usuario_afectado',
-    ).annotate(
-        fecha_periodo=TruncDate(
-            'ocurrido_en',
-            tzinfo=ZoneInfo(filters.zona_horaria),
-        )
     )
-
-    if filters.fecha_desde:
-        eventos = eventos.filter(fecha_periodo__gte=filters.fecha_desde)
-    if filters.fecha_hasta:
-        eventos = eventos.filter(fecha_periodo__lte=filters.fecha_hasta)
+    eventos = filtrar_por_fecha(
+        eventos,
+        'ocurrido_en',
+        filters.fecha_desde,
+        filters.fecha_hasta,
+        filters.zona_horaria,
+    )
     if filters.sede:
         eventos = eventos.filter(viaje__conductor__sede=filters.sede)
     if filters.estado_viaje:

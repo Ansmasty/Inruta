@@ -5,6 +5,7 @@ from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum, Val
 from django.db.models import Exists, OuterRef
 from django.db.models.functions import Coalesce, ExtractHour
 
+from .fechas import filtrar_por_fecha
 from .models import RegistroEventoViaje, Viaje
 
 
@@ -26,13 +27,13 @@ class ServicioImpactoInstitucional:
         )
         if filtros and filtros.sede:
             viajes = viajes.filter(conductor__sede=filtros.sede)
-        if filtros and filtros.fecha_desde:
-            viajes = viajes.filter(
-                eventos_trazabilidad__ocurrido_en__date__gte=filtros.fecha_desde,
-            )
-        if filtros and filtros.fecha_hasta:
-            viajes = viajes.filter(
-                eventos_trazabilidad__ocurrido_en__date__lte=filtros.fecha_hasta,
+        if filtros:
+            viajes = filtrar_por_fecha(
+                viajes,
+                'eventos_trazabilidad__ocurrido_en',
+                filtros.fecha_desde,
+                filtros.fecha_hasta,
+                filtros.zona_horaria,
             )
         return viajes
 
@@ -59,10 +60,11 @@ class ServicioImpactoInstitucional:
         )
         if filtros and filtros.sede:
             reservas = reservas.filter(viaje__conductor__sede=filtros.sede)
-        if filtros and filtros.fecha_desde:
-            reservas = reservas.filter(ocurrido_en__date__gte=filtros.fecha_desde)
-        if filtros and filtros.fecha_hasta:
-            reservas = reservas.filter(ocurrido_en__date__lte=filtros.fecha_hasta)
+        if filtros:
+            reservas = filtrar_por_fecha(
+                reservas, 'ocurrido_en',
+                filtros.fecha_desde, filtros.fecha_hasta, filtros.zona_horaria,
+            )
         return reservas
 
     @classmethod
@@ -127,10 +129,11 @@ class ServicioImpactoInstitucional:
         )
         if filtros and filtros.sede:
             eventos = eventos.filter(viaje__conductor__sede=filtros.sede)
-        if filtros and filtros.fecha_desde:
-            eventos = eventos.filter(ocurrido_en__date__gte=filtros.fecha_desde)
-        if filtros and filtros.fecha_hasta:
-            eventos = eventos.filter(ocurrido_en__date__lte=filtros.fecha_hasta)
+        if filtros:
+            eventos = filtrar_por_fecha(
+                eventos, 'ocurrido_en',
+                filtros.fecha_desde, filtros.fecha_hasta, filtros.zona_horaria,
+            )
         return (
             eventos
             .values(
@@ -150,6 +153,11 @@ class ServicioImpactoInstitucional:
         viajes = Viaje.objects.filter(activo=True)
         if filtros and filtros.sede:
             viajes = viajes.filter(conductor__sede=filtros.sede)
+        if filtros:
+            viajes = filtrar_por_fecha(
+                viajes, 'creado_en',
+                filtros.fecha_desde, filtros.fecha_hasta, filtros.zona_horaria,
+            )
         return (
             viajes
             .annotate(hora_punta=ExtractHour('hora'))

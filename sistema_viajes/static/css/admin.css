@@ -208,3 +208,60 @@ body.admin-shell {
         padding: 1rem;
     }
 }
+
+
+.admin-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    padding: 0 clamp(1rem, 4vw, 4rem);
+    background: #fff;
+    border-bottom: 1px solid var(--admin-line);
+    font-family: Arial, sans-serif;
+}
+
+.admin-nav-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-nav-link {
+    display: inline-block;
+    padding: .9rem 1rem;
+    color: var(--admin-muted);
+    font-size: .9rem;
+    font-weight: 700;
+    text-decoration: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    cursor: pointer;
+}
+
+.admin-nav-link:hover,
+.admin-nav-link:focus-visible {
+    color: var(--admin-ink);
+}
+
+.admin-nav-link.active {
+    color: var(--admin-red-dark);
+    border-bottom-color: var(--admin-red);
+}
+
+.admin-nav-logout {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin: 0;
+}
+
+.admin-nav-user {
+    color: var(--admin-muted);
+    font-size: .85rem;
+}

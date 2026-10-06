@@ -5,8 +5,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from django.db.models import Avg, Count, Q, Sum
-from django.db.models.functions import TruncDate
 
+from .fechas import filtrar_por_fecha
 from .models import RegistroEventoViaje, Usuario, Viaje
 
 
@@ -47,7 +47,7 @@ class ServicioDashboard:
         return {
             'filtros': filtros,
             'resumen': resumen,
-            'serie_temporal': cls._serie_temporal(eventos),
+            'serie_temporal': cls._serie_temporal(eventos, filtros.zona_horaria),
         }
 
     @classmethod
@@ -69,18 +69,14 @@ class ServicioDashboard:
 
     @classmethod
     def _eventos_filtrados(cls, filtros: FiltrosDashboard) -> Any:
-        eventos = RegistroEventoViaje.objects.all()
-        eventos = eventos.annotate(
-            fecha_periodo=TruncDate(
-                'ocurrido_en',
-                tzinfo=ZoneInfo(filtros.zona_horaria),
-            )
+        eventos = filtrar_por_fecha(
+            RegistroEventoViaje.objects.all(),
+            'ocurrido_en',
+            filtros.fecha_desde,
+            filtros.fecha_hasta,
+            filtros.zona_horaria,
         )
 
-        if filtros.fecha_desde:
-            eventos = eventos.filter(fecha_periodo__gte=filtros.fecha_desde)
-        if filtros.fecha_hasta:
-            eventos = eventos.filter(fecha_periodo__lte=filtros.fecha_hasta)
         if filtros.sede:
             eventos = eventos.filter(viaje__conductor__sede=filtros.sede)
         if filtros.estado_viaje:
@@ -190,31 +186,46 @@ class ServicioDashboard:
         }
 
     @staticmethod
-    def _serie_temporal(eventos: Any) -> list[dict[str, Any]]:
-        return list(
-            eventos.values('fecha_periodo').annotate(
-                viajes_publicados=Count(
-                    'viaje',
-                    filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_CREACION),
-                    distinct=True,
-                ),
-                reservas=Count(
-                    'id',
-                    filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_RESERVA),
-                ),
-                cancelaciones=Count(
-                    'id',
-                    filter=Q(
-                        tipo_evento__in=[
-                            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
-                            RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
-                        ]
-                    ),
-                ),
-                finalizaciones=Count(
-                    'viaje',
-                    filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_TERMINO),
-                    distinct=True,
-                ),
-            ).order_by('fecha_periodo')
+    def _serie_temporal(eventos: Any, zona_horaria: str) -> list[dict[str, Any]]:
+        """Agrupa los eventos por dia calendario de la zona horaria indicada.
+
+        El agrupado se hace en Python para no depender de las tablas de zonas
+        horarias del servidor MySQL.
+        """
+        zona = ZoneInfo(zona_horaria)
+        cancelaciones = {
+            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+            RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+        }
+        dias: dict[date, dict[str, Any]] = {}
+        filas = eventos.order_by('ocurrido_en', 'pk').values_list(
+            'ocurrido_en', 'tipo_evento', 'viaje_id',
         )
+        for ocurrido_en, tipo_evento, viaje_id in filas:
+            dia = ocurrido_en.astimezone(zona).date()
+            fila = dias.setdefault(dia, {
+                'fecha_periodo': dia,
+                'publicados': set(),
+                'reservas': 0,
+                'cancelaciones': 0,
+                'finalizados': set(),
+            })
+            if tipo_evento == RegistroEventoViaje.EVENTO_CREACION and viaje_id is not None:
+                fila['publicados'].add(viaje_id)
+            elif tipo_evento == RegistroEventoViaje.EVENTO_RESERVA:
+                fila['reservas'] += 1
+            elif tipo_evento in cancelaciones:
+                fila['cancelaciones'] += 1
+            elif tipo_evento == RegistroEventoViaje.EVENTO_TERMINO and viaje_id is not None:
+                fila['finalizados'].add(viaje_id)
+
+        return [
+            {
+                'fecha_periodo': fila['fecha_periodo'],
+                'viajes_publicados': len(fila['publicados']),
+                'reservas': fila['reservas'],
+                'cancelaciones': fila['cancelaciones'],
+                'finalizaciones': len(fila['finalizados']),
+            }
+            for _, fila in sorted(dias.items())
+        ]

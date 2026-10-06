@@ -22,6 +22,24 @@
         </div>
     </header>
 
+    {% if user.is_authenticated and user.is_staff %}
+    {% with vista=request.resolver_match.url_name %}
+    <nav class="admin-nav" aria-label="Navegacion administrativa">
+        <ul class="admin-nav-list">
+            <li><a class="admin-nav-link {% if vista == 'admin_dashboard' %}active{% endif %}" href="{% url 'admin_dashboard' %}" {% if vista == 'admin_dashboard' %}aria-current="page"{% endif %}>Dashboard</a></li>
+            <li><a class="admin-nav-link {% if vista == 'admin_report_preview' %}active{% endif %}" href="{% url 'admin_report_preview' %}" {% if vista == 'admin_report_preview' %}aria-current="page"{% endif %}>Reportes</a></li>
+            <li><a class="admin-nav-link {% if vista == 'admin_export_history' %}active{% endif %}" href="{% url 'admin_export_history' %}" {% if vista == 'admin_export_history' %}aria-current="page"{% endif %}>Historial</a></li>
+            <li><a class="admin-nav-link {% if vista == 'admin_ranking' %}active{% endif %}" href="{% url 'admin_ranking' %}" {% if vista == 'admin_ranking' %}aria-current="page"{% endif %}>Ranking</a></li>
+        </ul>
+        <form method="post" action="{% url 'admin_logout' %}" class="admin-nav-logout">
+            {% csrf_token %}
+            <span class="admin-nav-user">{{ user.username }}</span>
+            <button type="submit" class="admin-nav-link admin-nav-button">Cerrar sesion</button>
+        </form>
+    </nav>
+    {% endwith %}
+    {% endif %}
+
     <main class="admin-main">
         {% block content %}{% endblock %}
     </main>

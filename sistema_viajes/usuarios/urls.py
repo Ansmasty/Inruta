@@ -15,7 +15,9 @@ urlpatterns = [
     path('solicitar-recuperacion/', views.solicitar_recuperacion, name='solicitar_recuperacion'),
     path('restablecer-contrasena/<str:token>/', views.RestablecerContraseña, name='restablecer_contrasena'),
 
+    # Administración
     path('administracion/login/', views.admin_login, name='admin_login'),
+    path('administracion/logout/', views.admin_logout, name='admin_logout'),
     path('administracion/dashboard/', views.admin_dashboard, name='admin_dashboard'),
     path('administracion/reportes/preview/', views.admin_report_preview, name='admin_report_preview'),
     path('administracion/reportes/exportar/', views.admin_report_export, name='admin_report_export'),
@@ -24,7 +26,6 @@ urlpatterns = [
     path('administracion/ranking/recompensas/asignar/', views.admin_assign_reward, name='admin_assign_reward'),
 
     # Funciones
-    
     path('login/', views.InicioDeSesion, name='login'),
     path('RegistrarUsuario/', views.RegistrarUsuario, name='RegistrarUsuario'),
     path('registrarViaje/', views.RegistrarViaje, name='RegistrarViaje'),
@@ -41,4 +42,4 @@ urlpatterns = [
     path('alertas/', views.ver_alertas, name='ver_alertas'),
     path('alertas/contar/', views.contar_alertas_no_leidas, name='contar_alertas_no_leidas'),
     path('<path:ruta_inexistente>', views.pagina_no_encontrada, name='pagina_no_encontrada'),
-]    
+]

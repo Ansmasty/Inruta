@@ -28,12 +28,13 @@ from django.utils import timezone
 import json
 from django.contrib import messages
 
-from .models import Usuario, Viaje, Alerta, TokenUsuario
+from .models import Usuario, Viaje, Alerta, TokenUsuario, RegistroEventoViaje
 from .models import HistorialExportacion, Recompensa, OtorgamientoRecompensa
 from .ranking import construir_consulta_ranking, obtener_ranking
 from .report_exports import exportar_reporte, previsualizar_reporte
 from .services import FiltrosDashboard, ServicioDashboard
 from .impacto_institucional import ServicioImpactoInstitucional
+from .trazabilidad import registrar_evento_viaje
 
 registrador = logging.getLogger(__name__)
 
@@ -228,6 +229,10 @@ def RegistrarViaje(request):
 
         try:
             viaje = Viaje.objects.create(origen=origen, destino=destino, hora=str(hora), cupos=cupos, conductor_id=conductor.id)
+            registrar_evento_viaje(
+                viaje, RegistroEventoViaje.EVENTO_CREACION,
+                actor=conductor, origen=origen, destino=destino, cupos=int(cupos),
+            )
 
             usuarios_pasajeros = Usuario.objects.exclude(id=conductor.id)
             for usuario in usuarios_pasajeros:
@@ -542,6 +547,10 @@ def reservar_viaje(request, viaje_id):
         viaje.pasajeros.add(request.user)
         viaje.cupos -= 1
         viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_RESERVA,
+            actor=request.user, afectado=request.user,
+        )
 
         Alerta.objects.create(
             usuario=viaje.conductor,
@@ -561,12 +570,22 @@ def cancelar_reserva(request, viaje_id):
         viaje.pasajeros.remove(request.user)
         viaje.cupos += 1
         viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+            actor=request.user, afectado=request.user,
+        )
     return redirect('homePasajero')
 
 #Función que permite al conductor eliminar un viaje
 @login_required
 def eliminar_viaje(request, viaje_id):
     viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
+    registrar_evento_viaje(
+        viaje, RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+        actor=request.user,
+        origen=viaje.origen, destino=viaje.destino,
+        sede=request.user.sede, pasajeros=viaje.pasajeros.count(),
+    )
     viaje.delete()
     return redirect('destinoConductor')
 
@@ -580,6 +599,10 @@ def modificar_viaje(request, viaje_id):
         viaje.hora = request.POST.get('hora', viaje.hora)
         viaje.cupos = request.POST.get('cupos', viaje.cupos)
         viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_MODIFICACION,
+            actor=request.user,
+        )
         return redirect('destinoConductor')
     return render(request, 'VistaModificarViaje.html', {'viaje': viaje})
 
@@ -685,6 +708,10 @@ def activar_viaje(request, viaje_id):
         nuevo_estado = data['activo']
         viaje.activo = nuevo_estado
         viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_MODIFICACION,
+            actor=request.user, activo=bool(nuevo_estado),
+        )
 
         #Si el viaje se activa, se envían alertas a los pasajeros
         if nuevo_estado:
@@ -751,6 +778,12 @@ def admin_login(request):
             return redirect('admin_dashboard')
 
     return render(request, 'admin_login.html', {'error': error})
+
+
+@require_POST
+def admin_logout(request):
+    logout(request)
+    return redirect('admin_login')
 
 
 @admin_required

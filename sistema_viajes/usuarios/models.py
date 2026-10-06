@@ -83,11 +83,16 @@ class Viaje(models.Model):
         blank=True,
     )
     activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'usuarios_viaje'
         verbose_name = 'viaje'
         verbose_name_plural = 'viajes'
+        indexes = [
+            models.Index(fields=['creado_en']),
+        ]
 
 
 class TrayectoGeografico(models.Model):
