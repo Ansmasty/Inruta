@@ -74,7 +74,7 @@ class Viaje(models.Model):
     hora = models.TimeField()
     cupos = models.IntegerField()
     conductor = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='viajes_conducidos')
-    pasajeros = models.ManyToManyField(Usuario, related_name='viajes_como_pasajero', null=True, blank=True)
+    pasajeros = models.ManyToManyField(Usuario, related_name='viajes_como_pasajero', blank=True)
     trayecto = models.ForeignKey(
         'TrayectoGeografico',
         on_delete=models.PROTECT,

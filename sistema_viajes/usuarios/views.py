@@ -47,8 +47,12 @@ admin_required = user_passes_test(_es_administrador_modulo, login_url='admin_log
 
 
 def _filtros_dashboard(query_params):
+    def clean_param(name, default=None):
+        val = query_params.get(name)
+        return default if not val or val == 'None' else val
+
     def parse_date(name):
-        value = query_params.get(name)
+        value = clean_param(name)
         if not value:
             return None
         try:
@@ -59,11 +63,11 @@ def _filtros_dashboard(query_params):
     return FiltrosDashboard(
         fecha_desde=parse_date('fecha_desde'),
         fecha_hasta=parse_date('fecha_hasta'),
-        sede=query_params.get('sede') or None,
-        institucion=query_params.get('institucion') or None,
-        rol=query_params.get('rol') or None,
-        estado_viaje=query_params.get('estado_viaje') or None,
-        zona_horaria=query_params.get('zona_horaria') or 'America/Santiago',
+        sede=clean_param('sede'),
+        institucion=clean_param('institucion'),
+        rol=clean_param('rol'),
+        estado_viaje=clean_param('estado_viaje'),
+        zona_horaria=clean_param('zona_horaria', 'America/Santiago'),
     )
 
 
