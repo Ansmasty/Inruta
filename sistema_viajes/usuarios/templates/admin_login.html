@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Acceso administrativo | InRuta{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+    <div class="col-12 col-md-7 col-lg-5">
+        <section class="admin-panel">
+            <div class="mb-4">
+                <span class="admin-kicker">ACCESO RESTRINGIDO</span>
+                <h2 class="mt-2">Inicio administrativo</h2>
+                <p class="text-secondary mb-0">Ingresa con una cuenta autorizada para administrar InRuta.</p>
+            </div>
+
+            {% if error %}
+                <div class="alert alert-danger" role="alert">{{ error }}</div>
+            {% endif %}
+
+            <form method="post" action="{% url 'admin_login' %}">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label" for="admin-username">Usuario administrador</label>
+                    <input class="form-control" type="text" id="admin-username" name="username" autocomplete="username" required autofocus>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="admin-password">Contrasena</label>
+                    <input class="form-control" type="password" id="admin-password" name="password" autocomplete="current-password" required>
+                </div>
+                <button class="btn btn-dark w-100" type="submit">Ingresar a administracion</button>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}

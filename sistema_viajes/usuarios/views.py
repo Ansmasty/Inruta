@@ -1,4 +1,6 @@
 from datetime import timedelta
+from dataclasses import asdict
+from datetime import date
 import hashlib
 import html
 import logging
@@ -6,17 +8,19 @@ import secrets
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core import signing
 from django.core.mail import EmailMultiAlternatives
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required 
+from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.middleware.csrf import get_token
-from django.http import JsonResponse, HttpResponseBadRequest
-from django.views.decorators.http import require_POST
+from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 from django.db.models import Q
 from django.urls import reverse
@@ -24,9 +28,55 @@ from django.utils import timezone
 import json
 from django.contrib import messages
 
-from .models import Usuario, Viaje, Alerta, TokenUsuario
+from .models import Usuario, Viaje, Alerta, TokenUsuario, RegistroEventoViaje
+from .models import HistorialExportacion, Recompensa, OtorgamientoRecompensa
+from .ranking import construir_consulta_ranking, obtener_ranking
+from .report_exports import exportar_reporte, previsualizar_reporte
+from .services import FiltrosDashboard, ServicioDashboard
+from .impacto_institucional import ServicioImpactoInstitucional
+from .trazabilidad import registrar_evento_viaje
 
 registrador = logging.getLogger(__name__)
+
+
+def _es_administrador_modulo(usuario):
+    return usuario.is_authenticated and usuario.is_staff
+
+
+admin_required = user_passes_test(_es_administrador_modulo, login_url='admin_login')
+
+
+def _filtros_dashboard(query_params):
+    def clean_param(name, default=None):
+        val = query_params.get(name)
+        return default if not val or val == 'None' else val
+
+    def parse_date(name):
+        value = clean_param(name)
+        if not value:
+            return None
+        try:
+            return date.fromisoformat(value)
+        except ValueError as error:
+            raise ValueError(f'Fecha invalida: {name}.') from error
+
+    return FiltrosDashboard(
+        fecha_desde=parse_date('fecha_desde'),
+        fecha_hasta=parse_date('fecha_hasta'),
+        sede=clean_param('sede'),
+        institucion=clean_param('institucion'),
+        rol=clean_param('rol'),
+        estado_viaje=clean_param('estado_viaje'),
+        zona_horaria=clean_param('zona_horaria', 'America/Santiago'),
+    )
+
+
+def _contexto_filtros(filtros):
+    values = asdict(filtros)
+    for key in ('fecha_desde', 'fecha_hasta'):
+        if values[key]:
+            values[key] = values[key].isoformat()
+    return values
 
 
 def generar_token_seguro(usuario, tipo, minutos_validez):
@@ -183,6 +233,10 @@ def RegistrarViaje(request):
 
         try:
             viaje = Viaje.objects.create(origen=origen, destino=destino, hora=str(hora), cupos=cupos, conductor_id=conductor.id)
+            registrar_evento_viaje(
+                viaje, RegistroEventoViaje.EVENTO_CREACION,
+                actor=conductor, origen=origen, destino=destino, cupos=int(cupos),
+            )
 
             usuarios_pasajeros = Usuario.objects.exclude(id=conductor.id)
             for usuario in usuarios_pasajeros:
@@ -497,6 +551,10 @@ def reservar_viaje(request, viaje_id):
         viaje.pasajeros.add(request.user)
         viaje.cupos -= 1
         viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_RESERVA,
+            actor=request.user, afectado=request.user,
+        )
 
         Alerta.objects.create(
             usuario=viaje.conductor,
@@ -516,12 +574,22 @@ def cancelar_reserva(request, viaje_id):
         viaje.pasajeros.remove(request.user)
         viaje.cupos += 1
         viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+            actor=request.user, afectado=request.user,
+        )
     return redirect('homePasajero')
 
 #Función que permite al conductor eliminar un viaje
 @login_required
 def eliminar_viaje(request, viaje_id):
     viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
+    registrar_evento_viaje(
+        viaje, RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+        actor=request.user,
+        origen=viaje.origen, destino=viaje.destino,
+        sede=request.user.sede, pasajeros=viaje.pasajeros.count(),
+    )
     viaje.delete()
     return redirect('destinoConductor')
 
@@ -535,6 +603,10 @@ def modificar_viaje(request, viaje_id):
         viaje.hora = request.POST.get('hora', viaje.hora)
         viaje.cupos = request.POST.get('cupos', viaje.cupos)
         viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_MODIFICACION,
+            actor=request.user,
+        )
         return redirect('destinoConductor')
     return render(request, 'VistaModificarViaje.html', {'viaje': viaje})
 
@@ -640,6 +712,10 @@ def activar_viaje(request, viaje_id):
         nuevo_estado = data['activo']
         viaje.activo = nuevo_estado
         viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_MODIFICACION,
+            actor=request.user, activo=bool(nuevo_estado),
+        )
 
         #Si el viaje se activa, se envían alertas a los pasajeros
         if nuevo_estado:
@@ -686,3 +762,154 @@ def ver_alertas(request):
 def contar_alertas_no_leidas(request):
     alertas_no_leidas_count = Alerta.objects.filter(usuario=request.user, leida=False).count()
     return JsonResponse({'no_leidas_count': alertas_no_leidas_count})
+
+
+@require_http_methods(['GET', 'POST'])
+def admin_login(request):
+    if request.user.is_authenticated and request.user.is_staff:
+        return redirect('admin_dashboard')
+
+    error = None
+    if request.method == 'POST':
+        username = (request.POST.get('username') or '').strip()
+        password = request.POST.get('password') or ''
+        usuario = authenticate(request, username=username, password=password)
+
+        if usuario is None or not usuario.is_staff:
+            error = 'Credenciales invalidas o cuenta sin permisos administrativos.'
+        else:
+            login(request, usuario)
+            return redirect('admin_dashboard')
+
+    return render(request, 'admin_login.html', {'error': error})
+
+
+@require_POST
+def admin_logout(request):
+    logout(request)
+    return redirect('admin_login')
+
+
+@admin_required
+@require_GET
+def admin_dashboard(request):
+    try:
+        filtros = _filtros_dashboard(request.GET)
+        dashboard = ServicioDashboard.obtener_metricas(filtros)
+    except (NotImplementedError, ValueError) as error:
+        return render(request, 'admin_dashboard.html', {
+            'error': str(error),
+            'filtros': request.GET,
+            'sedes': [],
+            'instituciones': [],
+        }, status=400)
+
+    return render(request, 'admin_dashboard.html', {
+        'dashboard': dashboard,
+        'impacto_institucional': ServicioImpactoInstitucional.obtener_indicadores(filtros),
+        'filtros': _contexto_filtros(filtros),
+        'sedes': Usuario.objects.values_list('sede', flat=True).distinct().order_by('sede'),
+        'instituciones': [],
+    })
+
+
+@admin_required
+@require_GET
+def admin_report_preview(request):
+    try:
+        filtros = _filtros_dashboard(request.GET)
+        preview = previsualizar_reporte(filtros, request.user)
+    except (NotImplementedError, ValueError) as error:
+        return render(request, 'report_preview.html', {
+            'error': str(error),
+            'filtros': request.GET,
+            'sedes': [],
+            'instituciones': [],
+        }, status=400)
+
+    return render(request, 'report_preview.html', {
+        'preview': preview,
+        'filtros': _contexto_filtros(filtros),
+        'sedes': Usuario.objects.values_list('sede', flat=True).distinct().order_by('sede'),
+        'instituciones': [],
+        'export_url': reverse('admin_report_export'),
+    })
+
+
+@admin_required
+@require_GET
+def admin_report_export(request):
+    try:
+        filtros = _filtros_dashboard(request.GET)
+        formato = request.GET.get('formato', '')
+        proposito = request.GET.get('proposito', '').strip()
+        if not proposito or len(proposito) > 255:
+            raise ValueError('El proposito es obligatorio y debe tener hasta 255 caracteres.')
+        return exportar_reporte(filtros, request.user, proposito, formato)
+    except (NotImplementedError, ValueError) as error:
+        return HttpResponseBadRequest(str(error))
+
+
+@admin_required
+@require_GET
+def admin_export_history(request):
+    exportaciones = HistorialExportacion.objects.select_related('administrador').all()
+    return render(request, 'export_history.html', {
+        'exportaciones': exportaciones,
+    })
+
+
+@admin_required
+@require_GET
+def admin_ranking(request):
+    try:
+        ranking = obtener_ranking(sede=request.GET.get('sede') or None)
+    except ValueError as error:
+        return HttpResponseBadRequest(str(error))
+
+    return render(request, 'ranking_colaboradores.html', {
+        'ranking': ranking,
+        'recompensas': Recompensa.objects.filter(activa=True),
+        'min_evaluaciones': 3,
+        'assign_reward_url': reverse('admin_assign_reward'),
+    })
+
+
+@admin_required
+@require_POST
+def admin_assign_reward(request):
+    if not request.user.is_superuser and not request.user.has_perm('usuarios.otorgar_recompensas'):
+        return HttpResponseForbidden('No tienes permiso para otorgar recompensas.')
+
+    try:
+        user_id = signing.loads(
+            request.POST.get('usuario_token', ''),
+            salt='inruta-ranking-user',
+        )
+        recompensa = Recompensa.objects.get(
+            pk=request.POST.get('recompensa_id'),
+            activa=True,
+        )
+    except (signing.BadSignature, Recompensa.DoesNotExist, ValueError, TypeError):
+        return HttpResponseBadRequest('La recompensa o el usuario no son validos.')
+
+    candidato = construir_consulta_ranking(
+        min_viajes=recompensa.viajes_completados_minimos,
+        min_evaluaciones=recompensa.evaluaciones_minimas,
+    ).filter(
+        evaluado_id=user_id,
+        reputacion__gte=recompensa.reputacion_minima,
+    ).first()
+    if candidato is None:
+        return HttpResponseForbidden('El usuario ya no cumple los criterios de elegibilidad.')
+
+    OtorgamientoRecompensa.objects.get_or_create(
+        recompensa=recompensa,
+        usuario_id=user_id,
+        defaults={
+            'puntuacion_ranking': candidato['reputacion'],
+            'viajes_completados': candidato['viajes_completados'],
+            'evaluaciones_validas': candidato['evaluaciones_validas'],
+        },
+    )
+    return redirect('admin_ranking')

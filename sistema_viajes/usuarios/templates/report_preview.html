@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Previsualizacion de reporte | InRuta{% endblock %}
+
+{% block content %}
+<section class="admin-page-heading">
+    <div>
+        <span class="admin-kicker">REPORTES</span>
+        <h2>Previsualizacion y exportacion</h2>
+        <p>Confirma el alcance de los datos antes de generar un archivo institucional.</p>
+    </div>
+</section>
+
+<div class="row g-4">
+    <section class="col-12 col-lg-8">
+        <div class="admin-panel mb-4">
+            <div class="admin-panel-title">Filtros del reporte</div>
+            <form method="get" action="" data-filter-form>
+                <div class="row g-3">
+                    <div class="col-md-4"><label class="form-label" for="sede">Sede</label><select class="form-select" id="sede" name="sede"><option value="">Todas</option>{% for sede in sedes %}<option value="{{ sede }}" {% if filtros.sede == sede %}selected{% endif %}>{{ sede }}</option>{% endfor %}</select></div>
+                    <div class="col-md-4"><label class="form-label" for="fecha_desde">Desde</label><input class="form-control" type="date" id="fecha_desde" name="fecha_desde" value="{{ filtros.fecha_desde }}"></div>
+                    <div class="col-md-4"><label class="form-label" for="fecha_hasta">Hasta</label><input class="form-control" type="date" id="fecha_hasta" name="fecha_hasta" value="{{ filtros.fecha_hasta }}"></div>
+                </div>
+                <button class="btn btn-dark mt-3" type="submit">Actualizar previsualizacion</button>
+            </form>
+        </div>
+
+        <div class="admin-panel">
+            <div class="admin-panel-title">Resumen del contenido</div>
+            <div class="row g-3">
+                <div class="col-sm-4"><span class="kpi-label">Periodo</span><strong class="d-block">{{ preview.periodo.desde|default:'Sin inicio' }} / {{ preview.periodo.hasta|default:'Sin termino' }}</strong></div>
+                <div class="col-sm-4"><span class="kpi-label">Registros</span><strong class="d-block fs-3">{{ preview.cantidad_registros|default:'0' }}</strong></div>
+                <div class="col-sm-4"><span class="kpi-label">Cancelaciones</span><strong class="d-block fs-3">{{ preview.resumen.cancelaciones|default:'0' }}</strong></div>
+            </div>
+        </div>
+    </section>
+
+    <aside class="col-12 col-lg-4">
+        <div class="admin-panel filter-panel">
+            <div class="admin-panel-title">Confirmar exportacion</div>
+            <form method="get" action="">
+                {% for key, value in filtros.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+                <label class="form-label" for="proposito">Proposito</label>
+                <input class="form-control mb-3" id="proposito" name="proposito" required placeholder="Ej. Informe mensual institucional">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success" type="button" data-export-format="csv" data-export-url="{{ export_url|default:'' }}"><i class="bx bx-file"></i> Exportar a CSV</button>
+                    <button class="btn btn-danger" type="button" data-export-format="pdf" data-export-url="{{ export_url|default:'' }}"><i class="bx bx-file-blank"></i> Exportar a PDF</button>
+                </div>
+                <small class="d-block text-secondary mt-3">Los identificadores personales se reemplazan por referencias anonimizadas.</small>
+            </form>
+        </div>
+    </aside>
+</div>
+{% endblock %}

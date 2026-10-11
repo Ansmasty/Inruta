@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block title %}Historial de exportaciones | InRuta{% endblock %}
+
+{% block content %}
+<section class="admin-page-heading">
+    <div>
+        <span class="admin-kicker">AUDITORIA</span>
+        <h2>Historial de exportaciones</h2>
+        <p>Registro de los reportes generados y del propósito declarado para cada descarga.</p>
+    </div>
+</section>
+
+<div class="admin-panel">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Administrador</th><th>Fecha</th><th>Periodo</th><th>Proposito</th><th>Formato</th><th>Registros</th><th>Estado</th></tr></thead>
+            <tbody>
+                {% for exportacion in exportaciones %}
+                    <tr>
+                        <td><span class="anonymous-ref">{% if exportacion.administrador %}{{ exportacion.administrador.username }}{% else %}Cuenta eliminada{% endif %}</span></td>
+                        <td>{{ exportacion.creado_en|date:'d/m/Y H:i' }}</td>
+                        <td>{{ exportacion.periodo_desde|default:'-' }} / {{ exportacion.periodo_hasta|default:'-' }}</td>
+                        <td>{{ exportacion.proposito }}</td>
+                        <td><span class="badge text-bg-light">{{ exportacion.formato|upper }}</span></td>
+                        <td>{{ exportacion.cantidad_registros }}</td>
+                        <td>{{ exportacion.estado|capfirst }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="text-center text-secondary py-5">Todavia no hay exportaciones registradas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
