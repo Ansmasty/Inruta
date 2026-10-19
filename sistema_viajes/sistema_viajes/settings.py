@@ -11,8 +11,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = config('SECRET_KEY', default='django-insecure-dh*%03&o%nmw=rj6jd5vewgsk(a@-pa3p#%v#b(ejxwe3yzp4-')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=True, cast=bool)
+def _cast_bool(val):
+    if isinstance(val, bool):
+        return val
+    s = str(val).strip().lower()
+    if s in ('true', '1', 't', 'yes', 'y'):
+        return True
+    if s in ('false', '0', 'f', 'no', 'n'):
+        return False
+    return True
+
+DEBUG = config('DEBUG', default=True, cast=_cast_bool)
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', 
                        default='inruta-gcbcfkfhcsauh5d7.centralus-01.azurewebsites.net,localhost,127.0.0.1', 

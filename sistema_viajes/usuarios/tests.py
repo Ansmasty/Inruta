@@ -14,47 +14,40 @@ from django.test import TestCase
 
 # Setup the test class
 class TestRegistrarViaje(TestCase):
-    def setup_method(self):
-        # Create a test client
+    def setUp(self):
         self.client = Client()
-        # Create a test user
         self.user = get_user_model().objects.create_user(
             username='testuser',
             password='testpassword',
-            nombre='Test User',
-            email='testuser@example.com',
+            nombre_completo='Test User',
+            email='testuser@inacapmail.cl',
             carrera='Engineering',
-            sede='Main Campus'
+            sede='Main Campus',
+            is_active=True,
         )
-        # Log in the test user
-        self.client.login(username='testuser', password='testpassword')
+        self.client.force_login(self.user)
 
     def test_registrar_viaje_success(self):
-        # Simulate a POST request with valid data
         response = self.client.post(reverse('RegistrarViaje'), {
             'origen': 'Estacionamiento A',
             'destino': 'Edificio B',
             'hora': '08:00',
             'patente': 'ABC1234',
             'cupos': 4,
-            'conductor_id': self.user.id
         })
-        # Check the response
-        assert response.status_code == 302  # Redirect status
-        # Verify the Viaje object is created
-        assert Viaje.objects.filter(conductor=self.user).exists()
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Viaje.objects.filter(conductor=self.user).exists())
 
-    def test_registrar_viaje_missing_conductor_id(self):
-        # Simulate a POST request without conductor ID
+    def test_registrar_viaje_cupos_invalidos(self):
         response = self.client.post(reverse('RegistrarViaje'), {
             'origen': 'Estacionamiento A',
             'destino': 'Edificio B',
             'hora': '08:00',
             'patente': 'ABC1234',
-            'cupos': 4
+            'cupos': 10,
         })
-        # Check the response
-        assert response.status_code == 400  # Bad request status
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'El número de cupos debe estar entre 1 y 8')
 
 
 
