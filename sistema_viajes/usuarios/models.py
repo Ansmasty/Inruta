@@ -1,7 +1,9 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator
-
+from django.utils import timezone
+from django.core.exceptions import ValidationError
+from .validators import validar_fecha_viaje, validar_rango_horario
 
 #Modelos que funcionan como tablas en la base de datos	
 
@@ -68,7 +70,32 @@ class TokenUsuario(models.Model):
 #Modelo Viaje que contiene los campos de un viaje
 class Viaje(models.Model):
     """Viaje publicado por un conductor y reservado por pasajeros."""
+    #Estados de viaje - Modificado el 11/10/2026
+    ESTADO_PROGRAMADO = 'programado'
+    ESTADO_INICIADO = 'iniciado'
+    ESTADO_EN_VIAJE = 'en_viaje'
+    ESTADO_TERMINADO = 'terminado'
+    ESTADO_CANCELADO = 'cancelado'
+    ESTADO_NO_REALIZADO = 'no_realizado'
 
+    ESTADOS_VIAJE = [
+        (ESTADO_PROGRAMADO, 'Programado'),
+        (ESTADO_INICIADO, 'Iniciado (En punto de encuentro)'),
+        (ESTADO_EN_VIAJE, 'En viaje (En ruta)'),
+        (ESTADO_TERMINADO, 'Terminado'),
+        (ESTADO_CANCELADO, 'Cancelado'),
+        (ESTADO_NO_REALIZADO, 'No realizado'),
+    ]
+    fecha = models.DateField(default=timezone.localdate, null=True, blank=True)
+    salida_desde = models.TimeField(null=True, blank=True)
+    salida_hasta = models.TimeField(null=True, blank=True)
+    estado = models.CharField(max_length=20, choices=ESTADOS_VIAJE, default=ESTADO_PROGRAMADO, db_index=True)
+    iniciado_en = models.DateTimeField(null=True, blank=True)
+    en_viaje_en = models.DateTimeField(null=True, blank=True)
+    terminado_en = models.DateTimeField(null=True, blank=True)
+    cancelado_en = models.DateTimeField(null=True, blank=True)
+    motivo_cancelacion = models.TextField(null=True, blank=True)
+    #Campos de viaje anteriores a la implmentación de Estados
     origen = models.CharField(max_length=255)
     destino = models.CharField(max_length=255)
     hora = models.TimeField()
@@ -93,6 +120,33 @@ class Viaje(models.Model):
         indexes = [
             models.Index(fields=['creado_en']),
         ]
+
+    #Metodo clean para validar los campos de fecha y hora de viaje, y sincronizar la hora con salida_desde si es necesario
+    def clean(self):
+        super().clean()
+
+        # 1. Validar que la fecha no sea en el pasado
+        if self.fecha:
+            validar_fecha_viaje(self.fecha)
+
+        # 2. Validar rango horario flexible (desde / hasta)
+        if self.salida_desde:
+            validar_rango_horario(self.salida_desde, self.salida_hasta)
+            # Sincronizamos 'hora' histórica con 'salida_desde'
+            if not self.hora:
+                self.hora = self.salida_desde
+        elif self.hora and not self.salida_desde:
+            self.salida_desde = self.hora
+    #Funcion save para sincronizar el campo activo con el estado del viaje, si es terminado, cancelado o no_realizado, se marca como inactivo
+    def save(self, *args, **kwargs):
+        # Sincronización automática de compatibilidad hacia atrás:
+        # Si el estado es terminado, cancelado o no_realizado, marcamos activo=False
+        if self.estado in (self.ESTADO_TERMINADO, self.ESTADO_CANCELADO, self.ESTADO_NO_REALIZADO):
+            self.activo = False
+        else:
+            self.activo = True
+
+        super().save(*args, **kwargs)
 
 
 class TrayectoGeografico(models.Model):
@@ -191,8 +245,6 @@ class RegistroEventoViaje(models.Model):
             models.Index(fields=['tipo_evento', 'ocurrido_en']),
             models.Index(fields=['usuario_actor', 'ocurrido_en']),
         ]
-
-
 class DefinicionMetrica(models.Model):
     """Catalogo versionado de formulas y fuentes para metricas administrativas."""
 
@@ -429,6 +481,7 @@ class OtorgamientoRecompensa(models.Model):
 class Alerta(models.Model):
     """Notificacion vinculada opcionalmente a un usuario y un viaje."""
 
+    #Actualizacion para nuevos tipos de alerta el 11/10/2026
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='alertas')
     titulo = models.CharField(max_length=100)
     mensaje = models.TextField()
@@ -437,13 +490,76 @@ class Alerta(models.Model):
     viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='alertas', null=True, blank=True)
     tipo = models.CharField(max_length=50, choices=[
         ('nuevo_viaje', 'Nuevo Viaje'),
+        #Nuevos tipos
+        ('viaje_modificado', 'Viaje Modificado'),
+        ('viaje_iniciado', 'Viaje Iniciado'),
+        ('viaje_en_viaje', 'Viaje En Camino'),
+        ('viaje_terminado', 'Viaje Terminado'),
         ('viaje_activado', 'Viaje Activado'),
+        ('viaje_cancelado', 'Viaje Cancelado'),
+        ('cupo_liberado', 'Cupo Liberado'),
+        ('pasajero_descendido', 'Pasajero Descendido'),
+        ('llegada_confirmada', 'Llegada Confirmada'),
+        #Hasta aqui
         ('viaje_desactivado', 'Viaje Desactivado'),
         ('cupo_reservado', 'Cupo Reservado'),
         ('sistema', 'Alerta del Sistema')
     ])
+    PRIORIDADES = [
+        ('baja', 'Baja'),
+        ('media', 'Media'),
+        ('alta', 'Alta'),
+        ('urgente', 'Urgente'),
+    ]
+    #Nuevos campos como columpans propias
+    prioridad = models.CharField(max_length=10, choices=PRIORIDADES, default='media')
+    enlace_accion = models.CharField(max_length=255, blank=True, default='')  # URL o identificador de acción asociada
+    hash_deduplicacion = models.CharField(max_length=64, blank=True, null=True, db_index=True)  # Para evitar alertas duplicadas
     class Meta:
         db_table = 'usuarios_alerta'
         verbose_name = 'alerta'
         verbose_name_plural = 'alertas'
         ordering = ['-fecha_creacion']
+
+
+#Modelo para el historial de Cancelación de viajes, que registra los viajes cancelados y sus motivos
+class HistorialCancelacionViaje(models.Model):
+    """Auditoria detallada de cancelaciones de viajes o reservas."""
+    viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='historial_cancelaciones')
+    actor = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, related_name='cancelaciones_realizadas')
+    es_conductor = models.BooleanField(default=False)
+    fecha_cancelacion = models.DateTimeField(auto_now_add=True)
+    motivo = models.CharField(max_length=255)
+    detalles = models.TextField(blank=True)
+    estado_anterior = models.CharField(max_length=20)
+    penalizacion_aplicada = models.BooleanField(default=False)
+    tiempo_anticipacion_minutos = models.IntegerField(default=0)
+    class Meta:
+        db_table = 'usuarios_historial_cancelacion_viaje'
+        verbose_name = 'historial de cancelacion de viaje'
+        verbose_name_plural = 'historial de cancelaciones de viajes'
+        ordering = ['-fecha_cancelacion']
+
+
+class ReservaViaje(models.Model):
+    ESTADOS = [
+        ('reservado', 'Reservado'),
+        ('a_bordo', 'A bordo'),
+        ('descendido', 'Descendido / En destino'),
+        ('confirmado', 'Llegada confirmada por pasajero'),
+        ('cancelado', 'Cancelado'),
+    ]
+
+    viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='reservas_detalle')
+    pasajero = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='mis_reservas')
+    punto_bajada = models.CharField(max_length=255, blank=True, null=True) # Dónde se baja
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='reservado')
+    
+    bajado_en = models.DateTimeField(null=True, blank=True)
+    confirmado_en = models.DateTimeField(null=True, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        db_table = 'usuarios_reserva_viaje'
+        verbose_name = 'reserva de viaje'
+        verbose_name_plural = 'reservas de viajes'
+        ordering = ['-creado_en']

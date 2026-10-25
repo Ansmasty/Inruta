@@ -132,7 +132,9 @@
                     </div>
                     <div class="d-grid gap-2 mt-4">
                         <button class="btn btn-black" type="submit">Guardar Cambios</button>
-                        <button class="btn btn-outline-secondary" type="button" disabled>Ver Historial (En Construcción)</button>
+                        <a href="{% url 'historial_viajes' %}" class="btn btn-outline-dark">
+                            <i class='bx bx-history me-1'></i> Ver Historial de Viajes
+                        </a>                    
                     </div>
                 </form>
             </div>

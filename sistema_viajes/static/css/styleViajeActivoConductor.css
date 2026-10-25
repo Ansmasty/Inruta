@@ -1,0 +1,36 @@
+body {
+    background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.shadow-card {
+    box-shadow: 0 8px 32px 0 rgba(60,60,60,0.15);
+    border-radius: 16px;
+}
+
+#mapa-viaje {
+    height: calc(100vh - 210px);
+    min-height: 380px;
+    width: 100%;
+    border-radius: 16px;
+    z-index: 1;
+}
+
+.barra-acciones {
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+}
+
+.pasajero-card {
+    border: 1px solid #e9ecef;
+    border-radius: 12px;
+    transition: all 0.2s ease;
+}
+
+.pasajero-card:hover {
+    border-color: #ced4da;
+    background-color: #fbfbfb;
+}

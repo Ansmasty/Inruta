@@ -7,7 +7,7 @@ import logging
 import secrets
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core import signing
 from django.core.mail import EmailMultiAlternatives
 from django.shortcuts import render, redirect, get_object_or_404
@@ -28,13 +28,14 @@ from django.utils import timezone
 import json
 from django.contrib import messages
 
-from .models import Usuario, Viaje, Alerta, TokenUsuario, RegistroEventoViaje
+from .models import ReservaViaje, Usuario, Viaje, Alerta, TokenUsuario, RegistroEventoViaje
 from .models import HistorialExportacion, Recompensa, OtorgamientoRecompensa
 from .ranking import construir_consulta_ranking, obtener_ranking
 from .report_exports import exportar_reporte, previsualizar_reporte
 from .services import FiltrosDashboard, ServicioDashboard
 from .impacto_institucional import ServicioImpactoInstitucional
 from .trazabilidad import registrar_evento_viaje
+from .import servicios_viaje
 
 registrador = logging.getLogger(__name__)
 
@@ -543,55 +544,185 @@ def CambiarContraseña(request):
         'message': 'Revisa tu correo institucional para autorizar el cambio.',
     })
 
-#Función que permite a un pasajero reservar viajes
+# Función que permite a un pasajero reservar cupo de forma atómica y segura
 @login_required
 def reservar_viaje(request, viaje_id):
-    viaje = get_object_or_404(Viaje, id=viaje_id)
-    if viaje.cupos > 0 and not Viaje.objects.filter(pasajeros=request.user).exists():
-        viaje.pasajeros.add(request.user)
-        viaje.cupos -= 1
-        viaje.save()
-        registrar_evento_viaje(
-            viaje, RegistroEventoViaje.EVENTO_RESERVA,
-            actor=request.user, afectado=request.user,
-        )
-
-        Alerta.objects.create(
-            usuario=viaje.conductor,
-            titulo="Cupo reservado",
-            mensaje=f"{request.user.nombre_completo} ha reservado un cupo en tu viaje a {viaje.destino}.",
-            viaje=viaje,
-            tipo="cupo_reservado",
-        )
-
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    punto_bajada = request.POST.get('punto_bajada', '').strip() or None
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        servicios_viaje.reservar_cupo(viaje_id, request.user, punto_bajada=punto_bajada)
+        mensaje_exito = "¡Cupo reservado con éxito!"
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje_exito})
+        messages.success(request, mensaje_exito)
+    except ValidationError as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
+    except Exception as e:
+        registrador.exception(f"Error inesperado al reservar viaje {viaje_id}")
+        mensaje_error = "Ocurrió un error al procesar la reserva. Inténtalo nuevamente."
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=500)
+        messages.error(request, mensaje_error)
     return redirect('homePasajero')
 
-#Función que permite a un pasajero cancelar una reserva de un viaje
+
+# Función que permite a un pasajero cancelar su reserva con auditoría
 @login_required
 def cancelar_reserva(request, viaje_id):
-    viaje = get_object_or_404(Viaje, id=viaje_id)
-    if request.user in viaje.pasajeros.all():
-        viaje.pasajeros.remove(request.user)
-        viaje.cupos += 1
-        viaje.save()
-        registrar_evento_viaje(
-            viaje, RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
-            actor=request.user, afectado=request.user,
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    motivo = request.POST.get('motivo', 'Cancelación voluntaria por el pasajero').strip()
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        viaje, fue_penalizado = servicios_viaje.cancelar_reserva_pasajero(
+            viaje_id, request.user, motivo=motivo
         )
+        if fue_penalizado:
+            mensaje = "Tu reserva fue cancelada. Ten presente que aplicó penalización por cancelación tardía."
+        else:
+            mensaje = "Tu reserva fue cancelada exitosamente."
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'penalizado': fue_penalizado})
+        if fue_penalizado:
+            messages.warning(request, mensaje)
+        else:
+            messages.success(request, mensaje)
+    except ValidationError as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
     return redirect('homePasajero')
 
-#Función que permite al conductor eliminar un viaje
+
+# Función que permite al conductor cancelar un viaje (sin borrarlo de la base de datos)
 @login_required
 def eliminar_viaje(request, viaje_id):
-    viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
-    registrar_evento_viaje(
-        viaje, RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
-        actor=request.user,
-        origen=viaje.origen, destino=viaje.destino,
-        sede=request.user.sede, pasajeros=viaje.pasajeros.count(),
-    )
-    viaje.delete()
+    """
+    Cancela un viaje del conductor manteniendo la trazabilidad histórica
+    (reemplaza el viaje.delete() destructivo anterior).
+    """
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    motivo = request.POST.get('motivo', 'Cancelado por el conductor').strip()
+    detalles = request.POST.get('detalles', '').strip()
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        viaje, fue_penalizado = servicios_viaje.cancelar_viaje_conductor(
+            viaje_id, request.user, motivo=motivo, detalles=detalles
+        )
+        mensaje = "El viaje ha sido cancelado y los pasajeros han sido notificados."
+        if fue_penalizado:
+            mensaje += " Aplica penalización por cancelación con el viaje ya iniciado."
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'penalizado': fue_penalizado})
+        messages.success(request, mensaje)
+    except (ValidationError, PermissionDenied) as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
     return redirect('destinoConductor')
+
+# Vista para que el conductor inicie el viaje en el punto de encuentro
+@login_required
+def iniciar_viaje_view(request, viaje_id):
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        viaje = servicios_viaje.iniciar_viaje(viaje_id, request.user)
+        mensaje = "Viaje iniciado. Se ha notificado a tus pasajeros que estás en el punto de encuentro."
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'estado': viaje.estado})
+        messages.success(request, mensaje)
+    except (ValidationError, PermissionDenied) as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
+    return redirect('destinoConductor')
+
+# Vista para que el conductor confirme la salida a carretera / en ruta
+@login_required
+def partir_viaje_view(request, viaje_id):
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        viaje = servicios_viaje.partir_en_viaje(viaje_id, request.user)
+        mensaje = "¡En camino! El viaje ahora figura en ruta hacia el destino."
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'estado': viaje.estado})
+        messages.success(request, mensaje)
+    except (ValidationError, PermissionDenied) as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
+    return redirect('destinoConductor')
+
+# Vista para que el conductor finalice el viaje
+@login_required
+def terminar_viaje_view(request, viaje_id):
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        viaje = servicios_viaje.terminar_viaje(viaje_id, request.user)
+        mensaje = "El viaje ha finalizado con éxito. ¡Gracias por compartir tu ruta!"
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'estado': viaje.estado})
+        messages.success(request, mensaje)
+    except (ValidationError, PermissionDenied) as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
+    return redirect('destinoConductor')
+
+# Vista para que el conductor marque la bajada de un pasajero
+@login_required
+def marcar_descenso_view(request, viaje_id, pasajero_id):
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        reserva = servicios_viaje.marcar_pasajero_descendido(viaje_id, request.user, pasajero_id)
+        mensaje = f"Se registró la bajada de {reserva.pasajero.nombre_completo}."
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'estado_reserva': reserva.estado})
+        messages.success(request, mensaje)
+    except (ValidationError, PermissionDenied) as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
+    return redirect('destinoConductor')
+
+# Vista para que el pasajero confirme su llegada
+@login_required
+def confirmar_llegada_view(request, viaje_id):
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        reserva = servicios_viaje.confirmar_llegada_pasajero(viaje_id, request.user)
+        mensaje = "¡Has confirmado tu llegada conforme!"
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'estado_reserva': reserva.estado})
+        messages.success(request, mensaje)
+    except ValidationError as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
+    return redirect('homePasajero')
 
 #Función que permite al conductor modificar un viaje
 @login_required
@@ -763,6 +894,75 @@ def contar_alertas_no_leidas(request):
     alertas_no_leidas_count = Alerta.objects.filter(usuario=request.user, leida=False).count()
     return JsonResponse({'no_leidas_count': alertas_no_leidas_count})
 
+# Vista principal del viaje en curso para el Conductor
+@login_required
+def vista_viaje_activo_conductor(request, viaje_id):
+    viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
+    
+    # Obtenemos las reservas con los datos del pasajero
+    reservas = viaje.reservas_detalle.select_related('pasajero').all()
+    return render(request, 'VistaViajeActivoConductor.html', {
+        'viaje': viaje,
+        'reservas': reservas,
+        'pasajeros_count': reservas.filter(estado__in=['reservado', 'a_bordo']).count(),
+    })
+
+# Vista de seguimiento del viaje para el Pasajero
+@login_required
+def vista_seguimiento_pasajero(request, viaje_id):
+    viaje = get_object_or_404(Viaje, id=viaje_id)
+    
+    # Validar que el usuario sea realmente un pasajero de este viaje
+    reserva = viaje.reservas_detalle.filter(pasajero=request.user).first()
+    if not reserva and request.user != viaje.conductor:
+        return HttpResponseForbidden("No tienes una reserva en este viaje.")
+    # Ofuscación de patente para protección previa al abordaje: ej. 'AB • • 12'
+    patente_original = viaje.conductor.patente or "Sin Patente"
+    if len(patente_original) >= 4:
+        patente_ofuscada = f"{patente_original[:2]} • • {patente_original[-2:]}"
+    else:
+        patente_ofuscada = patente_original
+    return render(request, 'VistaSeguimientoViajePasajero.html', {
+        'viaje': viaje,
+        'reserva': reserva,
+        'conductor': viaje.conductor,
+        'patente_ofuscada': patente_ofuscada,
+        'patente_real': patente_original,
+    })
+
+# Vista unificada del historial de viajes (como conductor y como pasajero)
+@login_required
+def historial_viajes(request):
+    usuario = request.user
+    
+    # 1. Viajes como conductor
+    viajes_conductor = Viaje.objects.filter(conductor=usuario).order_by('-fecha', '-creado_en')
+    
+    # 2. Reservas como pasajero
+    reservas_pasajero = ReservaViaje.objects.filter(pasajero=usuario).select_related('viaje', 'viaje__conductor').order_by('-creado_en')
+    # Clasificación por pestañas
+    activos_conductor = viajes_conductor.filter(estado__in=['iniciado', 'en_viaje'])
+    activos_pasajero = reservas_pasajero.filter(viaje__estado__in=['iniciado', 'en_viaje'], estado__in=['reservado', 'a_bordo', 'descendido'])
+    proximos_conductor = viajes_conductor.filter(estado='programado')
+    proximos_pasajero = reservas_pasajero.filter(viaje__estado='programado', estado='reservado')
+    terminados_conductor = viajes_conductor.filter(estado='terminado')
+    terminados_pasajero = reservas_pasajero.filter(viaje__estado='terminado')
+    cancelados_conductor = viajes_conductor.filter(estado='cancelado')
+    cancelados_pasajero = reservas_pasajero.filter(Q(viaje__estado='cancelado') | Q(estado='cancelado'))
+    return render(request, 'VistaHistorialViajes.html', {
+        'activos_conductor': activos_conductor,
+        'activos_pasajero': activos_pasajero,
+        'proximos_conductor': proximos_conductor,
+        'proximos_pasajero': proximos_pasajero,
+        'terminados_conductor': terminados_conductor,
+        'terminados_pasajero': terminados_pasajero,
+        'cancelados_conductor': cancelados_conductor,
+        'cancelados_pasajero': cancelados_pasajero,
+        'total_activos': activos_conductor.count() + activos_pasajero.count(),
+        'total_proximos': proximos_conductor.count() + proximos_pasajero.count(),
+        'total_terminados': terminados_conductor.count() + terminados_pasajero.count(),
+        'total_cancelados': cancelados_conductor.count() + cancelados_pasajero.count(),
+    })
 
 @require_http_methods(['GET', 'POST'])
 def admin_login(request):
@@ -913,3 +1113,5 @@ def admin_assign_reward(request):
         },
     )
     return redirect('admin_ranking')
+
+

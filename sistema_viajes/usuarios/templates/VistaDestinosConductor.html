@@ -82,7 +82,7 @@
                     </div>
                 </div>
                 <!-- Perfil -->
-                <a href="{% url 'perfilUsuarioPasajero' %}" class="d-inline-block ms-2" title="Ver Perfil">
+                <a href="{% url 'perfilUsuarioConductor' %}" class="d-inline-block ms-2" title="Ver Perfil">
                     <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil"
                         class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
                 </a>
@@ -100,6 +100,7 @@
                 <div class="list-group list-group-flush">
                     <a class="list-group-item list-group-item-action" href="{% url 'perfilUsuarioConductor' %}"><i class='bx bxs-user me-2'></i>Perfil</a>
                     <a class="list-group-item list-group-item-action" href="{% url 'homeConductor' %}"><i class='bx bxs-map me-2'></i>Registrar Nuevo Viaje</a>
+                                        <a href="{% url 'historial_viajes' %}" class="btn btn-outline-dark"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion"><i class='bx bxs-cog me-2'></i>Configuración</a>
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-acc"><i class='bx bxs-low-vision me-2'></i>Accesibilidad</a>
                     <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion"><i class='bx bx-log-out me-2'></i>Cerrar Sesión</a>
@@ -128,10 +129,32 @@
                                 <p class="card-text mb-1"><strong>Origen:</strong> {{ viaje.origen }}</p>
                                 <p class="card-text mb-1"><strong>Hora:</strong> {{ viaje.hora }}</p>
                                 <p class="card-text mb-2"><strong>Cupos:</strong> {{ viaje.cupos }}</p>
-                                <div class="form-check form-switch mb-2">
-                                    <input class="form-check-input input-activar-viaje" type="checkbox" data-viaje-id="{{ viaje.id }}" id="viaje-activo-{{ viaje.id }}" {% if viaje.activo %}checked{% endif %}>
-                                    <label class="form-check-label" for="viaje-activo-{{ viaje.id }}">Activo</label>
+                                <!-- CÓDIGO ACTUALIZADO: para mostrar el estado del viaje -->
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="form-check form-switch m-0">
+                                        <input class="form-check-input input-activar-viaje" type="checkbox" data-viaje-id="{{ viaje.id }}" id="viaje-activo-{{ viaje.id }}" {% if viaje.activo %}checked{% endif %}>
+                                        <label class="form-check-label small" for="viaje-activo-{{ viaje.id }}">Visible</label>
+                                    </div>
+                                    {% if viaje.estado == 'programado' %}
+                                        <span class="badge bg-secondary">Programado</span>
+                                    {% elif viaje.estado == 'iniciado' %}
+                                        <span class="badge bg-warning text-dark">En Sede</span>
+                                    {% elif viaje.estado == 'en_viaje' %}
+                                        <span class="badge bg-primary">En Ruta</span>
+                                    {% elif viaje.estado == 'terminado' %}
+                                        <span class="badge bg-success">Terminado</span>
+                                    {% elif viaje.estado == 'cancelado' %}
+                                        <span class="badge bg-danger">Cancelado</span>
+                                    {% endif %}
                                 </div>
+
+                                <!-- Botón verde para ingresar a la pantalla de control del viaje -->
+                                {% if viaje.estado != 'cancelado' %}
+                                <a href="{% url 'viaje_activo_conductor' viaje.id %}" class="btn btn-success w-100 mb-2 fw-semibold">
+                                    <i class='bx bx-navigation me-1'></i> Panel de Viaje
+                                </a>
+                                {% endif %}
+
                                 <button class="btn btn-outline-dark w-100 mb-2 btn-modificar" data-viaje-id="{{ viaje.id }}">Modificar</button>
                                 <button class="btn btn-danger w-100 btn-eliminar" data-viaje-id="{{ viaje.id }}">Eliminar</button>
                             </div>

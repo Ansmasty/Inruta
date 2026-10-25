@@ -1,0 +1,188 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const config = document.getElementById('config-seguimiento');
+    if (!config) return;
+
+    const CSRF_TOKEN = config.dataset.csrf;
+    const VIAJE_ID = config.dataset.viajeId;
+    const ORIGEN = config.dataset.origen;
+    const DESTINO = config.dataset.destino;
+    const PATENTE_REAL = config.dataset.patenteReal;
+    const PATENTE_OFUSCADA = config.dataset.patenteOfuscada;
+    const URL_HOME = config.dataset.urlHome;
+
+    // 1. Mapa Leaflet (OpenStreetMap Mirror sin 403)
+    const mapa = L.map('mapa-seguimiento').setView([-36.7942, -73.0645], 12);
+    L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18,
+        referrerPolicy: 'no-referrer-when-downgrade'
+    }).addTo(mapa);
+
+    L.marker([-36.7942, -73.0645]).addTo(mapa)
+        .bindPopup(`<b>Origen:</b> ${ORIGEN}`)
+        .openPopup();
+
+    L.marker([-36.8270, -73.0503]).addTo(mapa)
+        .bindPopup(`<b>Destino:</b> ${DESTINO}`);
+
+    // 2. Control Ojo Patente (Revelado temporal con límite de seguridad)
+    const btnVerPatente = document.getElementById('btn-toggle-patente');
+    const badgePatente = document.getElementById('badge-patente');
+    let revelada = false;
+
+    if (btnVerPatente && badgePatente) {
+        btnVerPatente.addEventListener('click', () => {
+            revelada = !revelada;
+            if (revelada) {
+                badgePatente.textContent = PATENTE_REAL;
+                btnVerPatente.innerHTML = "<i class='bx bx-hide'></i> Ocultar";
+                btnVerPatente.classList.replace('btn-outline-secondary', 'btn-secondary');
+
+                // Se vuelve a ofuscar automáticamente tras 10 segundos por privacidad
+                setTimeout(() => {
+                    badgePatente.textContent = PATENTE_OFUSCADA;
+                    btnVerPatente.innerHTML = "<i class='bx bx-show'></i> Ver patente";
+                    btnVerPatente.classList.replace('btn-secondary', 'btn-outline-secondary');
+                    revelada = false;
+                }, 10000);
+            } else {
+                badgePatente.textContent = PATENTE_OFUSCADA;
+                btnVerPatente.innerHTML = "<i class='bx bx-show'></i> Ver patente";
+                btnVerPatente.classList.replace('btn-secondary', 'btn-outline-secondary');
+            }
+        });
+    }
+
+    // 3. Confirmar Llegada del Pasajero
+    const btnConfirmarLlegada = document.getElementById('btn-confirmar-llegada');
+    if (btnConfirmarLlegada) {
+        btnConfirmarLlegada.addEventListener('click', async () => {
+            const confirmacion = await Swal.fire({
+                title: '¿Confirmar llegada?',
+                text: '¿Confirmas que ya te bajaste y llegaste a tu destino conforme?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#198754',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, llegué bien',
+                cancelButtonText: 'Aún no'
+            });
+
+            if (!confirmacion.isConfirmed) return;
+
+            try {
+                const response = await fetch(`/viaje/${VIAJE_ID}/confirmar-llegada/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': CSRF_TOKEN,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    await Swal.fire({
+                        title: '¡Llegada Confirmada!',
+                        text: 'Gracias por viajar con InRuta. ¿Te gustaría evaluar al conductor?',
+                        icon: 'success',
+                        confirmButtonColor: '#198754',
+                        confirmButtonText: 'Evaluar Conductor'
+                    });
+
+                    // Abrir modal de evaluación rápida tipo Discord
+                    const modalEval = new bootstrap.Modal(document.getElementById('modalEvaluacion'));
+                    modalEval.show();
+                } else {
+                    Swal.fire('Atención', data.message || 'No fue posible registrar la confirmación.', 'warning');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Hubo un problema de conexión con el servidor.', 'error');
+            }
+        });
+    }
+
+    // 4. Sistema de Evaluación rápida (Discord / InRuta)
+    let puntuacionSeleccionada = 5;
+    const estrellas = document.querySelectorAll('.star-rating-item');
+
+    estrellas.forEach(star => {
+        star.addEventListener('click', () => {
+            puntuacionSeleccionada = parseInt(star.dataset.value);
+            estrellas.forEach(s => {
+                const val = parseInt(s.dataset.value);
+                if (val <= puntuacionSeleccionada) {
+                    s.classList.replace('bx-star', 'bxs-star');
+                    s.classList.add('text-warning');
+                } else {
+                    s.classList.replace('bxs-star', 'bx-star');
+                    s.classList.remove('text-warning');
+                }
+            });
+        });
+    });
+
+    // Etiquetas rápidas tipo Discord
+    document.querySelectorAll('.badge-tag-eval').forEach(badge => {
+        badge.addEventListener('click', () => {
+            badge.classList.toggle('active');
+        });
+    });
+
+    // Enviar Evaluación
+    const btnEnviarEval = document.getElementById('btn-enviar-evaluacion');
+    if (btnEnviarEval) {
+        btnEnviarEval.addEventListener('click', async () => {
+            await Swal.fire({
+                title: '¡Evaluación Registrada!',
+                text: 'Tus comentarios ayudan a mantener una comunidad segura y de confianza.',
+                icon: 'success',
+                confirmButtonColor: '#198754'
+            });
+            window.location.href = URL_HOME;
+        });
+    }
+
+    // 5. Cancelar Reserva
+    const btnCancelarReserva = document.getElementById('btn-cancelar-reserva');
+    if (btnCancelarReserva) {
+        btnCancelarReserva.addEventListener('click', async () => {
+            const confirmacion = await Swal.fire({
+                title: '¿Cancelar tu reserva?',
+                text: 'Liberarás tu cupo en este vehículo. Si el viaje ya inició podría aplicar penalización.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, cancelar reserva',
+                cancelButtonText: 'Mantener reserva'
+            });
+
+            if (!confirmacion.isConfirmed) return;
+
+            try {
+                const response = await fetch(`/cancelar_reserva/${VIAJE_ID}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': CSRF_TOKEN,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    await Swal.fire({
+                        title: 'Reserva Cancelada',
+                        text: data.message,
+                        icon: 'info',
+                        confirmButtonColor: '#0d6efd'
+                    });
+                    window.location.href = URL_HOME;
+                } else {
+                    Swal.fire('Error', data.message || 'No fue posible cancelar.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error', 'Hubo un problema de conexión con el servidor.', 'error');
+            }
+        });
+    }
+});
