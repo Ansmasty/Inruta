@@ -93,3 +93,14 @@ web.config.development
 # Bases de datos locales
 *.sqlite3
 *.db
+
+
+# Cachés de Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+
+# Migraciones de Django (NO recomendado para proyectos compartidos)
+usuarios/migrations/
+/migrations/
