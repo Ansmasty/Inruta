@@ -36,7 +36,7 @@
             <div>
                 <h1 class="h6 mb-0 fw-bold">{{ viaje.origen }} ➔ {{ viaje.destino }}</h1>
                 <small class="text-secondary">
-                    Salida: {{ viaje.salida_desde|default:viaje.hora }}{% if viaje.salida_hasta %} - {{ viaje.salida_hasta }}{% endif %}
+                    Salida: {{ viaje.hora }}
                 </small>
             </div>
         </div>
@@ -59,9 +59,15 @@
             <button class="btn btn-outline-light position-relative" type="button" data-bs-toggle="offcanvas" data-bs-target="#panelPasajeros" aria-controls="panelPasajeros">
                 <i class='bx bx-group'></i>
                 <span class="d-none d-md-inline ms-1">Pasajeros</span>
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                    {{ reservas.count }}
-                </span>
+                {% if solicitudes_pendientes.count > 0 %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark">
+                        {{ solicitudes_pendientes.count }} pend.
+                    </span>
+                {% else %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        {{ pasajeros_confirmados.count }}
+                    </span>
+                {% endif %}
             </button>
         </div>
     </header>
@@ -136,31 +142,76 @@
                 <small class="text-secondary fw-semibold">Cupos restantes en el vehículo: {{ viaje.cupos }}</small>
             </div>
 
-            {% for r in reservas %}
+            <!-- SECCIÓN 1: Solicitudes pendientes por aprobar -->
+            {% if solicitudes_pendientes %}
+            <div class="mb-4">
+                <h6 class="fw-bold text-warning-emphasis mb-2 d-flex align-items-center">
+                    <i class='bx bx-time-five me-1'></i> Solicitudes por Aprobar ({{ solicitudes_pendientes.count }})
+                </h6>
+                {% for sol in solicitudes_pendientes %}
+                <div class="card p-3 mb-2 border border-warning bg-warning bg-opacity-10 shadow-sm rounded-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h6 class="mb-0 fw-bold text-dark">{{ sol.pasajero.nombre_completo }}</h6>
+                            <small class="text-secondary">{{ sol.pasajero.carrera|default:"Estudiante INACAP" }}</small>
+                        </div>
+                        <!-- Calificación visual del Pasajero -->
+                        <span class="badge bg-light text-dark border">
+                            <i class='bx bxs-star text-warning'></i> 5.0
+                        </span>
+                    </div>
+
+                    <p class="small mb-2 text-dark">
+                        <i class='bx bx-map-pin text-danger me-1'></i>
+                        <strong>Bajaría en:</strong> {{ sol.punto_bajada|default:viaje.destino }}
+                    </p>
+
+                    <div class="d-flex gap-2 mt-1">
+                        <button type="button" class="btn btn-success btn-sm flex-fill fw-semibold btn-aceptar-solicitud"
+                                data-pasajero-id="{{ sol.pasajero.id }}"
+                                data-nombre="{{ sol.pasajero.nombre_completo }}">
+                            <i class='bx bx-check me-1'></i> Aceptar
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm flex-fill fw-semibold btn-rechazar-solicitud"
+                                data-pasajero-id="{{ sol.pasajero.id }}"
+                                data-nombre="{{ sol.pasajero.nombre_completo }}">
+                            <i class='bx bx-x me-1'></i> Rechazar
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- SECCIÓN 2: Pasajeros confirmados -->
+            <h6 class="fw-bold text-dark mb-2">
+                <i class='bx bx-check-shield text-success me-1'></i> Pasajeros Confirmados ({{ pasajeros_confirmados.count }})
+            </h6>
+
+            {% for r in pasajeros_confirmados %}
             <div class="pasajero-card p-3 mb-3 bg-white">
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <div>
                         <h6 class="mb-0 fw-bold text-dark">{{ r.pasajero.nombre_completo }}</h6>
                         <small class="text-secondary">{{ r.pasajero.carrera }}</small>
                     </div>
+                    <span class="badge bg-light text-dark border">
+                        <i class='bx bxs-star text-warning'></i> 5.0
+                    </span>
                     {% if r.estado == 'reservado' %}
                         <span class="badge bg-secondary">Reservado</span>
                     {% elif r.estado == 'descendido' %}
                         <span class="badge bg-info text-dark">Se bajó</span>
                     {% elif r.estado == 'confirmado' %}
                         <span class="badge bg-success"><i class='bx bx-check'></i> Conforme</span>
-                    {% elif r.estado == 'cancelado' %}
-                        <span class="badge bg-danger">Cancelado</span>
                     {% endif %}
                 </div>
 
-                <!-- Punto de bajada -->
                 <p class="small mb-2 text-dark">
                     <i class='bx bx-map-pin text-danger me-1'></i>
                     <strong>Parada:</strong> {{ r.punto_bajada|default:viaje.destino }}
                 </p>
 
-                <!-- Privacidad de contacto (Protección de datos) -->
                 {% if r.pasajero.telefono %}
                 <div class="d-flex align-items-center justify-content-between py-2 border-top border-bottom my-2">
                     <small class="text-secondary">
@@ -172,7 +223,6 @@
                 </div>
                 {% endif %}
 
-                <!-- Acción: Marcar que se bajó -->
                 {% if viaje.estado == 'en_viaje' and r.estado == 'reservado' %}
                 <button class="btn btn-sm btn-warning text-dark w-100 fw-semibold mt-1 btn-marcar-descenso" 
                         data-pasajero-id="{{ r.pasajero.id }}" 
@@ -182,9 +232,9 @@
                 {% endif %}
             </div>
             {% empty %}
-            <div class="text-center py-5 text-secondary">
-                <i class='bx bx-user-x fs-1 mb-2'></i>
-                <p class="mb-0">Aún no hay pasajeros reservados para este viaje.</p>
+            <div class="text-center py-4 text-secondary">
+                <i class='bx bx-user-x fs-2 mb-1'></i>
+                <p class="small mb-0">No hay pasajeros confirmados aún.</p>
             </div>
             {% endfor %}
         </div>

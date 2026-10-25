@@ -38,7 +38,7 @@
             <div>
                 <h1 class="h6 mb-0 fw-bold">{{ viaje.origen }} ➔ {{ viaje.destino }}</h1>
                 <small class="text-secondary">
-                    Salida estimada: {{ viaje.salida_desde|default:viaje.hora }}{% if viaje.salida_hasta %} - {{ viaje.salida_hasta }}{% endif %}
+                    Salida estimada: {{ viaje.hora }}
                 </small>
             </div>
         </div>

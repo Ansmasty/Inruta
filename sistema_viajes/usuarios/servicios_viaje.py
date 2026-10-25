@@ -56,8 +56,8 @@ def enviar_alerta_focalizada(usuario, titulo, mensaje, tipo, viaje=None, priorid
 
 def reservar_cupo(viaje_id, pasajero, punto_bajada=None):
     """
-    Reserva un cupo de forma atómica y segura contra concurrencia.
-    Utiliza select_for_update para garantizar que no se sobrevendan los cupos.
+    Crea una solicitud de reserva en estado 'pendiente' y retiene el cupo.
+    NO agrega al pasajero a viaje.pasajeros todavía (protección de datos).
     """
     with transaction.atomic():
         try:
@@ -65,54 +65,129 @@ def reservar_cupo(viaje_id, pasajero, punto_bajada=None):
         except Viaje.DoesNotExist:
             raise ValidationError("El viaje solicitado no existe.")
 
-        # 1. Validar estado del viaje
         if viaje.estado != Viaje.ESTADO_PROGRAMADO:
-            raise ValidationError("Solo se pueden reservar viajes en estado programado.")
+            raise ValidationError("Solo se pueden solicitar cupos en viajes programados.")
 
-        # 2. No permitir que el conductor se reserve a sí mismo
         if viaje.conductor_id == pasajero.id:
             raise ValidationError("No puedes reservar un cupo en tu propio viaje.")
 
-        # 3. Validar si ya tiene reserva previa en este viaje
-        if viaje.pasajeros.filter(id=pasajero.id).exists():
-            raise ValidationError("Ya tienes un cupo reservado en este viaje.")
+        reserva_existente = ReservaViaje.objects.filter(
+            viaje=viaje, pasajero=pasajero, estado__in=['pendiente', 'reservado', 'a_bordo']
+        ).first()
+        if reserva_existente:
+            if reserva_existente.estado == 'pendiente':
+                raise ValidationError("Ya tienes una solicitud pendiente para este viaje. Espera la confirmación del conductor.")
+            raise ValidationError("Ya tienes un cupo confirmado en este viaje.")
 
-        # 4. Validar disponibilidad real de cupos
         if viaje.cupos <= 0:
             raise ValidationError("No quedan cupos disponibles para este viaje.")
 
-        # 5. Efectuar la reserva
-        viaje.pasajeros.add(pasajero)
+        # Retenemos el cupo temporalmente
         viaje.cupos -= 1
         viaje.save()
 
-        # 6. Registrar la reserva
-        ReservaViaje.objects.create(
+        # Creamos la reserva como PENDIENTE
+        reserva = ReservaViaje.objects.create(
             viaje=viaje,
             pasajero=pasajero,
-            punto_bajada=punto_bajada or viaje.destino,  # Si no se especifica, se asume destino final
-            estado='reservado'
+            punto_bajada=punto_bajada or viaje.destino,
+            estado='pendiente'
         )
 
-        # 7. Registrar en auditoría
         registrar_evento_viaje(
             viaje, RegistroEventoViaje.EVENTO_RESERVA,
-            actor=pasajero, afectado=pasajero, cupos_restantes=viaje.cupos
+            actor=pasajero, afectado=pasajero, cupos_restantes=viaje.cupos,
+            detalles={'estado': 'pendiente', 'punto_bajada': reserva.punto_bajada}
         )
 
-        # 8. Notificar exclusivamente al conductor
+        # Notificar al conductor de la solicitud entrante
         enviar_alerta_focalizada(
             usuario=viaje.conductor,
-            titulo="Nuevo Pasajero",
-            mensaje=f"{pasajero.nombre_completo} ha reservado un cupo en tu viaje a {viaje.destino}.",
-            tipo='cupo_reservado',
+            titulo="Nueva solicitud de reserva",
+            mensaje=f"{pasajero.nombre_completo} ({pasajero.carrera or 'Estudiante'}) ha solicitado unirse a tu viaje a {viaje.destino}.",
+            tipo='solicitud_reserva',
             viaje=viaje,
-            prioridad='media',
-            enlace_accion=f"/viajes/{viaje.id}/activo/"
+            prioridad='alta',
+            enlace_accion=f"/viaje/{viaje.id}/activo/"
         )
 
-        return viaje
+        return reserva
 
+
+def aceptar_solicitud_reserva(viaje_id, conductor, pasajero_id):
+    """
+    El conductor acepta al pasajero: pasa a 'reservado', se añade a viaje.pasajeros
+    y se notifica liberando los datos de contacto y seguimiento.
+    """
+    with transaction.atomic():
+        try:
+            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
+        except Viaje.DoesNotExist:
+            raise ValidationError("El viaje solicitado no existe.")
+        if viaje.conductor_id != conductor.id:
+            raise PermissionDenied("Solo el conductor del viaje puede aceptar solicitudes.")
+        try:
+            reserva = ReservaViaje.objects.select_for_update().get(
+                viaje=viaje, pasajero_id=pasajero_id, estado='pendiente'
+            )
+        except ReservaViaje.DoesNotExist:
+            raise ValidationError("No se encontró una solicitud pendiente para este pasajero.")
+        reserva.estado = 'reservado'
+        reserva.save()
+        viaje.pasajeros.add(reserva.pasajero)
+        viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_RESERVA,
+            actor=conductor, afectado=reserva.pasajero,
+            detalles={'accion': 'aceptada', 'conductor': conductor.nombre_completo}
+        )
+        enviar_alerta_focalizada(
+            usuario=reserva.pasajero,
+            titulo="¡Solicitud aceptada!",
+            mensaje=f"{conductor.nombre_completo} ha aceptado tu solicitud hacia {viaje.destino}. Ya puedes ver los datos de contacto.",
+            tipo='reserva_aceptada',
+            viaje=viaje,
+            prioridad='alta',
+            enlace_accion=f"/viaje/{viaje.id}/seguimiento/"
+        )
+        return reserva
+def rechazar_solicitud_reserva(viaje_id, conductor, pasajero_id, motivo="Cupo no disponible"):
+    """
+    El conductor rechaza la solicitud: pasa a 'rechazado', se devuelve el cupo retenido
+    y se notifica al pasajero.
+    """
+    with transaction.atomic():
+        try:
+            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
+        except Viaje.DoesNotExist:
+            raise ValidationError("El viaje solicitado no existe.")
+        if viaje.conductor_id != conductor.id:
+            raise PermissionDenied("Solo el conductor del viaje puede rechazar solicitudes.")
+        try:
+            reserva = ReservaViaje.objects.select_for_update().get(
+                viaje=viaje, pasajero_id=pasajero_id, estado='pendiente'
+            )
+        except ReservaViaje.DoesNotExist:
+            raise ValidationError("No se encontró una solicitud pendiente para este pasajero.")
+        reserva.estado = 'rechazado'
+        reserva.save()
+        # Restituir el cupo retenido
+        viaje.cupos += 1
+        viaje.save()
+        registrar_evento_viaje(
+            viaje, RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+            actor=conductor, afectado=reserva.pasajero,
+            detalles={'accion': 'rechazada', 'motivo': motivo}
+        )
+        enviar_alerta_focalizada(
+            usuario=reserva.pasajero,
+            titulo="Solicitud de viaje no aceptada",
+            mensaje=f"Tu solicitud para el viaje hacia {viaje.destino} no pudo ser aceptada por el conductor.",
+            tipo='reserva_rechazada',
+            viaje=viaje,
+            prioridad='media'
+        )
+        return reserva
 
 # ============================================================================
 # BLOQUE 3: CONTROL DE CICLO DE VIDA (IDEMPOTENTE Y EXCLUSIVO DEL CONDUCTOR)
@@ -239,22 +314,24 @@ def terminar_viaje(viaje_id, conductor):
 
 def cancelar_reserva_pasajero(viaje_id, pasajero, motivo="Cancelación por parte del pasajero"):
     """
-    Cancela la reserva de un pasajero, restituye el cupo y registra auditoría.
-    Evalúa si corresponde penalización si el viaje ya estaba iniciado o en viaje.
+    Cancela la reserva o solicitud pendiente de un pasajero y restituye el cupo.
     """
     with transaction.atomic():
         viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
 
-        if not viaje.pasajeros.filter(id=pasajero.id).exists():
-            raise ValidationError("No tienes una reserva en este viaje.")
+        try:
+            reserva = ReservaViaje.objects.select_for_update().get(
+                viaje=viaje, pasajero=pasajero, estado__in=['pendiente', 'reservado', 'a_bordo']
+            )
+        except ReservaViaje.DoesNotExist:
+            raise ValidationError("No tienes una reserva o solicitud activa en este viaje.")
 
         if viaje.estado in (Viaje.ESTADO_TERMINADO, Viaje.ESTADO_CANCELADO):
             raise ValidationError("No se puede cancelar una reserva en un viaje ya finalizado o cancelado.")
 
-        # Evaluar penalización
-        aplica_penalizacion = calcular_penalizacion_cancelacion(viaje.estado)
+        era_pendiente = (reserva.estado == 'pendiente')
+        aplica_penalizacion = False if era_pendiente else calcular_penalizacion_cancelacion(viaje.estado)
 
-        # Guardar en el historial inmutable de cancelaciones
         HistorialCancelacionViaje.objects.create(
             viaje=viaje,
             actor=pasajero,
@@ -263,13 +340,12 @@ def cancelar_reserva_pasajero(viaje_id, pasajero, motivo="Cancelación por parte
             estado_anterior=viaje.estado,
             penalizacion_aplicada=aplica_penalizacion
         )
-        #Marcar ticket como cancelado
-        ReservaViaje.objects.filter(
-            viaje=viaje, pasajero=pasajero, estado__in=['reservado', 'a_bordo']
-        ).update(estado='cancelado')
 
-        # Restituir cupo al viaje
-        viaje.pasajeros.remove(pasajero)
+        reserva.estado = 'cancelado'
+        reserva.save()
+
+        if not era_pendiente:
+            viaje.pasajeros.remove(pasajero)
         viaje.cupos += 1
         viaje.save()
 
@@ -278,14 +354,13 @@ def cancelar_reserva_pasajero(viaje_id, pasajero, motivo="Cancelación por parte
             actor=pasajero, afectado=pasajero, penalizado=aplica_penalizacion
         )
 
-        # Notificar al conductor que se liberó un cupo
         enviar_alerta_focalizada(
             usuario=viaje.conductor,
-            titulo="Cupo Liberado",
-            mensaje=f"{pasajero.nombre_completo} ha cancelado su reserva. Se ha liberado un cupo hacia {viaje.destino}.",
+            titulo="Solicitud / Cupo Liberado",
+            mensaje=f"{pasajero.nombre_completo} ha cancelado su {'solicitud' if era_pendiente else 'reserva'} para el viaje a {viaje.destino}.",
             tipo='cupo_liberado',
             viaje=viaje,
-            prioridad='alta'
+            prioridad='media'
         )
 
         return viaje, aplica_penalizacion

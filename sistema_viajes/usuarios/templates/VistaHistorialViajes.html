@@ -73,7 +73,7 @@
                             <span class="badge bg-dark mb-1">Como Conductor</span>
                             <span class="badge bg-warning text-dark">En marcha</span>
                             <h5 class="fw-bold mb-1 mt-1">{{ v.origen }} ➔ {{ v.destino }}</h5>
-                            <small class="text-secondary"><i class='bx bx-time me-1'></i>Salida: {{ v.salida_desde|default:v.hora }}</small>
+                            <small class="text-secondary"><i class='bx bx-time me-1'></i>Salida: {{ v.hora }}</small>
                         </div>
                         <a href="{% url 'viaje_activo_conductor' v.id %}" class="btn btn-success fw-semibold px-4">
                             <i class='bx bx-navigation me-1'></i> Ir al Panel Activo

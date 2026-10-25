@@ -3,7 +3,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils import timezone
 from django.core.exceptions import ValidationError
-from .validators import validar_fecha_viaje, validar_rango_horario
+from .validators import validar_fecha_viaje
 
 #Modelos que funcionan como tablas en la base de datos	
 
@@ -87,8 +87,6 @@ class Viaje(models.Model):
         (ESTADO_NO_REALIZADO, 'No realizado'),
     ]
     fecha = models.DateField(default=timezone.localdate, null=True, blank=True)
-    salida_desde = models.TimeField(null=True, blank=True)
-    salida_hasta = models.TimeField(null=True, blank=True)
     estado = models.CharField(max_length=20, choices=ESTADOS_VIAJE, default=ESTADO_PROGRAMADO, db_index=True)
     iniciado_en = models.DateTimeField(null=True, blank=True)
     en_viaje_en = models.DateTimeField(null=True, blank=True)
@@ -129,14 +127,6 @@ class Viaje(models.Model):
         if self.fecha:
             validar_fecha_viaje(self.fecha)
 
-        # 2. Validar rango horario flexible (desde / hasta)
-        if self.salida_desde:
-            validar_rango_horario(self.salida_desde, self.salida_hasta)
-            # Sincronizamos 'hora' histórica con 'salida_desde'
-            if not self.hora:
-                self.hora = self.salida_desde
-        elif self.hora and not self.salida_desde:
-            self.salida_desde = self.hora
     #Funcion save para sincronizar el campo activo con el estado del viaje, si es terminado, cancelado o no_realizado, se marca como inactivo
     def save(self, *args, **kwargs):
         # Sincronización automática de compatibilidad hacia atrás:
@@ -491,6 +481,9 @@ class Alerta(models.Model):
     tipo = models.CharField(max_length=50, choices=[
         ('nuevo_viaje', 'Nuevo Viaje'),
         #Nuevos tipos
+        ('solicitud_reserva', 'Nueva Solicitud de Reserva'),
+        ('reserva_aceptada', 'Solicitud de Reserva Aceptada'),
+        ('reserva_rechazada', 'Solicitud de Reserva Rechazada'),
         ('viaje_modificado', 'Viaje Modificado'),
         ('viaje_iniciado', 'Viaje Iniciado'),
         ('viaje_en_viaje', 'Viaje En Camino'),
@@ -543,6 +536,8 @@ class HistorialCancelacionViaje(models.Model):
 
 class ReservaViaje(models.Model):
     ESTADOS = [
+        ('pendiente', 'Pendiente de confirmacion'),
+        ('reservado', 'Reservado / Confirmado'),
         ('reservado', 'Reservado'),
         ('a_bordo', 'A bordo'),
         ('descendido', 'Descendido / En destino'),
@@ -553,7 +548,7 @@ class ReservaViaje(models.Model):
     viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='reservas_detalle')
     pasajero = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='mis_reservas')
     punto_bajada = models.CharField(max_length=255, blank=True, null=True) # Dónde se baja
-    estado = models.CharField(max_length=20, choices=ESTADOS, default='reservado')
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='pendiente')
     
     bajado_en = models.DateTimeField(null=True, blank=True)
     confirmado_en = models.DateTimeField(null=True, blank=True)

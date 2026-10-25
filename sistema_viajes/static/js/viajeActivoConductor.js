@@ -157,4 +157,32 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+// Aceptar Solicitud de Pasajero
+document.querySelectorAll('.btn-aceptar-solicitud').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const pasajeroId = btn.dataset.pasajeroId;
+            const nombre = btn.dataset.nombre;
+            ejecutarAccion(
+                `/viaje/${VIAJE_ID}/solicitud/${pasajeroId}/aceptar/`,
+                `¿Aceptar a ${nombre}?`,
+                'El pasajero será añadido al viaje y se habilitarán los datos de contacto.',
+                'question'
+            );
+        });
+    });
+
+    // Rechazar Solicitud de Pasajero
+    document.querySelectorAll('.btn-rechazar-solicitud').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const pasajeroId = btn.dataset.pasajeroId;
+            const nombre = btn.dataset.nombre;
+            ejecutarAccion(
+                `/viaje/${VIAJE_ID}/solicitud/${pasajeroId}/rechazar/`,
+                `¿Rechazar solicitud de ${nombre}?`,
+                'Se liberará el cupo y se notificará respetuosamente al pasajero.',
+                'warning'
+            );
+        });
+    });
 });

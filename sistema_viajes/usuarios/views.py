@@ -705,6 +705,46 @@ def marcar_descenso_view(request, viaje_id, pasajero_id):
         messages.error(request, mensaje_error)
     return redirect('destinoConductor')
 
+# Vista para que el conductor acepte una solicitud de reserva
+@login_required
+def aceptar_reserva_view(request, viaje_id, pasajero_id):
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        reserva = servicios_viaje.aceptar_solicitud_reserva(viaje_id, request.user, pasajero_id)
+        mensaje = f"Has aceptado a {reserva.pasajero.nombre_completo} en tu viaje."
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'pasajero_id': pasajero_id})
+        messages.success(request, mensaje)
+    except (ValidationError, PermissionDenied) as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
+    return redirect('viaje_activo_conductor', viaje_id=viaje_id)
+
+
+# Vista para que el conductor rechace una solicitud de reserva
+@login_required
+def rechazar_reserva_view(request, viaje_id, pasajero_id):
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Método no permitido.")
+    motivo = request.POST.get('motivo', 'Cupo no disponible').strip()
+    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    try:
+        reserva = servicios_viaje.rechazar_solicitud_reserva(viaje_id, request.user, pasajero_id, motivo=motivo)
+        mensaje = f"Has rechazado la solicitud de {reserva.pasajero.nombre_completo}. El cupo ha sido liberado."
+        if es_ajax:
+            return JsonResponse({'success': True, 'message': mensaje, 'pasajero_id': pasajero_id})
+        messages.success(request, mensaje)
+    except (ValidationError, PermissionDenied) as error:
+        mensaje_error = error.message if hasattr(error, 'message') else str(error)
+        if es_ajax:
+            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
+        messages.error(request, mensaje_error)
+    return redirect('viaje_activo_conductor', viaje_id=viaje_id)
+
 # Vista para que el pasajero confirme su llegada
 @login_required
 def confirmar_llegada_view(request, viaje_id):
@@ -801,7 +841,22 @@ def homePasajero(request):
         viajes = Viaje.objects.filter(activo=True)
         if not viajes:
             nohayviajes = 'Estamos a la espera de nuevos viajes'
-    return render(request, 'VistaPasajero.html', {'viajes': viajes, 'error': error, 'nohayviajes': nohayviajes, 'usuarios': Usuario.objects.all()})
+    # Mapeo de reservas activas del usuario (excluyendo canceladas)
+    reservas_qs = ReservaViaje.objects.filter(
+        pasajero=request.user
+    ).exclude(estado='cancelado').order_by('-creado_en')
+    reservas_usuario = {}
+    for r in reservas_qs:
+        if r.viaje_id not in reservas_usuario:
+            reservas_usuario[r.viaje_id] = r
+    for v in viajes:
+        v.mi_reserva = reservas_usuario.get(v.id)
+    return render(request, 'VistaPasajero.html', {
+        'viajes': viajes,
+        'error': error,
+        'nohayviajes': nohayviajes,
+        'usuarios': Usuario.objects.all()
+    })
 
 #Path que renderiza la vista de perfil de usuario conductor
 @login_required
@@ -899,12 +954,15 @@ def contar_alertas_no_leidas(request):
 def vista_viaje_activo_conductor(request, viaje_id):
     viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
     
-    # Obtenemos las reservas con los datos del pasajero
     reservas = viaje.reservas_detalle.select_related('pasajero').all()
+    solicitudes_pendientes = reservas.filter(estado='pendiente')
+    pasajeros_confirmados = reservas.filter(estado__in=['reservado', 'a_bordo', 'descendido', 'confirmado'])
     return render(request, 'VistaViajeActivoConductor.html', {
         'viaje': viaje,
         'reservas': reservas,
-        'pasajeros_count': reservas.filter(estado__in=['reservado', 'a_bordo']).count(),
+        'solicitudes_pendientes': solicitudes_pendientes,
+        'pasajeros_confirmados': pasajeros_confirmados,
+        'pasajeros_count': pasajeros_confirmados.filter(estado__in=['reservado', 'a_bordo']).count(),
     })
 
 # Vista de seguimiento del viaje para el Pasajero
@@ -912,11 +970,12 @@ def vista_viaje_activo_conductor(request, viaje_id):
 def vista_seguimiento_pasajero(request, viaje_id):
     viaje = get_object_or_404(Viaje, id=viaje_id)
     
-    # Validar que el usuario sea realmente un pasajero de este viaje
-    reserva = viaje.reservas_detalle.filter(pasajero=request.user).first()
+    # Validar que tenga reserva confirmada
+    reserva = viaje.reservas_detalle.filter(
+        pasajero=request.user, estado__in=['reservado', 'a_bordo', 'descendido', 'confirmado']
+    ).first()
     if not reserva and request.user != viaje.conductor:
-        return HttpResponseForbidden("No tienes una reserva en este viaje.")
-    # Ofuscación de patente para protección previa al abordaje: ej. 'AB • • 12'
+        return HttpResponseForbidden("No tienes una reserva confirmada en este viaje.")
     patente_original = viaje.conductor.patente or "Sin Patente"
     if len(patente_original) >= 4:
         patente_ofuscada = f"{patente_original[:2]} • • {patente_original[-2:]}"

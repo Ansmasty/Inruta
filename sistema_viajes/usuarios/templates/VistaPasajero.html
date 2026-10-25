@@ -4,12 +4,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer-when-downgrade">
     <title>Vista Pasajeros</title>
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link rel="icon" href="{% static 'images/fs.png' %}">
 
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="{% static 'css/styleVistaPasajero.css' %}">
     <link rel="stylesheet" href="https://inrutastoreacc.blob.core.windows.net/static/css/styleAlertas.css">
    <style>
@@ -132,45 +134,120 @@
                         <div class="card-body">
                             <p class="card-text">{{ viaje.origen }}</p>
                             <p class="card-text">Cupos disponibles: {{ viaje.cupos }}</p>
+                            
                             {% for usuario in usuarios %}
                                 {% if usuario.id == viaje.conductor_id %}
-                                    {% if usuario.nombre_completo %}
-                                        <p class="card-text">El Conductor es: {{ usuario.nombre_completo }}</p>
-                                        <p class="card-text">El Nombre de usuario es: {{ usuario.username }}</p>
-                                    {% endif %}
-                                    {% if usuario.patente %}
-                                        <p class="card-text">Patente: {{ usuario.patente }}</p>
-                                    {% endif %}
-                                    {% if usuario.vehiculo %}
-                                        <p class="card-text">Vehículo: {{ usuario.vehiculo }}</p>
-                                    {% endif %}
-                                    {% if usuario.telefono %}
-                                        <p class="card-text">Teléfono del conductor: {{ usuario.telefono }}</p>
+                                    <div class="d-flex justify-content-between align-items-start mb-1">
+                                        <div>
+                                            <p class="card-text mb-0"><strong>Conductor:</strong> {{ usuario.nombre_completo }}</p>
+                                            <small class="text-secondary">{{ usuario.carrera }}</small>
+                                        </div>
+                                        <!-- Ranking visual del Conductor en Front -->
+                                        <span class="badge bg-warning text-dark fw-bold" title="Calificación promedio">
+                                            <i class='bx bxs-star text-dark'></i> 4.9 <small class="text-muted">(12)</small>
+                                        </span>
+                                    </div>
+
+                                    <p class="card-text mb-1"><strong>Vehículo:</strong> {{ usuario.vehiculo|default:"Vehículo particular registrado" }}</p>
+                                    
+                                    <!-- Candado de Patente: solo visible si el cupo fue confirmado -->
+                                    {% if viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' and usuario.patente %}
+                                        <p class="card-text mb-1">
+                                            <strong>Patente:</strong> <span class="badge bg-dark font-monospace">{{ usuario.patente }}</span>
+                                        </p>
+                                    {% else %}
+                                        <p class="card-text mb-1 text-secondary small">
+                                            <i class='bx bx-lock-alt me-1'></i>Patente protegida (visible tras confirmación)
+                                        </p>
                                     {% endif %}
                                 {% endif %}
                             {% endfor %}
-                            {% if viaje.cupos > 0 and not request.user.viaje_set.exists %}
-                                <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-black w-100">Reservar</button>
-                                </form>
-                            {% else %}
-                                <button class="btn btn-secondary w-100" disabled>Vehículo sin cupos</button>
-                            {% endif %}
-                            {% if request.user in viaje.pasajeros.all %}
+
+                            <!-- LÓGICA DE RESERVA Y PRIVACIDAD -->
+                            {% if viaje.mi_reserva and viaje.mi_reserva.estado == 'pendiente' %}
+                                <!-- 1. SOLICITUD PENDIENTE DE APROBACIÓN -->
+                                <div class="alert alert-warning py-2 px-3 my-2 d-flex align-items-center">
+                                    <i class='bx bx-time-five me-2 fs-5'></i>
+                                    <div>
+                                        <small class="fw-semibold d-block">Solicitud enviada</small>
+                                        <small class="text-secondary">Esperando confirmación del conductor...</small>
+                                    </div>
+                                </div>
                                 <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-danger w-100 mt-2">Cancelar Reserva</button>
+                                    <input type="hidden" name="motivo" value="Cancelación de solicitud pendiente">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                        <i class='bx bx-x me-1'></i> Cancelar Solicitud
+                                    </button>
                                 </form>
+
+                            {% elif viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' %}
+                                <!-- 2. CUPO CONFIRMADO POR EL CONDUCTOR -->
+                                <div class="alert alert-success py-2 px-3 my-2 d-flex align-items-center">
+                                    <i class='bx bx-check-circle me-2 fs-5'></i>
+                                    <div>
+                                        <small class="fw-semibold d-block">¡Cupo confirmado!</small>
+                                        <small class="text-secondary">El conductor ha aceptado tu viaje.</small>
+                                    </div>
+                                </div>
+
+                                {% if viaje.conductor.telefono %}
+                                <div class="d-flex align-items-center justify-content-between p-2 my-2 bg-light rounded border">
+                                    <small class="text-secondary"><i class='bx bx-phone me-1'></i>+56 9 •••• {{ viaje.conductor.telefono|slice:"-4:" }}</small>
+                                    <a href="https://wa.me/{{ viaje.conductor.telefono }}" target="_blank" class="btn btn-sm btn-success text-white py-1 px-2">
+                                        <i class='bx bxl-whatsapp me-1'></i> WhatsApp
+                                    </a>
+                                </div>
+                                {% endif %}
+
+                                <a href="{% url 'seguimiento_pasajero' viaje.id %}" class="btn btn-primary w-100 mb-2 fw-semibold">
+                                    <i class='bx bx-navigation me-1'></i> Ver Seguimiento del Viaje
+                                </a>
+                                <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger w-100">Cancelar Reserva</button>
+                                </form>
+
+                            {% elif viaje.mi_reserva and viaje.mi_reserva.estado == 'rechazado' %}
+                                <!-- 3. SOLICITUD RECHAZADA -->
+                                <div class="alert alert-danger py-2 px-3 my-2">
+                                    <small class="fw-semibold"><i class='bx bx-x-circle me-1'></i> El conductor no pudo aceptar tu solicitud en esta ocasión.</small>
+                                </div>
+                                {% if viaje.cupos > 0 and viaje.conductor != request.user %}
+                                <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-black w-100">Volver a solicitar cupo</button>
+                                </form>
+                                {% endif %}
+
+                            {% else %}
+                                <!-- 4. SIN RESERVA ACTIVA (NUEVO O CANCELADO PREVIAMENTE) -->
+                                <button type="button" class="btn btn-outline-dark btn-sm w-100 mb-2 btn-ver-mapa" 
+                                    data-origen="{{ viaje.origen }}" 
+                                    data-destino="{{ viaje.destino }}">
+                                    <i class='bx bx-map-alt me-1'></i> Ver recorrido en el mapa
+                                </button>
+                                {% if viaje.cupos > 0 and viaje.conductor != request.user %}
+                                    <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-black w-100">
+                                            <i class='bx bx-send me-1'></i> Reservar Cupo
+                                        </button>
+                                    </form>
+                                {% elif viaje.conductor == request.user %}
+                                    <button class="btn btn-outline-secondary w-100" disabled>Eres el conductor de este viaje</button>
+                                {% else %}
+                                    <button class="btn btn-secondary w-100" disabled>Vehículo sin cupos</button>
+                                {% endif %}
                             {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
+                        </div> <!-- Cierra card-body -->
+                    </div> <!-- Cierra viaje-collapse -->
+                </div> <!-- Cierra card -->
+            </div> <!-- Cierra flex item -->
             {% endfor %}
+            </div>
         </div>
     </div>
-</div>
 
 <!--Modal Cerrar Sesión-->
 <div class="modal fade" id="modal-cerrar-sesion" tabindex="-1" aria-labelledby="cerrarSesionLabel" aria-hidden="true">
@@ -316,6 +393,31 @@
         </div>
     </div>
 </div>
+
+<!-- Modal para ver el mapa en grande antes de reservar -->
+<div class="modal fade" id="modalMapaRuta" tabindex="-1" aria-labelledby="modalMapaRutaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header bg-dark text-white rounded-top-4">
+                <h5 class="modal-title fw-bold" id="modalMapaRutaLabel">
+                    <i class='bx bx-map-alt text-danger me-1'></i> Recorrido Estimado
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                    <span class="text-dark fw-bold" id="mapa-modal-info">Origen ➔ Destino</span>
+                    <small class="text-secondary"><i class='bx bx-info-circle me-1'></i>Vista previa antes de reservar</small>
+                </div>
+                <div id="mapa-modal-container" style="height: 420px; width: 100%; border-radius: 12px; z-index: 1;"></div>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cerrar mapa</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 document.getElementById('cambiar-password').addEventListener('click', function() {
     const boton = this;
@@ -495,7 +597,56 @@ window.addEventListener('load', () => {
         }
       });
     });
+
+      document.addEventListener('DOMContentLoaded', () => {
+        let mapaModal = null;
+        let grupoMarcadores = null;
+        // Coordenadas conocidas de la zona para el prototipo
+        const coordenadas = {
+            'Concepción': [-36.8270, -73.0503],
+            'Talcahuano': [-36.7249, -73.1168],
+            'San Pedro de la Paz': [-36.8407, -73.1042],
+            'Coronel': [-37.0305, -73.1408],
+            'Lota': [-37.0944, -73.1583],
+            'Chiguayante': [-36.9157, -73.0239],
+            'Hualpén': [-36.7937, -73.0978],
+            'Penco': [-36.7378, -72.9961],
+            'Tomé': [-36.6178, -72.9567]
+        };
+        const modalElement = document.getElementById('modalMapaRuta');
+        const modalBS = new bootstrap.Modal(modalElement);
+        document.querySelectorAll('.btn-ver-mapa').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const origen = btn.dataset.origen;
+                const destino = btn.dataset.destino;
+                document.getElementById('mapa-modal-info').textContent = `${origen} ➔ ${destino}`;
+                // Abrir modal
+                modalBS.show();
+                modalElement.addEventListener('shown.bs.modal', () => {
+                    if (!mapaModal) {
+                        mapaModal = L.map('mapa-modal-container').setView([-36.82, -73.05], 11);
+                        L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+                            attribution: '&copy; OpenStreetMap contributors',
+                            maxZoom: 18,
+                            referrerPolicy: 'no-referrer-when-downgrade'
+                        }).addTo(mapaModal);
+                        grupoMarcadores = L.featureGroup().addTo(mapaModal);
+                    }
+                    mapaModal.invalidateSize(); // Ajuste de tamaño al renderizar en modal
+                    grupoMarcadores.clearLayers();
+                    // Coordenadas Origen (INACAP Sede aprox)
+                    const coordsOrigen = [-36.7942, -73.0645];
+                    // Coordenadas Destino según comuna o fallback
+                    const coordsDestino = coordenadas[destino] || [-36.8270, -73.0503];
+                    const mOrigen = L.marker(coordsOrigen).bindPopup(`<b>Origen:</b> ${origen}`).addTo(grupoMarcadores);
+                    const mDestino = L.marker(coordsDestino).bindPopup(`<b>Destino:</b> ${destino}`).addTo(grupoMarcadores);
+                    // Trazar línea de ruta entre ambos puntos
+                    L.polyline([coordsOrigen, coordsDestino], { color: '#0d6efd', weight: 4, dashArray: '8, 8' }).addTo(grupoMarcadores);
+                    // Encuadrar el mapa para mostrar ambos marcadores
+                    mapaModal.fitBounds(grupoMarcadores.getBounds(), { padding: [40, 40] });
+                }, { once: true });
+            });
+        });
+    });
   </script>
-
-
 </html>

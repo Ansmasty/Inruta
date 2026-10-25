@@ -44,13 +44,15 @@ urlpatterns = [
     path('modificar_viaje/<int:viaje_id>/', views.modificar_viaje, name='modificar_viaje'),
     path('alertas/', views.ver_alertas, name='ver_alertas'),
     path('alertas/contar/', views.contar_alertas_no_leidas, name='contar_alertas_no_leidas'),
-    # Ciclo de vida y seguimiento de viajes
+     # Ciclo de vida y seguimiento de viajes
     path('viaje/<int:viaje_id>/iniciar/', views.iniciar_viaje_view, name='iniciar_viaje'),
     path('viaje/<int:viaje_id>/partir/', views.partir_viaje_view, name='partir_viaje'),
     path('viaje/<int:viaje_id>/terminar/', views.terminar_viaje_view, name='terminar_viaje'),
     path('viaje/<int:viaje_id>/descenso/<int:pasajero_id>/', views.marcar_descenso_view, name='marcar_descenso'),
     path('viaje/<int:viaje_id>/confirmar-llegada/', views.confirmar_llegada_view, name='confirmar_llegada'),
-
+    path('viaje/<int:viaje_id>/solicitud/<int:pasajero_id>/aceptar/', views.aceptar_reserva_view, name='aceptar_reserva'),
+    path('viaje/<int:viaje_id>/solicitud/<int:pasajero_id>/rechazar/', views.rechazar_reserva_view, name='rechazar_reserva'),
+    
     
     # Página de error 404 personalizada siempre debería ir al final de las rutas para capturar cualquier ruta no definida
     path('<path:ruta_inexistente>', views.pagina_no_encontrada, name='pagina_no_encontrada'),
