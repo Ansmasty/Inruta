@@ -127,7 +127,8 @@ class Viaje(models.Model):
         if self.fecha:
             validar_fecha_viaje(self.fecha)
 
-    #Funcion save para sincronizar el campo activo con el estado del viaje, si es terminado, cancelado o no_realizado, se marca como inactivo
+    # El campo 'activo' es derivado y se sincroniza a partir de 'estado'.
+    # No debe asignarse directamente; solo se conserva por compatibilidad.
     def save(self, *args, **kwargs):
         # Sincronización automática de compatibilidad hacia atrás:
         # Si el estado es terminado, cancelado o no_realizado, marcamos activo=False

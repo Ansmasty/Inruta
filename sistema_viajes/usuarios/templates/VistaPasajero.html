@@ -418,6 +418,7 @@
     </div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'js/utilidades_seguro.js' %}"></script>
 <script>
 document.getElementById('cambiar-password').addEventListener('click', function() {
     const boton = this;
@@ -638,8 +639,8 @@ window.addEventListener('load', () => {
                     const coordsOrigen = [-36.7942, -73.0645];
                     // Coordenadas Destino según comuna o fallback
                     const coordsDestino = coordenadas[destino] || [-36.8270, -73.0503];
-                    const mOrigen = L.marker(coordsOrigen).bindPopup(`<b>Origen:</b> ${origen}`).addTo(grupoMarcadores);
-                    const mDestino = L.marker(coordsDestino).bindPopup(`<b>Destino:</b> ${destino}`).addTo(grupoMarcadores);
+                    const mOrigen = L.marker(coordsOrigen).bindPopup(crearContenidoPopup('Origen:', origen)).addTo(grupoMarcadores);
+                    const mDestino = L.marker(coordsDestino).bindPopup(crearContenidoPopup('Destino:', destino)).addTo(grupoMarcadores);
                     // Trazar línea de ruta entre ambos puntos
                     L.polyline([coordsOrigen, coordsDestino], { color: '#0d6efd', weight: 4, dashArray: '8, 8' }).addTo(grupoMarcadores);
                     // Encuadrar el mapa para mostrar ambos marcadores

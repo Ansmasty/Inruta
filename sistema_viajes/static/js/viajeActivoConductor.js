@@ -25,12 +25,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Marcador Origen
     L.marker([-36.7942, -73.0645]).addTo(mapa)
-        .bindPopup(`<b>Origen:</b> ${ORIGEN}`)
+        .bindPopup(crearContenidoPopup('Origen:', ORIGEN))
         .openPopup();
 
     // Marcador Destino
     L.marker([-36.8270, -73.0503]).addTo(mapa)
-        .bindPopup(`<b>Destino:</b> ${DESTINO}`);
+        .bindPopup(crearContenidoPopup('Destino:', DESTINO));
 
     // Función auxiliar para llamadas AJAX con SweetAlert2
     async function ejecutarAccion(url, confirmTitle, confirmText, icon = 'question') {

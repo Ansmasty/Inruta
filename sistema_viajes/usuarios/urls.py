@@ -32,7 +32,6 @@ urlpatterns = [
     path('RegistrarUsuario/', views.RegistrarUsuario, name='RegistrarUsuario'),
     path('historial-viajes/', views.historial_viajes, name='historial_viajes'),
     path('registrarViaje/', views.RegistrarViaje, name='RegistrarViaje'),
-    path('activar_viaje/<int:viaje_id>/', views.activar_viaje, name='activar_viaje'),
     path('reservar_viaje/<int:viaje_id>/', views.reservar_viaje, name='reservar_viaje'),
     path('cancelar_reserva/<int:viaje_id>/', views.cancelar_reserva, name='cancelar_reserva'),
     path('editar_usuario_conductor/', views.editar_usuario_conductor, name='editar_usuario_conductor'),

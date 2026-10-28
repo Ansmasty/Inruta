@@ -21,11 +21,9 @@ from django.db import IntegrityError, transaction
 from django.middleware.csrf import get_token
 from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
-from django.views.decorators.csrf import csrf_exempt
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
-import json
 from django.contrib import messages
 
 from .models import ReservaViaje, Usuario, Viaje, Alerta, TokenUsuario, RegistroEventoViaje
@@ -35,6 +33,7 @@ from .report_exports import exportar_reporte, previsualizar_reporte
 from .services import FiltrosDashboard, ServicioDashboard
 from .impacto_institucional import ServicioImpactoInstitucional
 from .trazabilidad import registrar_evento_viaje
+from .validators import validar_nombre_completo
 from .import servicios_viaje
 
 registrador = logging.getLogger(__name__)
@@ -278,7 +277,11 @@ def RegistrarUsuario(request):
         elif Usuario.objects.filter(username=username).exists():
             mensaje_error = 'El nombre de usuario ya está registrado'
         else:
-            mensaje_error = None
+            try:
+                validar_nombre_completo(nombre_completo or '')
+                mensaje_error = None
+            except ValidationError as exc:
+                mensaje_error = exc.message
 
         if mensaje_error:
             if es_ajax:
@@ -887,37 +890,7 @@ def vista_destinos(request):
         
     return render(request, 'VistaDestinosConductor.html', {'viajes': viajes, 'nohayviajes': nohayviajes})
 
-#Función que permite la activación de un viaje
-@csrf_exempt
-@require_POST
-@login_required
-def activar_viaje(request, viaje_id):
-    try:
-        viaje = Viaje.objects.get(id=viaje_id, conductor=request.user)
-        data = json.loads(request.body)
-        nuevo_estado = data['activo']
-        viaje.activo = nuevo_estado
-        viaje.save()
-        registrar_evento_viaje(
-            viaje, RegistroEventoViaje.EVENTO_MODIFICACION,
-            actor=request.user, activo=bool(nuevo_estado),
-        )
 
-        #Si el viaje se activa, se envían alertas a los pasajeros
-        if nuevo_estado:
-            usuarios_pasajeros = Usuario.objects.exclude(id=request.user.id)
-            for usuario in usuarios_pasajeros:
-                Alerta.objects.create(
-                    usuario=usuario,
-                    titulo="Viaje activado",
-                    mensaje=f"El viaje con destino a {viaje.destino} desde {viaje.origen} a las {viaje.hora} ha sido activado.",
-                    viaje=viaje,
-                    tipo="viaje_activado"
-                )
-        return JsonResponse({'status': 'success'})
-    except Viaje.DoesNotExist:
-        return JsonResponse({'status': 'error', 'message': 'Viaje no encontrado'}, status=404)
-    
 @login_required
 def ver_alertas(request):
     alertas = Alerta.objects.filter(usuario=request.user).order_by('-fecha_creacion')

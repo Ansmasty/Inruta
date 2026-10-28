@@ -8,7 +8,13 @@ from .models import Viaje, RegistroEventoViaje
 from .services import FiltrosDashboard, ServicioDashboard
 from .impacto_institucional import ServicioImpactoInstitucional
 from .report_exports import construir_consulta_reporte
+from django.core.exceptions import ValidationError
 from django.test import TestCase
+from .validators import validar_nombre_completo
+import unittest
+from unittest.mock import patch
+from django.db import connection, DatabaseError, transaction
+from .trazabilidad import registrar_evento_viaje
 
 # Import necessary modules
 
@@ -193,3 +199,226 @@ class TestFechasZonaHoraria(TestCase):
         sin = ServicioImpactoInstitucional.obtener_horarios_punta(
             FiltrosDashboard(fecha_desde=dia, fecha_hasta=dia))
         assert sum(fila['viajes'] for fila in sin) == 0
+
+
+class PruebasEliminacionActivarViaje(TestCase):
+    """Pruebas de regresion por eliminacion de endpoint activar_viaje."""
+
+    def setUp(self) -> None:
+        """Configura el usuario conductor y su viaje para pruebas."""
+        self.conductor = get_user_model().objects.create_user(
+            username='conductor_pruebas_a2',
+            password='clave-segura-123',
+            email='conductor_a2@example.com',
+            nombre_completo='Conductor Pruebas A2',
+            carrera='Ingenieria',
+            sede='Concepcion',
+        )
+        self.viaje = Viaje.objects.create(
+            origen='Estacionamiento Principal',
+            destino='Centro Concepcion',
+            hora='08:30',
+            cupos=3,
+            conductor=self.conductor,
+        )
+
+    def test_peticion_post_a_activar_viaje_devuelve_404(self) -> None:
+        """Verifica que POST a '/activar_viaje/<id>/' retorne 404."""
+        self.client.login(
+            username=self.conductor.username,
+            password='clave-segura-123',
+        )
+        url_obsoleta: str = f'/activar_viaje/{self.viaje.id}/'
+        respuesta = self.client.post(
+            url_obsoleta,
+            data='{"activo": true}',
+            content_type='application/json',
+        )
+        self.assertEqual(respuesta.status_code, 404)
+
+    def test_vista_destinos_no_renderiza_input_activar_viaje(self) -> None:
+        """Verifica que destinos no renderice input-activar-viaje."""
+        self.client.login(
+            username=self.conductor.username,
+            password='clave-segura-123',
+        )
+        respuesta = self.client.get(reverse('destinoConductor'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, 'input-activar-viaje')
+        self.assertNotContains(
+            respuesta,
+            f'id="viaje-activo-{self.viaje.id}"',
+        )
+
+
+class PruebasValidacionNombreCompleto(TestCase):
+    """Pruebas de validacion de nombre completo y prevencion de XSS."""
+
+    def test_registro_con_payload_xss_es_rechazado(self) -> None:
+        """Un intento de registro con carga XSS debe ser rechazado."""
+        datos = {
+            'username': 'usuario_xss',
+            'nombre_completo': '<img src=x onerror=alert(1)>',
+            'email': 'xss@inacapmail.cl',
+            'password': 'Password123!',
+            'password2': 'Password123!',
+            'carrera': 'Informatica',
+            'sede': 'Concepcion',
+        }
+        respuesta = self.client.post(
+            reverse('RegistrarUsuario'),
+            data=datos,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(respuesta.json()['success'])
+        self.assertFalse(
+            get_user_model().objects.filter(username='usuario_xss').exists()
+        )
+
+    def test_registro_con_nombre_valido_es_aceptado(self) -> None:
+        """Un nombre valido con tildes, espacios y guiones es aceptado."""
+        datos = {
+            'username': 'maria_jose',
+            'nombre_completo': "María José O'Higgins-Pérez",
+            'email': 'mariajose@inacapmail.cl',
+            'password': 'Password123!',
+            'password2': 'Password123!',
+            'carrera': 'Informatica',
+            'sede': 'Concepcion',
+        }
+        respuesta = self.client.post(
+            reverse('RegistrarUsuario'),
+            data=datos,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.json()['success'])
+        self.assertTrue(
+            get_user_model().objects.filter(username='maria_jose').exists()
+        )
+
+    def test_validar_nombre_completo_vacio_lanza_error(self) -> None:
+        """Un nombre vacio o con solo espacios debe lanzar ValidationError."""
+        with self.assertRaises(ValidationError):
+            validar_nombre_completo('')
+        with self.assertRaises(ValidationError):
+            validar_nombre_completo('   ')
+
+    def test_validar_nombre_completo_101_caracteres_lanza_error(self) -> None:
+        """Un nombre de mas de 100 caracteres debe lanzar ValidationError."""
+        with self.assertRaises(ValidationError):
+            validar_nombre_completo('A' * 101)
+
+    def test_validar_nombre_completo_caracteres_prohibidos_lanza_error(
+        self
+    ) -> None:
+        """Caracteres prohibidos (<, >, &, digitos) lanzan ValidationError."""
+        caracteres_invalidos = [
+            'Juan123',
+            'Pedro <admin>',
+            'Ana & Maria',
+            'Carlos/Gomez',
+            'Luis"Alberto',
+        ]
+        for nombre in caracteres_invalidos:
+            with self.subTest(nombre=nombre):
+                with self.assertRaises(ValidationError):
+                    validar_nombre_completo(nombre)
+
+
+class PruebasRegistroEventoViaje(TestCase):
+    """Pruebas de robustez transaccional para registrar_evento_viaje."""
+
+    def setUp(self) -> None:
+        """Configura los usuarios y el viaje de prueba."""
+        self.conductor = get_user_model().objects.create_user(
+            username='conductor_trazabilidad',
+            password='clave-segura-123',
+            email='conductor_traz@example.com',
+            nombre_completo='Conductor Trazabilidad',
+            carrera='Ingenieria',
+            sede='Concepcion',
+        )
+        self.pasajero = get_user_model().objects.create_user(
+            username='pasajero_trazabilidad',
+            password='clave-segura-123',
+            email='pasajero_traz@example.com',
+            nombre_completo='Pasajero Trazabilidad',
+            carrera='Informatica',
+            sede='Concepcion',
+        )
+        self.viaje = Viaje.objects.create(
+            origen='Estacionamiento Central',
+            destino='Campus Norte',
+            hora='08:30',
+            cupos=3,
+            conductor=self.conductor,
+        )
+
+    def test_registro_evento_exitoso(self) -> None:
+        """Verifica la creacion correcta del evento con todos sus campos."""
+        evento = registrar_evento_viaje(
+            viaje=self.viaje,
+            tipo_evento=RegistroEventoViaje.EVENTO_RESERVA,
+            actor=self.conductor,
+            afectado=self.pasajero,
+            motivo='Reserva confirmada',
+            cupos_solicitados=1,
+        )
+        self.assertIsNotNone(evento)
+        assert evento is not None
+        self.assertEqual(evento.viaje, self.viaje)
+        self.assertEqual(evento.usuario_actor, self.conductor)
+        self.assertEqual(evento.usuario_afectado, self.pasajero)
+        self.assertEqual(
+            evento.tipo_evento,
+            RegistroEventoViaje.EVENTO_RESERVA,
+        )
+        self.assertEqual(evento.detalles.get('motivo'), 'Reserva confirmada')
+        self.assertEqual(evento.detalles.get('cupos_solicitados'), 1)
+
+    def test_fallo_en_creacion_devuelve_none_y_registra_log_error(
+        self
+    ) -> None:
+        """Si create falla, devuelve None, no lanza error y emite log ERROR."""
+        with patch.object(
+            RegistroEventoViaje.objects,
+            'create',
+            side_effect=DatabaseError('Error simulado de base de datos'),
+        ):
+            with self.assertLogs(
+                'usuarios.trazabilidad', level='ERROR'
+            ) as logs:
+                resultado = registrar_evento_viaje(
+                    viaje=self.viaje,
+                    tipo_evento=RegistroEventoViaje.EVENTO_CREACION,
+                    actor=self.conductor,
+                )
+        self.assertIsNone(resultado)
+        self.assertTrue(
+            any(
+                'No se pudo registrar el evento' in mensaje
+                for mensaje in logs.output
+            )
+        )
+
+    @unittest.skipUnless(
+        connection.vendor == 'mysql',
+        'Requiere motor MySQL para verificar fallo por longitud de columna.',
+    )
+    def test_fallo_bd_en_transaccion_exterior_no_rompe_consultas(
+        self
+    ) -> None:
+        """Un error real de BD en el savepoint no rompe la transaccion."""
+        with transaction.atomic():
+            tipo_invalido: str = 'x' * 100
+            resultado = registrar_evento_viaje(
+                viaje=self.viaje,
+                tipo_evento=tipo_invalido,
+                actor=self.conductor,
+            )
+            self.assertIsNone(resultado)
+            total_viajes = Viaje.objects.count()
+            self.assertGreaterEqual(total_viajes, 1)
+

@@ -19,11 +19,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }).addTo(mapa);
 
     L.marker([-36.7942, -73.0645]).addTo(mapa)
-        .bindPopup(`<b>Origen:</b> ${ORIGEN}`)
+        .bindPopup(crearContenidoPopup('Origen:', ORIGEN))
         .openPopup();
 
     L.marker([-36.8270, -73.0503]).addTo(mapa)
-        .bindPopup(`<b>Destino:</b> ${DESTINO}`);
+        .bindPopup(crearContenidoPopup('Destino:', DESTINO));
 
     // 2. Control Ojo Patente (Revelado temporal con límite de seguridad)
     const btnVerPatente = document.getElementById('btn-toggle-patente');

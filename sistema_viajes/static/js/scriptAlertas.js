@@ -4,8 +4,24 @@ document.addEventListener('DOMContentLoaded', function() {
     const alertasBody = document.getElementById('alertas-body');
     const alertasBadge = document.getElementById('alertas-badge');
     const cerrarAlertas = document.getElementById('cerrar-alertas');
+
+    /**
+     * Mapa que asocia cada tipo de alerta con su clase CSS de icono Boxicons.
+     * @type {Record<string, string>}
+     */
+    const MAPA_ICONOS = {
+        nuevo_viaje: 'bx bx-car',
+        viaje_activado: 'bx bx-check-circle',
+        viaje_desactivado: 'bx bx-x-circle',
+        cupo_reservado: 'bx bx-user-plus',
+        sistema: 'bx bx-bell'
+    };
     
-    // Función para cargar el conteo de alertas no leídas
+    /**
+     * Carga el conteo de alertas no leidas desde el servidor y actualiza el badge.
+     *
+     * @returns {void}
+     */
     function cargarConteoAlertas() {
         fetch('/alertas/contar/')
             .then(response => response.json())
@@ -19,54 +35,64 @@ document.addEventListener('DOMContentLoaded', function() {
             });
     }
     
-    // Función para cargar las alertas
+    /**
+     * Carga las alertas desde el servidor y las renderiza de forma segura
+     * en el contenedor del menu desplegable utilizando nodos del DOM.
+     *
+     * @returns {void}
+     */
     function cargarAlertas() {
-        alertasBody.innerHTML = '<div class="alerta-loading">Cargando...</div>';
+        const elementoCargando = document.createElement('div');
+        elementoCargando.className = 'alerta-loading';
+        elementoCargando.textContent = 'Cargando...';
+        alertasBody.replaceChildren(elementoCargando);
         
         fetch('/alertas/')
             .then(response => response.json())
             .then(data => {
-                alertasBody.innerHTML = '';
-                
-                if (data.alertas.length === 0) {
-                    alertasBody.innerHTML = '<div class="alerta-vacia">No tienes notificaciones</div>';
+                if (!data.alertas || data.alertas.length === 0) {
+                    const elementoVacio = document.createElement('div');
+                    elementoVacio.className = 'alerta-vacia';
+                    elementoVacio.textContent = 'No tienes notificaciones';
+                    alertasBody.replaceChildren(elementoVacio);
                     return;
                 }
                 
-                data.alertas.forEach(alerta => {
+                const elementosAlertas = data.alertas.map(alerta => {
                     const alertaElement = document.createElement('div');
                     alertaElement.className = 'alerta-item';
                     if (!alerta.leida) {
                         alertaElement.classList.add('no-leida');
                     }
                     
-                    let iconoTipo = '';
-                    switch(alerta.tipo) {
-                        case 'nuevo_viaje':
-                            iconoTipo = '<i class="bx bx-car"></i> ';
-                            break;
-                        case 'viaje_activado':
-                            iconoTipo = '<i class="bx bx-check-circle"></i> ';
-                            break;
-                        case 'viaje_desactivado':
-                            iconoTipo = '<i class="bx bx-x-circle"></i> ';
-                            break;
-                        case 'cupo_reservado':
-                            iconoTipo = '<i class="bx bx-user-plus"></i> ';
-                            break;
-                        case 'sistema':
-                            iconoTipo = '<i class="bx bx-bell"></i> ';
-                            break;
+                    const tituloElement = document.createElement('div');
+                    tituloElement.className = 'alerta-titulo';
+                    
+                    const claseIcono = MAPA_ICONOS[alerta.tipo] || '';
+                    if (claseIcono) {
+                        const icono = document.createElement('i');
+                        claseIcono.split(' ').forEach(cls => icono.classList.add(cls));
+                        tituloElement.appendChild(icono);
+                        tituloElement.appendChild(document.createTextNode(' '));
                     }
+                    tituloElement.appendChild(document.createTextNode(alerta.titulo || ''));
                     
-                    alertaElement.innerHTML = `
-                        <div class="alerta-titulo">${iconoTipo}${alerta.titulo}</div>
-                        <div class="alerta-mensaje">${alerta.mensaje}</div>
-                        <div class="alerta-fecha">${alerta.fecha_creacion}</div>
-                    `;
+                    const mensajeElement = document.createElement('div');
+                    mensajeElement.className = 'alerta-mensaje';
+                    mensajeElement.textContent = alerta.mensaje || '';
                     
-                    alertasBody.appendChild(alertaElement);
+                    const fechaElement = document.createElement('div');
+                    fechaElement.className = 'alerta-fecha';
+                    fechaElement.textContent = alerta.fecha_creacion || '';
+                    
+                    alertaElement.appendChild(tituloElement);
+                    alertaElement.appendChild(mensajeElement);
+                    alertaElement.appendChild(fechaElement);
+                    
+                    return alertaElement;
                 });
+                
+                alertasBody.replaceChildren(...elementosAlertas);
                 
                 // Actualizar el badge después de cargar
                 cargarConteoAlertas();
