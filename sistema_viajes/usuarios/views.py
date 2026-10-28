@@ -836,18 +836,34 @@ def homePasajero(request):
     query = request.GET.get('q')
     error = None
     nohayviajes = None
+    base_qs = (
+        Viaje.objects.filter(activo=True)
+        .select_related('conductor')
+        .prefetch_related('reservas_detalle__pasajero')
+    )
     if query:
-        viajes = Viaje.objects.filter(Q(destino__icontains=query) | Q(origen__icontains=query), activo=True)
-        if not viajes:
+        viajes = base_qs.filter(
+            Q(destino__icontains=query) | Q(origen__icontains=query)
+        )
+        if not viajes.exists():
             error = 'No se encontraron viajes'
     else:
-        viajes = Viaje.objects.filter(activo=True)
-        if not viajes:
+        viajes = base_qs
+        if not viajes.exists():
             nohayviajes = 'Estamos a la espera de nuevos viajes'
-    # Mapeo de reservas activas del usuario (excluyendo canceladas)
-    reservas_qs = ReservaViaje.objects.filter(
-        pasajero=request.user
-    ).exclude(estado='cancelado').order_by('-creado_en')
+
+    # Mapeo de reservas activas del usuario
+    # (excluyendo canceladas y rechazadas)
+    reservas_qs = (
+        ReservaViaje.objects.filter(pasajero=request.user)
+        .exclude(
+            estado__in=[
+                ReservaViaje.Estado.CANCELADO,
+                ReservaViaje.Estado.RECHAZADO,
+            ]
+        )
+        .order_by('-creado_en')
+    )
     reservas_usuario = {}
     for r in reservas_qs:
         if r.viaje_id not in reservas_usuario:
@@ -925,27 +941,53 @@ def contar_alertas_no_leidas(request):
 # Vista principal del viaje en curso para el Conductor
 @login_required
 def vista_viaje_activo_conductor(request, viaje_id):
-    viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
-    
+    viaje = get_object_or_404(
+        Viaje.objects.select_related('conductor'),
+        id=viaje_id,
+        conductor=request.user,
+    )
     reservas = viaje.reservas_detalle.select_related('pasajero').all()
-    solicitudes_pendientes = reservas.filter(estado='pendiente')
-    pasajeros_confirmados = reservas.filter(estado__in=['reservado', 'a_bordo', 'descendido', 'confirmado'])
+    solicitudes_pendientes = reservas.filter(
+        estado=ReservaViaje.Estado.PENDIENTE
+    )
+    pasajeros_confirmados = reservas.filter(
+        estado__in=[
+            ReservaViaje.Estado.RESERVADO,
+            ReservaViaje.Estado.A_BORDO,
+            ReservaViaje.Estado.DESCENDIDO,
+            ReservaViaje.Estado.CONFIRMADO,
+        ]
+    )
+    pasajeros_count = pasajeros_confirmados.filter(
+        estado__in=[
+            ReservaViaje.Estado.RESERVADO,
+            ReservaViaje.Estado.A_BORDO,
+        ]
+    ).count()
     return render(request, 'VistaViajeActivoConductor.html', {
         'viaje': viaje,
         'reservas': reservas,
         'solicitudes_pendientes': solicitudes_pendientes,
         'pasajeros_confirmados': pasajeros_confirmados,
-        'pasajeros_count': pasajeros_confirmados.filter(estado__in=['reservado', 'a_bordo']).count(),
+        'pasajeros_count': pasajeros_count,
     })
 
 # Vista de seguimiento del viaje para el Pasajero
 @login_required
 def vista_seguimiento_pasajero(request, viaje_id):
-    viaje = get_object_or_404(Viaje, id=viaje_id)
-    
+    viaje = get_object_or_404(
+        Viaje.objects.select_related('conductor'), id=viaje_id
+    )
+
     # Validar que tenga reserva confirmada
     reserva = viaje.reservas_detalle.filter(
-        pasajero=request.user, estado__in=['reservado', 'a_bordo', 'descendido', 'confirmado']
+        pasajero=request.user,
+        estado__in=[
+            ReservaViaje.Estado.RESERVADO,
+            ReservaViaje.Estado.A_BORDO,
+            ReservaViaje.Estado.DESCENDIDO,
+            ReservaViaje.Estado.CONFIRMADO,
+        ],
     ).first()
     if not reserva and request.user != viaje.conductor:
         return HttpResponseForbidden("No tienes una reserva confirmada en este viaje.")

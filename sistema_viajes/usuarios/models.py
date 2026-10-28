@@ -3,7 +3,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils import timezone
 from django.core.exceptions import ValidationError
-from .validators import validar_fecha_viaje
+from .validators import validar_cupos, validar_fecha_viaje
 
 #Modelos que funcionan como tablas en la base de datos	
 
@@ -87,7 +87,12 @@ class Viaje(models.Model):
         (ESTADO_NO_REALIZADO, 'No realizado'),
     ]
     fecha = models.DateField(default=timezone.localdate, null=True, blank=True)
-    estado = models.CharField(max_length=20, choices=ESTADOS_VIAJE, default=ESTADO_PROGRAMADO, db_index=True)
+    estado = models.CharField(
+        max_length=20,
+        choices=ESTADOS_VIAJE,
+        default=ESTADO_PROGRAMADO,
+        db_index=True,
+    )
     iniciado_en = models.DateTimeField(null=True, blank=True)
     en_viaje_en = models.DateTimeField(null=True, blank=True)
     terminado_en = models.DateTimeField(null=True, blank=True)
@@ -97,9 +102,19 @@ class Viaje(models.Model):
     origen = models.CharField(max_length=255)
     destino = models.CharField(max_length=255)
     hora = models.TimeField()
-    cupos = models.IntegerField()
-    conductor = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='viajes_conducidos')
-    pasajeros = models.ManyToManyField(Usuario, related_name='viajes_como_pasajero', blank=True)
+    cupos = models.IntegerField(validators=[validar_cupos])
+    conductor = models.ForeignKey(
+        Usuario,
+        on_delete=models.CASCADE,
+        related_name='viajes_conducidos',
+    )
+    pasajeros = models.ManyToManyField(
+        Usuario,
+        through='ReservaViaje',
+        through_fields=('viaje', 'pasajero'),
+        related_name='viajes_como_pasajero',
+        blank=True,
+    )
     trayecto = models.ForeignKey(
         'TrayectoGeografico',
         on_delete=models.PROTECT,
@@ -118,21 +133,36 @@ class Viaje(models.Model):
         indexes = [
             models.Index(fields=['creado_en']),
         ]
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(cupos__gte=0),
+                name='viaje_cupos_no_negativos',
+            ),
+        ]
 
-    #Metodo clean para validar los campos de fecha y hora de viaje, y sincronizar la hora con salida_desde si es necesario
+    # Metodo clean para validar fecha y hora de viaje,
+    # y sincronizar la hora con salida_desde si es necesario.
     def clean(self):
         super().clean()
 
         # 1. Validar que la fecha no sea en el pasado
         if self.fecha:
             validar_fecha_viaje(self.fecha)
+        if self._state.adding and self.cupos is not None:
+            validar_cupos(self.cupos)
 
     # El campo 'activo' es derivado y se sincroniza a partir de 'estado'.
     # No debe asignarse directamente; solo se conserva por compatibilidad.
     def save(self, *args, **kwargs):
-        # Sincronización automática de compatibilidad hacia atrás:
-        # Si el estado es terminado, cancelado o no_realizado, marcamos activo=False
-        if self.estado in (self.ESTADO_TERMINADO, self.ESTADO_CANCELADO, self.ESTADO_NO_REALIZADO):
+        # Sincronizacion automatica de compatibilidad hacia atras:
+        # Si el estado es terminado, cancelado o no_realizado,
+        # marcamos activo=False.
+        estados_inactivos = (
+            self.ESTADO_TERMINADO,
+            self.ESTADO_CANCELADO,
+            self.ESTADO_NO_REALIZADO,
+        )
+        if self.estado in estados_inactivos:
             self.activo = False
         else:
             self.activo = True
@@ -536,26 +566,69 @@ class HistorialCancelacionViaje(models.Model):
 
 
 class ReservaViaje(models.Model):
-    ESTADOS = [
-        ('pendiente', 'Pendiente de confirmacion'),
-        ('reservado', 'Reservado / Confirmado'),
-        ('reservado', 'Reservado'),
-        ('a_bordo', 'A bordo'),
-        ('descendido', 'Descendido / En destino'),
-        ('confirmado', 'Llegada confirmada por pasajero'),
-        ('cancelado', 'Cancelado'),
-    ]
+    """Reserva de un cupo en un viaje realizada por un pasajero."""
 
-    viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='reservas_detalle')
-    pasajero = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='mis_reservas')
-    punto_bajada = models.CharField(max_length=255, blank=True, null=True) # Dónde se baja
-    estado = models.CharField(max_length=20, choices=ESTADOS, default='pendiente')
-    
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente de confirmación'
+        RESERVADO = 'reservado', 'Reservado / Confirmado'
+        A_BORDO = 'a_bordo', 'A bordo'
+        DESCENDIDO = 'descendido', 'Descendido / En destino'
+        CONFIRMADO = 'confirmado', 'Llegada confirmada por pasajero'
+        CANCELADO = 'cancelado', 'Cancelado'
+        RECHAZADO = 'rechazado', 'Rechazado por el conductor'
+
+    PENDIENTE = Estado.PENDIENTE
+    RESERVADO = Estado.RESERVADO
+    A_BORDO = Estado.A_BORDO
+    DESCENDIDO = Estado.DESCENDIDO
+    CONFIRMADO = Estado.CONFIRMADO
+    CANCELADO = Estado.CANCELADO
+    RECHAZADO = Estado.RECHAZADO
+
+    ESTADOS = Estado.choices
+
+    viaje = models.ForeignKey(
+        Viaje,
+        on_delete=models.CASCADE,
+        related_name='reservas_detalle',
+    )
+    pasajero = models.ForeignKey(
+        Usuario,
+        on_delete=models.CASCADE,
+        related_name='mis_reservas',
+    )
+    punto_bajada = models.CharField(max_length=255, blank=True, null=True)
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE,
+        db_index=True,
+    )
     bajado_en = models.DateTimeField(null=True, blank=True)
     confirmado_en = models.DateTimeField(null=True, blank=True)
     creado_en = models.DateTimeField(auto_now_add=True)
+
     class Meta:
         db_table = 'usuarios_reserva_viaje'
         verbose_name = 'reserva de viaje'
         verbose_name_plural = 'reservas de viajes'
         ordering = ['-creado_en']
+        indexes = [
+            models.Index(
+                fields=['viaje', 'estado'],
+                name='reserva_viaje_estado_idx',
+            ),
+            models.Index(
+                fields=['pasajero', 'estado'],
+                name='reserva_pasajero_estado_idx',
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['viaje', 'pasajero'],
+                condition=models.Q(
+                    estado__in=['pendiente', 'reservado', 'a_bordo']
+                ),
+                name='reserva_activa_unica_por_usuario',
+            ),
+        ]
