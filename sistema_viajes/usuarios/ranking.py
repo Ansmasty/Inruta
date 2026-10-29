@@ -1,13 +1,11 @@
-import hashlib
-import hmac
 from typing import Any
 
-from django.conf import settings
 from django.core import signing
 from django.db.models import Avg, Count, F, Q
 from django.utils import timezone
 
 from .models import EvaluacionUsuario, Recompensa, RegistroEventoViaje
+from .referencias import crear_referencia_usuario
 
 
 MIN_VIAJES_POR_DEFECTO = 3
@@ -24,7 +22,9 @@ def construir_consulta_ranking(
         evaluador__isnull=False,
         evaluado__isnull=False,
         viaje__isnull=False,
-        viaje__eventos_trazabilidad__tipo_evento=RegistroEventoViaje.EVENTO_TERMINO,
+        viaje__eventos_trazabilidad__tipo_evento=(
+            RegistroEventoViaje.EVENTO_TERMINO
+        ),
     ).exclude(
         evaluador=F('evaluado'),
     ).exclude(
@@ -82,7 +82,7 @@ def obtener_ranking(
     return [
         {
             'posicion': position,
-            'usuario_ref': _crear_referencia_usuario(row['evaluado_id']),
+            'usuario_ref': crear_referencia_usuario(row['evaluado_id']),
             'usuario_token': signing.dumps(
                 row['evaluado_id'],
                 salt='inruta-ranking-user',
@@ -117,13 +117,3 @@ def obtener_usuarios_elegibles_recompensa(
         reputacion__gte=recompensa.reputacion_minima,
     )[:limit]
     return list(ranking)
-
-
-def _crear_referencia_usuario(user_id: int) -> str:
-    """Genera una referencia estable que no revela el ID interno."""
-    digest = hmac.new(
-        settings.SECRET_KEY.encode('utf-8'),
-        str(user_id).encode('utf-8'),
-        hashlib.sha256,
-    ).hexdigest()[:12].upper()
-    return f'USR-{digest}'

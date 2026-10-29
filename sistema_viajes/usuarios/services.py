@@ -4,10 +4,18 @@ from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db.models import Avg, Count, Q, Sum
 
 from .fechas import filtrar_por_fecha
-from .models import RegistroEventoViaje, Usuario, Viaje
+from .models import RegistroEventoViaje, ReservaViaje, Usuario, Viaje
+
+ESTADOS_RESERVA_CONFIRMADOS: tuple[str, ...] = (
+    ReservaViaje.Estado.RESERVADO,
+    ReservaViaje.Estado.A_BORDO,
+    ReservaViaje.Estado.DESCENDIDO,
+    ReservaViaje.Estado.CONFIRMADO,
+)
 
 
 @dataclass(frozen=True)
@@ -20,17 +28,19 @@ class FiltrosDashboard:
     institucion: str | None = None
     rol: str | None = None
     estado_viaje: str | None = None
-    zona_horaria: str = 'America/Santiago'
+    zona_horaria: str = settings.TIME_ZONE
 
 
 class ServicioDashboard:
-    """Construye metricas administrativas usando agregaciones nativas de Django."""
+    """Construye metricas administrativas con agregaciones de Django."""
 
     ROLES = {'conductor', 'pasajero'}
     ESTADOS_VIAJE = {'activo', 'inactivo'}
 
     @classmethod
-    def obtener_metricas(cls, filtros: FiltrosDashboard | None = None) -> dict[str, Any]:
+    def obtener_metricas(
+        cls, filtros: FiltrosDashboard | None = None
+    ) -> dict[str, Any]:
         """Devuelve resumen y serie temporal para los filtros recibidos."""
         filtros = filtros or FiltrosDashboard()
         cls._validar_filtros(filtros)
@@ -47,20 +57,34 @@ class ServicioDashboard:
         return {
             'filtros': filtros,
             'resumen': resumen,
-            'serie_temporal': cls._serie_temporal(eventos, filtros.zona_horaria),
+            'serie_temporal': cls._serie_temporal(
+                eventos, filtros.zona_horaria
+            ),
         }
 
     @classmethod
     def _validar_filtros(cls, filtros: FiltrosDashboard) -> None:
         if filtros.rol is not None and filtros.rol not in cls.ROLES:
             raise ValueError('El rol debe ser conductor o pasajero.')
-        if filtros.estado_viaje is not None and filtros.estado_viaje not in cls.ESTADOS_VIAJE:
-            raise ValueError('El estado del viaje debe ser activo o inactivo.')
-        if filtros.fecha_desde and filtros.fecha_hasta and filtros.fecha_desde > filtros.fecha_hasta:
-            raise ValueError('fecha_desde no puede ser posterior a fecha_hasta.')
+        if (
+            filtros.estado_viaje is not None
+            and filtros.estado_viaje not in cls.ESTADOS_VIAJE
+        ):
+            raise ValueError(
+                'El estado del viaje debe ser activo o inactivo.'
+            )
+        if (
+            filtros.fecha_desde
+            and filtros.fecha_hasta
+            and filtros.fecha_desde > filtros.fecha_hasta
+        ):
+            raise ValueError(
+                'fecha_desde no puede ser posterior a fecha_hasta.'
+            )
         if filtros.institucion is not None:
             raise NotImplementedError(
-                'El filtro por institucion requiere un campo institucion en Usuario.'
+                'El filtro por institucion requiere un campo institucion '
+                'en Usuario.'
             )
         try:
             ZoneInfo(filtros.zona_horaria)
@@ -101,7 +125,9 @@ class ServicioDashboard:
         if filtros.rol == 'conductor':
             viajes = viajes.filter(conductor__isnull=False)
         elif filtros.rol == 'pasajero':
-            viajes = viajes.filter(pasajeros__isnull=False).distinct()
+            viajes = viajes.filter(
+                reservas_detalle__estado__in=ESTADOS_RESERVA_CONFIRMADOS
+            ).distinct()
         if filtros.fecha_desde or filtros.fecha_hasta:
             viajes = viajes.filter(
                 id__in=cls._eventos_filtrados(filtros).values('viaje_id')
@@ -147,7 +173,13 @@ class ServicioDashboard:
     @staticmethod
     def _ocupacion(viajes_ids: Any) -> dict[str, Any]:
         ocupados = Viaje.objects.filter(id__in=viajes_ids).aggregate(
-            pasajeros=Count('pasajeros', distinct=True),
+            pasajeros=Count(
+                'reservas_detalle__pasajero',
+                filter=Q(
+                    reservas_detalle__estado__in=ESTADOS_RESERVA_CONFIRMADOS
+                ),
+                distinct=True,
+            ),
         )['pasajeros'] or 0
         cupos_disponibles = Viaje.objects.filter(id__in=viajes_ids).aggregate(
             cupos=Sum('cupos'),
@@ -186,7 +218,9 @@ class ServicioDashboard:
         }
 
     @staticmethod
-    def _serie_temporal(eventos: Any, zona_horaria: str) -> list[dict[str, Any]]:
+    def _serie_temporal(
+        eventos: Any, zona_horaria: str
+    ) -> list[dict[str, Any]]:
         """Agrupa los eventos por dia calendario de la zona horaria indicada.
 
         El agrupado se hace en Python para no depender de las tablas de zonas
@@ -210,13 +244,19 @@ class ServicioDashboard:
                 'cancelaciones': 0,
                 'finalizados': set(),
             })
-            if tipo_evento == RegistroEventoViaje.EVENTO_CREACION and viaje_id is not None:
+            if (
+                tipo_evento == RegistroEventoViaje.EVENTO_CREACION
+                and viaje_id is not None
+            ):
                 fila['publicados'].add(viaje_id)
             elif tipo_evento == RegistroEventoViaje.EVENTO_RESERVA:
                 fila['reservas'] += 1
             elif tipo_evento in cancelaciones:
                 fila['cancelaciones'] += 1
-            elif tipo_evento == RegistroEventoViaje.EVENTO_TERMINO and viaje_id is not None:
+            elif (
+                tipo_evento == RegistroEventoViaje.EVENTO_TERMINO
+                and viaje_id is not None
+            ):
                 fila['finalizados'].add(viaje_id)
 
         return [

@@ -1,12 +1,28 @@
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum, Value
-from django.db.models import Exists, OuterRef
+from django.db.models import (
+    Count,
+    DecimalField,
+    Exists,
+    ExpressionWrapper,
+    F,
+    OuterRef,
+    Q,
+    Sum,
+    Value,
+)
 from django.db.models.functions import Coalesce, ExtractHour
 
 from .fechas import filtrar_por_fecha
-from .models import RegistroEventoViaje, Viaje
+from .models import RegistroEventoViaje, ReservaViaje, Viaje
+
+ESTADOS_RESERVA_CONFIRMADOS: tuple[str, ...] = (
+    ReservaViaje.Estado.RESERVADO,
+    ReservaViaje.Estado.A_BORDO,
+    ReservaViaje.Estado.DESCENDIDO,
+    ReservaViaje.Estado.CONFIRMADO,
+)
 
 
 class ServicioImpactoInstitucional:
@@ -19,10 +35,14 @@ class ServicioImpactoInstitucional:
             Viaje.objects
             .filter(
                 trayecto__isnull=False,
-                eventos_trazabilidad__tipo_evento=RegistroEventoViaje.EVENTO_TERMINO,
+                eventos_trazabilidad__tipo_evento=(
+                    RegistroEventoViaje.EVENTO_TERMINO
+                ),
             )
             .exclude(
-                eventos_trazabilidad__tipo_evento=RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+                eventos_trazabilidad__tipo_evento=(
+                    RegistroEventoViaje.EVENTO_CANCELACION_VIAJE
+                ),
             )
         )
         if filtros and filtros.sede:
@@ -39,7 +59,7 @@ class ServicioImpactoInstitucional:
 
     @staticmethod
     def _reservas_validas(filtros: Any = None) -> Any:
-        """Construye reservas de viajes terminados sin duplicar filas por joins."""
+        """Construye reservas de viajes terminados sin duplicar filas."""
         viajes_terminados = RegistroEventoViaje.objects.filter(
             viaje_id=OuterRef('viaje_id'),
             tipo_evento=RegistroEventoViaje.EVENTO_TERMINO,
@@ -62,8 +82,11 @@ class ServicioImpactoInstitucional:
             reservas = reservas.filter(viaje__conductor__sede=filtros.sede)
         if filtros:
             reservas = filtrar_por_fecha(
-                reservas, 'ocurrido_en',
-                filtros.fecha_desde, filtros.fecha_hasta, filtros.zona_horaria,
+                reservas,
+                'ocurrido_en',
+                filtros.fecha_desde,
+                filtros.fecha_hasta,
+                filtros.zona_horaria,
             )
         return reservas
 
@@ -102,13 +125,25 @@ class ServicioImpactoInstitucional:
     @staticmethod
     def obtener_top_comunas(origen: bool = True, filtros: Any = None) -> Any:
         """Agrupa viajes completados por comuna de origen o destino."""
-        campo = 'trayecto__comuna_origen' if origen else 'trayecto__comuna_destino'
+        campo = (
+            'trayecto__comuna_origen'
+            if origen
+            else 'trayecto__comuna_destino'
+        )
         return (
             ServicioImpactoInstitucional._viajes_completados(filtros)
             .values(campo)
             .annotate(
                 viajes=Count('id', distinct=True),
-                pasajeros=Count('pasajeros', distinct=True),
+                pasajeros=Count(
+                    'reservas_detalle__pasajero',
+                    filter=Q(
+                        reservas_detalle__estado__in=(
+                            ESTADOS_RESERVA_CONFIRMADOS
+                        )
+                    ),
+                    distinct=True,
+                ),
             )
             .order_by('-pasajeros', '-viajes')[:10]
         )
@@ -124,15 +159,20 @@ class ServicioImpactoInstitucional:
                 viaje__trayecto__isnull=False,
             )
             .exclude(
-                viaje__eventos_trazabilidad__tipo_evento=RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+                viaje__eventos_trazabilidad__tipo_evento=(
+                    RegistroEventoViaje.EVENTO_CANCELACION_VIAJE
+                ),
             )
         )
         if filtros and filtros.sede:
             eventos = eventos.filter(viaje__conductor__sede=filtros.sede)
         if filtros:
             eventos = filtrar_por_fecha(
-                eventos, 'ocurrido_en',
-                filtros.fecha_desde, filtros.fecha_hasta, filtros.zona_horaria,
+                eventos,
+                'ocurrido_en',
+                filtros.fecha_desde,
+                filtros.fecha_hasta,
+                filtros.zona_horaria,
             )
         return (
             eventos
@@ -155,8 +195,11 @@ class ServicioImpactoInstitucional:
             viajes = viajes.filter(conductor__sede=filtros.sede)
         if filtros:
             viajes = filtrar_por_fecha(
-                viajes, 'creado_en',
-                filtros.fecha_desde, filtros.fecha_hasta, filtros.zona_horaria,
+                viajes,
+                'creado_en',
+                filtros.fecha_desde,
+                filtros.fecha_hasta,
+                filtros.zona_horaria,
             )
         return (
             viajes
@@ -164,7 +207,15 @@ class ServicioImpactoInstitucional:
             .values('hora_punta')
             .annotate(
                 viajes=Count('id', distinct=True),
-                pasajeros=Count('pasajeros', distinct=True),
+                pasajeros=Count(
+                    'reservas_detalle__pasajero',
+                    filter=Q(
+                        reservas_detalle__estado__in=(
+                            ESTADOS_RESERVA_CONFIRMADOS
+                        )
+                    ),
+                    distinct=True,
+                ),
             )
             .order_by('hora_punta')
         )
@@ -175,8 +226,12 @@ class ServicioImpactoInstitucional:
         return {
             'ambiental': cls.obtener_impacto_ambiental(filtros),
             'economico': cls.obtener_ahorro_economico(filtros),
-            'comunas_origen': cls.obtener_top_comunas(origen=True, filtros=filtros),
-            'comunas_destino': cls.obtener_top_comunas(origen=False, filtros=filtros),
+            'comunas_origen': cls.obtener_top_comunas(
+                origen=True, filtros=filtros
+            ),
+            'comunas_destino': cls.obtener_top_comunas(
+                origen=False, filtros=filtros
+            ),
             'rutas_demanda': cls.obtener_rutas_mayor_demanda(filtros),
             'horarios_punta': cls.obtener_horarios_punta(filtros),
         }

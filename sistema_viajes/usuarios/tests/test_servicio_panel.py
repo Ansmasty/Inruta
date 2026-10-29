@@ -5,7 +5,7 @@ import unittest
 from django.db import connection
 from django.test import TestCase
 
-from ..models import RegistroEventoViaje
+from ..models import RegistroEventoViaje, ReservaViaje, Viaje
 from ..services import FiltrosDashboard, ServicioDashboard
 from .datos_panel import (
     FECHA_DIA_1,
@@ -14,6 +14,7 @@ from .datos_panel import (
     construir_escenario_panel,
     crear_evento_fijo,
 )
+from .utilidades import crear_conductor, crear_reserva, crear_usuario
 
 
 class PruebasCaracterizacionServicioPanel(TestCase):
@@ -29,11 +30,9 @@ class PruebasCaracterizacionServicioPanel(TestCase):
     ) -> None:
         """Fija los valores exactos de obtener_metricas sobre el escenario."""
         # CARACTERIZACION: se optimizará en M6
-        # COMPORTAMIENTO ACTUAL (posible defecto): _ocupacion calcula
-        # Count('pasajeros', distinct=True) sobre todos los viajes filtrados,
-        # contando usuarios distintos en lugar de asientos ocupados por viaje,
-        # e incluyendo pasajeros con reserva en estado 'cancelado' porque el
-        # M2M Viaje.pasajeros no filtra por estado de ReservaViaje.
+        # CORREGIDO en cierre de A5: _ocupacion ahora filtra por
+        # reservas_detalle__estado__in=ESTADOS_RESERVA_CONFIRMADOS,
+        # excluyendo reservas pendientes, canceladas y rechazadas.
         metricas = ServicioDashboard.obtener_metricas(
             FiltrosDashboard(
                 fecha_desde=FECHA_DIA_1,
@@ -201,3 +200,77 @@ class PruebasCaracterizacionServicioPanel(TestCase):
             str(ctx_tz.exception),
             'La zona horaria no es valida.',
         )
+
+    def test_ocupacion_y_filtro_pasajero_excluyen_reservas_no_confirmadas(
+        self,
+    ) -> None:
+        """Verifica que pendiente, cancelada y rechazada no cuenten."""
+        conductor = crear_conductor(
+            username='cond_a5_panel',
+            sede='Chillán',
+        )
+        pas_pendiente = crear_usuario('pas_pendiente_a5', sede='Chillán')
+        pas_cancelado = crear_usuario('pas_cancelado_a5', sede='Chillán')
+        pas_rechazado = crear_usuario('pas_rechazado_a5', sede='Chillán')
+        pas_confirmado = crear_usuario('pas_confirmado_a5', sede='Chillán')
+
+        viaje_mixto = Viaje.objects.create(
+            conductor=conductor,
+            origen='Chillan',
+            destino='San Carlos',
+            hora='10:00',
+            cupos=3,
+            fecha=FECHA_DIA_1,
+            estado=Viaje.ESTADO_INICIADO,
+        )
+        crear_reserva(
+            viaje_mixto, pas_pendiente, estado=ReservaViaje.Estado.PENDIENTE
+        )
+        crear_reserva(
+            viaje_mixto, pas_cancelado, estado=ReservaViaje.Estado.CANCELADO
+        )
+        crear_reserva(
+            viaje_mixto, pas_rechazado, estado=ReservaViaje.Estado.RECHAZADO
+        )
+        crear_reserva(
+            viaje_mixto, pas_confirmado, estado=ReservaViaje.Estado.CONFIRMADO
+        )
+
+        viaje_solo_no_confirmadas = Viaje.objects.create(
+            conductor=conductor,
+            origen='Chillan',
+            destino='Bulnes',
+            hora='11:00',
+            cupos=2,
+            fecha=FECHA_DIA_1,
+            estado=Viaje.ESTADO_PROGRAMADO,
+        )
+        crear_reserva(
+            viaje_solo_no_confirmadas,
+            pas_pendiente,
+            estado=ReservaViaje.Estado.PENDIENTE,
+        )
+        crear_reserva(
+            viaje_solo_no_confirmadas,
+            pas_cancelado,
+            estado=ReservaViaje.Estado.CANCELADO,
+        )
+        crear_reserva(
+            viaje_solo_no_confirmadas,
+            pas_rechazado,
+            estado=ReservaViaje.Estado.RECHAZADO,
+        )
+
+        filtros_chillan = FiltrosDashboard(sede='Chillán', rol='pasajero')
+        viajes_filtrados = list(
+            ServicioDashboard._viajes_filtrados(filtros_chillan)
+        )
+        self.assertEqual(viajes_filtrados, [viaje_mixto])
+
+        ocupacion = ServicioDashboard._ocupacion(
+            Viaje.objects.filter(id=viaje_mixto.id).values('id')
+        )
+        self.assertEqual(ocupacion['pasajeros'], 1)
+        self.assertEqual(ocupacion['cupos_disponibles'], 3)
+        self.assertEqual(ocupacion['capacidad_inferida'], 4)
+        self.assertEqual(ocupacion['porcentaje'], Decimal('25'))

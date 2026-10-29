@@ -5,6 +5,11 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from .constantes import (
+    MENSAJE_VIAJE_NO_EXISTE,
+    PRIORIDAD_ALERTA_ALTA,
+    PRIORIDAD_ALERTA_MEDIA,
+)
 from .models import (
     Alerta,
     HistorialCancelacionViaje,
@@ -55,7 +60,7 @@ def enviar_alerta_focalizada(
     mensaje: str,
     tipo: str,
     viaje: Viaje | None = None,
-    prioridad: str = 'media',
+    prioridad: str = PRIORIDAD_ALERTA_MEDIA,
     enlace_accion: str = '',
 ) -> Alerta | None:
     """Crea una alerta para un usuario especifico verificando deduplicacion."""
@@ -123,7 +128,7 @@ def reservar_cupo(
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         if viaje.estado != Viaje.ESTADO_PROGRAMADO:
             raise ValidationError(
@@ -195,7 +200,7 @@ def reservar_cupo(
             ),
             tipo='solicitud_reserva',
             viaje=viaje,
-            prioridad='alta',
+            prioridad=PRIORIDAD_ALERTA_ALTA,
             enlace_accion=_enlace_viaje_activo_conductor(viaje.id),
         )
 
@@ -210,7 +215,7 @@ def aceptar_solicitud_reserva(
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         if viaje.conductor_id != conductor.id:
             raise PermissionDenied(
@@ -254,7 +259,7 @@ def aceptar_solicitud_reserva(
             ),
             tipo='reserva_aceptada',
             viaje=viaje,
-            prioridad='alta',
+            prioridad=PRIORIDAD_ALERTA_ALTA,
             enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
         )
 
@@ -272,7 +277,7 @@ def rechazar_solicitud_reserva(
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         if viaje.conductor_id != conductor.id:
             raise PermissionDenied(
@@ -316,7 +321,7 @@ def rechazar_solicitud_reserva(
             ),
             tipo='reserva_rechazada',
             viaje=viaje,
-            prioridad='media',
+            prioridad=PRIORIDAD_ALERTA_MEDIA,
         )
 
         return reserva
@@ -332,7 +337,7 @@ def iniciar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         if viaje.conductor_id != conductor.id:
             raise PermissionDenied(
@@ -362,7 +367,7 @@ def iniciar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
                 ),
                 tipo='viaje_iniciado',
                 viaje=viaje,
-                prioridad='alta',
+                prioridad=PRIORIDAD_ALERTA_ALTA,
                 enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
             )
 
@@ -375,7 +380,7 @@ def partir_en_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         if viaje.conductor_id != conductor.id:
             raise PermissionDenied(
@@ -408,7 +413,7 @@ def partir_en_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
                 ),
                 tipo='viaje_en_viaje',
                 viaje=viaje,
-                prioridad='alta',
+                prioridad=PRIORIDAD_ALERTA_ALTA,
                 enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
             )
 
@@ -421,7 +426,7 @@ def terminar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         if viaje.conductor_id != conductor.id:
             raise PermissionDenied(
@@ -452,7 +457,7 @@ def terminar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
                 ),
                 tipo='viaje_terminado',
                 viaje=viaje,
-                prioridad='media',
+                prioridad=PRIORIDAD_ALERTA_MEDIA,
                 enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
             )
 
@@ -473,7 +478,7 @@ def cancelar_reserva_pasajero(
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         reserva = (
             ReservaViaje.objects.select_for_update()
@@ -543,7 +548,7 @@ def cancelar_reserva_pasajero(
             ),
             tipo='cupo_liberado',
             viaje=viaje,
-            prioridad='media',
+            prioridad=PRIORIDAD_ALERTA_MEDIA,
         )
 
         return viaje, aplica_penalizacion
@@ -560,7 +565,7 @@ def cancelar_viaje_conductor(
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         if viaje.conductor_id != conductor.id:
             raise PermissionDenied(
@@ -631,7 +636,7 @@ def marcar_pasajero_descendido(
         try:
             viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
         except Viaje.DoesNotExist:
-            raise ValidationError("El viaje solicitado no existe.")
+            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
 
         if viaje.conductor_id != conductor.id:
             raise PermissionDenied(
@@ -671,7 +676,7 @@ def marcar_pasajero_descendido(
             ),
             tipo='pasajero_descendido',
             viaje=viaje,
-            prioridad='alta',
+            prioridad=PRIORIDAD_ALERTA_ALTA,
             enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
         )
 

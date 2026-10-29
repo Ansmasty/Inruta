@@ -7,15 +7,9 @@ import secrets
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import (
-    authenticate,
-    login,
-    logout,
-    update_session_auth_hash,
-)
+from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.hashers import check_password
-from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core import signing
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -40,6 +34,16 @@ from django.views.decorators.http import (
 )
 
 from . import servicios_viaje
+from .constantes import (
+    CARRERAS_INSTITUCIONALES,
+    ESTACIONAMIENTOS_POR_SEDE,
+    ESTACIONAMIENTO_POR_DEFECTO,
+    MENSAJE_METODO_NO_PERMITIDO,
+    MENSAJE_METODO_NO_PERMITIDO_PUNTO,
+    PRIORIDAD_ALERTA_MEDIA,
+    SEDES_INSTITUCIONALES,
+    es_peticion_ajax,
+)
 from .impacto_institucional import ServicioImpactoInstitucional
 from .models import (
     Alerta,
@@ -91,7 +95,7 @@ def _filtros_dashboard(query_params):
         institucion=clean_param('institucion'),
         rol=clean_param('rol'),
         estado_viaje=clean_param('estado_viaje'),
-        zona_horaria=clean_param('zona_horaria', 'America/Santiago'),
+        zona_horaria=clean_param('zona_horaria', settings.TIME_ZONE),
     )
 
 
@@ -223,28 +227,14 @@ def InicioDeSesion(request):
         login(request, usuario)
         return JsonResponse({'success': True, 'tipo_usuario': tipo_usuario})
     else:
-        carreras = [
-            "Analista Programador",
-            "Ingeniería en Informática",
-            "Ingeniería en Ciberseguridad",
-            "Ingeniería en Automatización",
-            "Ingeniería en Administración"
-        ]
-        sedes = [
-            "San Pedro de la Paz",
-            "Concepción-Talcahuano",
-            "Chillán",
-            "Los Ángeles",
-            "Temuco"
-        ]
         csrf_token = get_token(request)
         return render(
             request,
             'VistaInicioDeSesion.html',
             {
                 'csrf_token': csrf_token,
-                'sedes': sedes,
-                'carreras': carreras,
+                'sedes': SEDES_INSTITUCIONALES,
+                'carreras': CARRERAS_INSTITUCIONALES,
             },
         )
 
@@ -316,7 +306,7 @@ def RegistrarViaje(request: HttpRequest) -> HttpResponse:
                     ),
                     viaje=viaje,
                     tipo='nuevo_viaje',
-                    prioridad='media',
+                    prioridad=PRIORIDAD_ALERTA_MEDIA,
                 )
                 for destinatario in destinatarios
             ]
@@ -346,7 +336,7 @@ def RegistrarUsuario(request):
         password = request.POST.get('password')
         confirmar_password = request.POST.get('password2')
 
-        es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        es_ajax = es_peticion_ajax(request)
 
         if not email.endswith('@inacapmail.cl'):
             mensaje_error = 'El correo electrónico debe ser de INACAP.cl'
@@ -408,27 +398,21 @@ def RegistrarUsuario(request):
         return redirect('VistaInicioDeSesion')
 
     # Si no es POST, devolvemos la vista con los datos necesarios para el formulario
-    carreras = [
-        "Analista Programador",
-        "Ingeniería en Informática",
-        "Ingeniería en Ciberseguridad",
-        "Ingeniería en Automatización",
-        "Ingeniería en Administración"
-    ]
-    sedes = [
-        "San Pedro de la Paz",
-        "Concepción-Talcahuano",
-        "Chillán",
-        "Los Ángeles",
-        "Temuco"
-    ]
     csrf_token = get_token(request)
-    return render(request, 'VistaInicioDeSesion.html', {'csrf_token': csrf_token, 'sedes': sedes, 'carreras': carreras})
+    return render(
+        request,
+        'VistaInicioDeSesion.html',
+        {
+            'csrf_token': csrf_token,
+            'sedes': SEDES_INSTITUCIONALES,
+            'carreras': CARRERAS_INSTITUCIONALES,
+        },
+    )
 
 
 def activar_cuenta(request, token):
     if request.method != 'GET':
-        return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
 
     usuario = consumir_token_seguro(token, TokenUsuario.TIPO_ACTIVACION)
     if usuario is None:
@@ -447,7 +431,7 @@ def activar_cuenta(request, token):
 
 def solicitar_recuperacion(request):
     if request.method != 'POST':
-        return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
 
     email = (request.POST.get('email') or '').strip().lower()
     usuario = Usuario.objects.filter(email=email, is_active=True).first()
@@ -490,7 +474,7 @@ def RestablecerContraseña(request, token):
         return render(request, 'VistaRecuperacionContraseña.html', {'token': token})
 
     if request.method != 'POST':
-        return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
 
     nueva_contrasena = request.POST.get('password_nueva') or ''
     confirmar_contrasena = request.POST.get('confirmar_password') or ''
@@ -538,7 +522,7 @@ def EliminarCuenta(request):
         logout(request)
         return JsonResponse({'success': True, 'message': 'Cuenta eliminada exitosamente'})
     else:
-        return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
 
 #Función que permite editar un usuario
 @login_required
@@ -595,7 +579,7 @@ def editar_usuario_pasajero(request):
 @login_required
 def CambiarContraseña(request):
     if request.method != 'POST':
-        return JsonResponse({'success': False, 'message': 'Método no permitido'}, status=405)
+        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
 
     usuario = request.user
     try:
@@ -629,9 +613,9 @@ def CambiarContraseña(request):
 @login_required
 def reservar_viaje(request, viaje_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
     punto_bajada = request.POST.get('punto_bajada', '').strip() or None
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    es_ajax = es_peticion_ajax(request)
     try:
         servicios_viaje.reservar_cupo(viaje_id, request.user, punto_bajada=punto_bajada)
         mensaje_exito = "¡Cupo reservado con éxito!"
@@ -658,9 +642,9 @@ def reservar_viaje(request, viaje_id):
 @login_required
 def cancelar_reserva(request, viaje_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
     motivo = request.POST.get('motivo', 'Cancelación voluntaria por el pasajero').strip()
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    es_ajax = es_peticion_ajax(request)
     try:
         viaje, fue_penalizado = servicios_viaje.cancelar_reserva_pasajero(
             viaje_id, request.user, motivo=motivo
@@ -691,10 +675,10 @@ def eliminar_viaje(request, viaje_id):
     (reemplaza el viaje.delete() destructivo anterior).
     """
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
     motivo = request.POST.get('motivo', 'Cancelado por el conductor').strip()
     detalles = request.POST.get('detalles', '').strip()
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    es_ajax = es_peticion_ajax(request)
     try:
         viaje, fue_penalizado = servicios_viaje.cancelar_viaje_conductor(
             viaje_id, request.user, motivo=motivo, detalles=detalles
@@ -716,8 +700,8 @@ def eliminar_viaje(request, viaje_id):
 @login_required
 def iniciar_viaje_view(request, viaje_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+    es_ajax = es_peticion_ajax(request)
     try:
         viaje = servicios_viaje.iniciar_viaje(viaje_id, request.user)
         mensaje = "Viaje iniciado. Se ha notificado a tus pasajeros que estás en el punto de encuentro."
@@ -735,8 +719,8 @@ def iniciar_viaje_view(request, viaje_id):
 @login_required
 def partir_viaje_view(request, viaje_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+    es_ajax = es_peticion_ajax(request)
     try:
         viaje = servicios_viaje.partir_en_viaje(viaje_id, request.user)
         mensaje = "¡En camino! El viaje ahora figura en ruta hacia el destino."
@@ -754,8 +738,8 @@ def partir_viaje_view(request, viaje_id):
 @login_required
 def terminar_viaje_view(request, viaje_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+    es_ajax = es_peticion_ajax(request)
     try:
         viaje = servicios_viaje.terminar_viaje(viaje_id, request.user)
         mensaje = "El viaje ha finalizado con éxito. ¡Gracias por compartir tu ruta!"
@@ -773,8 +757,8 @@ def terminar_viaje_view(request, viaje_id):
 @login_required
 def marcar_descenso_view(request, viaje_id, pasajero_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+    es_ajax = es_peticion_ajax(request)
     try:
         reserva = servicios_viaje.marcar_pasajero_descendido(viaje_id, request.user, pasajero_id)
         mensaje = f"Se registró la bajada de {reserva.pasajero.nombre_completo}."
@@ -792,8 +776,8 @@ def marcar_descenso_view(request, viaje_id, pasajero_id):
 @login_required
 def aceptar_reserva_view(request, viaje_id, pasajero_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+    es_ajax = es_peticion_ajax(request)
     try:
         reserva = servicios_viaje.aceptar_solicitud_reserva(viaje_id, request.user, pasajero_id)
         mensaje = f"Has aceptado a {reserva.pasajero.nombre_completo} en tu viaje."
@@ -812,9 +796,9 @@ def aceptar_reserva_view(request, viaje_id, pasajero_id):
 @login_required
 def rechazar_reserva_view(request, viaje_id, pasajero_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
     motivo = request.POST.get('motivo', 'Cupo no disponible').strip()
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    es_ajax = es_peticion_ajax(request)
     try:
         reserva = servicios_viaje.rechazar_solicitud_reserva(viaje_id, request.user, pasajero_id, motivo=motivo)
         mensaje = f"Has rechazado la solicitud de {reserva.pasajero.nombre_completo}. El cupo ha sido liberado."
@@ -832,8 +816,8 @@ def rechazar_reserva_view(request, viaje_id, pasajero_id):
 @login_required
 def confirmar_llegada_view(request, viaje_id):
     if request.method != 'POST':
-        return HttpResponseBadRequest("Método no permitido.")
-    es_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+    es_ajax = es_peticion_ajax(request)
     try:
         reserva = servicios_viaje.confirmar_llegada_pasajero(viaje_id, request.user)
         mensaje = "¡Has confirmado tu llegada conforme!"
@@ -870,41 +854,25 @@ def registro(request):
 
 #Path que renderiza la vista de inicio de sesión
 def vista_login(request):
-    carreras = [
-        "Analista Programador",
-        "Ingeniería en Informática",
-        "Ingeniería en Ciberseguridad",
-        "Ingeniería en Automatización",
-        "Ingeniería en Administración"
-    ]
-    sedes = [
-        "San Pedro de la Paz",
-        "Concepción-Talcahuano",
-        "Chillán",
-        "Los Ángeles",
-        "Temuco"
-    ]
     csrf_token = get_token(request)
-    return render(request, '' \
-    'VistaInicioDeSesion.html', {
-        'csrf_token': csrf_token,
-        'sedes': sedes,
-        'carreras': carreras
-    })
-    
+    return render(
+        request,
+        'VistaInicioDeSesion.html',
+        {
+            'csrf_token': csrf_token,
+            'sedes': SEDES_INSTITUCIONALES,
+            'carreras': CARRERAS_INSTITUCIONALES,
+        },
+    )
+
 
 #Path que renderiza la vista del home conductor
 @login_required
 def homeConductor(request):
-    estacionamientos_por_sede = {
-        "San Pedro de la Paz": ["Estacionamiento Torre A", "Estacionamiento Torre B"],
-        "Concepción-Talcahuano": ["Estacionamiento Principal"],
-        "Chillán": ["Estacionamiento Principal"],
-        "Los Ángeles": ["Estacionamiento Principal"],
-        "Temuco": ["Estacionamiento Principal"]
-    }
     sede_usuario = request.user.sede
-    estacionamientos = estacionamientos_por_sede.get(sede_usuario, ["Estacionamiento Principal"])
+    estacionamientos = ESTACIONAMIENTOS_POR_SEDE.get(
+        sede_usuario, [ESTACIONAMIENTO_POR_DEFECTO]
+    )
     return render(request, 'VistaConductor.html', {
         'estacionamientos': estacionamientos,
         # ...otros context...
@@ -969,11 +937,6 @@ def perfil_usuario_conductor(request):
 def perfil_usuario_pasajero(request):
     usuario = request.user
     return render(request, 'VistaPerfilUsuarioPasajero.html', {'usuario': usuario})
-
-#Path que renderiza la vista de perfil de vehículo
-@login_required
-def perfil_vehiculo(request):
-    return render(request, 'VistaPerfilVehiculo.html')
 
 #Path que renderiza la vista de destinos, además de obtener los viajes asociados a los conductores y mostrarlos
 @login_required

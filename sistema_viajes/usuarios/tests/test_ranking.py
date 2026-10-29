@@ -7,6 +7,7 @@ from django.test import TestCase
 
 from .. import ranking
 from ..models import RegistroEventoViaje
+from ..referencias import crear_referencia_usuario
 from .datos_panel import (
     FECHA_DIA_1,
     MOMENTO_FIJO_SANTIAGO,
@@ -37,7 +38,7 @@ class PruebasCaracterizacionRanking(TestCase):
         self.assertEqual(primero['posicion'], 1)
         self.assertEqual(
             primero['usuario_ref'],
-            ranking._crear_referencia_usuario(
+            crear_referencia_usuario(
                 self.escenario.conductor_concepcion.id
             ),
         )
@@ -59,7 +60,7 @@ class PruebasCaracterizacionRanking(TestCase):
         self.assertEqual(segundo['posicion'], 2)
         self.assertEqual(
             segundo['usuario_ref'],
-            ranking._crear_referencia_usuario(self.escenario.pasajero_1.id),
+            crear_referencia_usuario(self.escenario.pasajero_1.id),
         )
         self.assertAlmostEqual(
             float(segundo['reputacion']), float(Decimal('4.00')), places=2

@@ -4,12 +4,21 @@ from decimal import Decimal
 from django.test import TestCase
 
 from ..impacto_institucional import ServicioImpactoInstitucional
+from ..models import (
+    RegistroEventoViaje,
+    ReservaViaje,
+    TrayectoGeografico,
+    Viaje,
+)
 from ..services import FiltrosDashboard
 from .datos_panel import (
     FECHA_DIA_1,
     FECHA_DIA_2,
+    MOMENTO_FIJO_SANTIAGO,
     construir_escenario_panel,
+    crear_evento_fijo,
 )
+from .utilidades import crear_conductor, crear_reserva, crear_usuario
 
 
 class PruebasCaracterizacionImpactoInstitucional(TestCase):
@@ -203,4 +212,105 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
                 'rutas_demanda',
                 'horarios_punta',
             },
+        )
+
+    def test_top_comunas_y_horarios_punta_excluyen_reservas_no_confirmadas(
+        self,
+    ) -> None:
+        """Verifica que solo la reserva confirmada cuente en comunas y hora."""
+        conductor = crear_conductor(
+            username='cond_a5_impacto',
+            sede='Chillán',
+        )
+        pas_pendiente = crear_usuario('pas_pend_imp_a5', sede='Chillán')
+        pas_cancelado = crear_usuario('pas_canc_imp_a5', sede='Chillán')
+        pas_rechazado = crear_usuario('pas_rech_imp_a5', sede='Chillán')
+        pas_confirmado = crear_usuario('pas_conf_imp_a5', sede='Chillán')
+
+        trayecto_chillan = TrayectoGeografico.objects.create(
+            comuna_origen='Chillan',
+            comuna_destino='San Carlos',
+            distancia_km=Decimal('20.00'),
+            costo_combustible_km=Decimal('90.0000'),
+            factor_co2_kg_km=Decimal('0.1800'),
+        )
+
+        # Viaje terminado con 4 reservas (pendiente, cancelada, rechazada,
+        # confirmada) para probar obtener_top_comunas
+        viaje_term = Viaje.objects.create(
+            conductor=conductor,
+            origen='Chillan',
+            destino='San Carlos',
+            hora='07:30',
+            cupos=2,
+            fecha=FECHA_DIA_1,
+            estado=Viaje.ESTADO_TERMINADO,
+            trayecto=trayecto_chillan,
+            terminado_en=MOMENTO_FIJO_SANTIAGO,
+        )
+        crear_evento_fijo(
+            viaje_term,
+            RegistroEventoViaje.EVENTO_TERMINO,
+            MOMENTO_FIJO_SANTIAGO,
+            actor=conductor,
+        )
+        for pasajero, estado in (
+            (pas_pendiente, ReservaViaje.Estado.PENDIENTE),
+            (pas_cancelado, ReservaViaje.Estado.CANCELADO),
+            (pas_rechazado, ReservaViaje.Estado.RECHAZADO),
+            (pas_confirmado, ReservaViaje.Estado.CONFIRMADO),
+        ):
+            crear_reserva(viaje_term, pasajero, estado=estado)
+
+        # Viaje activo con las mismas 4 reservas para probar horarios_punta
+        viaje_activo = Viaje.objects.create(
+            conductor=conductor,
+            origen='Chillan',
+            destino='San Carlos',
+            hora='14:15',
+            cupos=2,
+            fecha=FECHA_DIA_1,
+            estado=Viaje.ESTADO_INICIADO,
+            trayecto=trayecto_chillan,
+        )
+        Viaje.objects.filter(pk=viaje_activo.pk).update(
+            creado_en=MOMENTO_FIJO_SANTIAGO
+        )
+        for pasajero, estado in (
+            (pas_pendiente, ReservaViaje.Estado.PENDIENTE),
+            (pas_cancelado, ReservaViaje.Estado.CANCELADO),
+            (pas_rechazado, ReservaViaje.Estado.RECHAZADO),
+            (pas_confirmado, ReservaViaje.Estado.RESERVADO),
+        ):
+            crear_reserva(viaje_activo, pasajero, estado=estado)
+
+        filtros_chillan = FiltrosDashboard(
+            fecha_desde=FECHA_DIA_1,
+            fecha_hasta=FECHA_DIA_2,
+            sede='Chillán',
+        )
+        comunas = list(
+            ServicioImpactoInstitucional.obtener_top_comunas(
+                origen=True, filtros=filtros_chillan
+            )
+        )
+        self.assertEqual(
+            comunas,
+            [
+                {
+                    'trayecto__comuna_origen': 'Chillan',
+                    'viajes': 1,
+                    'pasajeros': 1,
+                }
+            ],
+        )
+
+        horarios = list(
+            ServicioImpactoInstitucional.obtener_horarios_punta(
+                filtros_chillan
+            )
+        )
+        self.assertEqual(
+            horarios,
+            [{'hora_punta': 14, 'viajes': 1, 'pasajeros': 1}],
         )

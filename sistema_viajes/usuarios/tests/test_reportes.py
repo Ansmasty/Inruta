@@ -8,6 +8,7 @@ from django.test import TestCase
 
 from .. import report_exports
 from ..models import HistorialExportacion, RegistroEventoViaje
+from ..referencias import crear_referencia_usuario
 from ..services import FiltrosDashboard
 from .datos_panel import (
     FECHA_DIA_1,
@@ -107,10 +108,10 @@ class PruebasCaracterizacionReportes(TestCase):
         )
         self.assertEqual(len(lector), 4)
 
-        ref_cond = report_exports._crear_referencia_usuario(
+        ref_cond = crear_referencia_usuario(
             self.escenario.conductor_temuco.id
         )
-        ref_pas = report_exports._crear_referencia_usuario(
+        ref_pas = crear_referencia_usuario(
             self.escenario.pasajero_3.id
         )
         self.assertEqual(
