@@ -19,7 +19,7 @@ from .validators import (
     validar_transicion_estado,
 )
 
-logger = logging.getLogger(__name__)
+registrador = logging.getLogger(__name__)
 
 
 # ============================================================================
@@ -66,9 +66,10 @@ def enviar_alerta_focalizada(
     if Alerta.objects.filter(
         usuario=usuario, hash_deduplicacion=hash_dedup
     ).exists():
-        logger.info(
-            f"Alerta duplicada omitida para usuario {usuario.id} "
-            f"con hash {hash_dedup}"
+        registrador.info(
+            'Alerta duplicada omitida para usuario %s con hash %s',
+            usuario.id,
+            hash_dedup,
         )
         return None
 

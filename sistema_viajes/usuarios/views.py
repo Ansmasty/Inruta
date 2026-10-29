@@ -189,18 +189,32 @@ def InicioDeSesion(request):
         
         usuario = Usuario.objects.filter(username=username).first()
         if usuario is None:
+            registrador.warning(
+                'Intento de inicio de sesion fallido: usuario no registrado '
+                '(%s)',
+                username,
+            )
             return JsonResponse({
                 'success': False,
                 'message': 'El usuario no está registrado.',
             }, status=401)
 
         if not usuario.is_active:
+            registrador.warning(
+                'Intento de inicio de sesion en cuenta inactiva (%s)',
+                username,
+            )
             return JsonResponse({
                 'success': False,
                 'message': 'Debes verificar tu correo institucional antes de iniciar sesión.',
             }, status=403)
 
         if not usuario.check_password(password):
+            registrador.warning(
+                'Intento de inicio de sesion fallido: credenciales invalidas '
+                '(%s)',
+                username,
+            )
             return JsonResponse({
                 'success': False,
                 'message': 'La contraseña es incorrecta.',
@@ -629,8 +643,10 @@ def reservar_viaje(request, viaje_id):
         if es_ajax:
             return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
         messages.error(request, mensaje_error)
-    except Exception as e:
-        registrador.exception(f"Error inesperado al reservar viaje {viaje_id}")
+    except Exception:
+        registrador.exception(
+            'Error inesperado al reservar viaje %s', viaje_id
+        )
         mensaje_error = "Ocurrió un error al procesar la reserva. Inténtalo nuevamente."
         if es_ajax:
             return JsonResponse({'success': False, 'message': mensaje_error}, status=500)
@@ -1117,6 +1133,10 @@ def admin_login(request):
         usuario = authenticate(request, username=username, password=password)
 
         if usuario is None or not usuario.is_staff:
+            registrador.warning(
+                'Intento de inicio de sesion administrativo fallido (%s)',
+                username,
+            )
             error = 'Credenciales invalidas o cuenta sin permisos administrativos.'
         else:
             login(request, usuario)

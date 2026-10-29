@@ -2,13 +2,26 @@
 
 Hereda de base.py y sobreescribe parametros especificos de depuracion.
 """
+import copy
+
 from decouple import Csv, config
 
 from .base import *  # noqa: F401, F403
-from .base import BASE_DIR, cast_bool
+from .base import BASE_DIR, LOGGING as _BASE_LOGGING, cast_bool
 
 # Modo depuracion activo por defecto en desarrollo local
 DEBUG = config('DEBUG', default=True, cast=cast_bool)
+
+# En desarrollo local, el nivel por defecto es DEBUG cuando DEBUG es verdadero
+LOG_LEVEL = (
+    str(config('LOG_LEVEL', default='DEBUG' if DEBUG else 'INFO'))
+    .strip()
+    .upper()
+)
+LOGGING = copy.deepcopy(_BASE_LOGGING)
+LOGGING['root']['level'] = LOG_LEVEL
+for _cfg_logger in LOGGING['loggers'].values():
+    _cfg_logger['level'] = LOG_LEVEL
 
 # Hosts permitidos para pruebas locales
 ALLOWED_HOSTS = config(

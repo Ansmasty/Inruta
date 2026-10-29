@@ -154,3 +154,53 @@ TIEMPO_TOKEN_ACTIVACION_MINUTOS = config(
 TIEMPO_TOKEN_RECUPERACION_MINUTOS = config(
     'TIEMPO_TOKEN_RECUPERACION_MINUTOS', default=60, cast=int
 )
+
+
+# -----------------------------------------------------------------------------
+# REGISTRO DE EVENTOS (LOGGING TWELVE-FACTOR A STDOUT)
+# -----------------------------------------------------------------------------
+LOG_LEVEL = str(config('LOG_LEVEL', default='INFO')).strip().upper()
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'detallado': {
+            'format': '%(asctime)s %(levelname)s %(name)s %(message)s',
+            'datefmt': '%Y-%m-%dT%H:%M:%S%z',
+        },
+    },
+    'handlers': {
+        'consola': {
+            'class': 'logging.StreamHandler',
+            'stream': 'ext://sys.stdout',
+            'formatter': 'detallado',
+        },
+    },
+    'root': {
+        'handlers': ['consola'],
+        'level': LOG_LEVEL,
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['consola'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'django.request': {
+            'handlers': ['consola'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'django.security': {
+            'handlers': ['consola'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'usuarios': {
+            'handlers': ['consola'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+    },
+}
