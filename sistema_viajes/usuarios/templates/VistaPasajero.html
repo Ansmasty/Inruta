@@ -13,7 +13,7 @@
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="{% static 'css/styleVistaPasajero.css' %}">
-    <link rel="stylesheet" href="https://inrutastoreacc.blob.core.windows.net/static/css/styleAlertas.css">
+    <link rel="stylesheet" href="{% static 'css/styleAlertas.css' %}">
    <style>
         body {
             background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
@@ -135,33 +135,29 @@
                             <p class="card-text">{{ viaje.origen }}</p>
                             <p class="card-text">Cupos disponibles: {{ viaje.cupos }}</p>
                             
-                            {% for usuario in usuarios %}
-                                {% if usuario.id == viaje.conductor_id %}
-                                    <div class="d-flex justify-content-between align-items-start mb-1">
-                                        <div>
-                                            <p class="card-text mb-0"><strong>Conductor:</strong> {{ usuario.nombre_completo }}</p>
-                                            <small class="text-secondary">{{ usuario.carrera }}</small>
-                                        </div>
-                                        <!-- Ranking visual del Conductor en Front -->
-                                        <span class="badge bg-warning text-dark fw-bold" title="Calificación promedio">
-                                            <i class='bx bxs-star text-dark'></i> 4.9 <small class="text-muted">(12)</small>
-                                        </span>
-                                    </div>
+                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <div>
+                                    <p class="card-text mb-0"><strong>Conductor:</strong> {{ viaje.conductor.nombre_completo }}</p>
+                                    <small class="text-secondary">{{ viaje.conductor.carrera }}</small>
+                                </div>
+                                <!-- Ranking visual del Conductor en Front -->
+                                <span class="badge bg-warning text-dark fw-bold" title="Calificación promedio">
+                                    <i class='bx bxs-star text-dark'></i> 4.9 <small class="text-muted">(12)</small>
+                                </span>
+                            </div>
 
-                                    <p class="card-text mb-1"><strong>Vehículo:</strong> {{ usuario.vehiculo|default:"Vehículo particular registrado" }}</p>
-                                    
-                                    <!-- Candado de Patente: solo visible si el cupo fue confirmado -->
-                                    {% if viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' and usuario.patente %}
-                                        <p class="card-text mb-1">
-                                            <strong>Patente:</strong> <span class="badge bg-dark font-monospace">{{ usuario.patente }}</span>
-                                        </p>
-                                    {% else %}
-                                        <p class="card-text mb-1 text-secondary small">
-                                            <i class='bx bx-lock-alt me-1'></i>Patente protegida (visible tras confirmación)
-                                        </p>
-                                    {% endif %}
-                                {% endif %}
-                            {% endfor %}
+                            <p class="card-text mb-1"><strong>Vehículo:</strong> {{ viaje.conductor.vehiculo|default:"Vehículo particular registrado" }}</p>
+                            
+                            <!-- Candado de Patente: solo visible si el cupo fue confirmado -->
+                            {% if viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' and viaje.conductor.patente %}
+                                <p class="card-text mb-1">
+                                    <strong>Patente:</strong> <span class="badge bg-dark font-monospace">{{ viaje.conductor.patente }}</span>
+                                </p>
+                            {% else %}
+                                <p class="card-text mb-1 text-secondary small">
+                                    <i class='bx bx-lock-alt me-1'></i>Patente protegida (visible tras confirmación)
+                                </p>
+                            {% endif %}
 
                             <!-- LÓGICA DE RESERVA Y PRIVACIDAD -->
                             {% if viaje.mi_reserva and viaje.mi_reserva.estado == 'pendiente' %}
@@ -443,7 +439,6 @@ document.getElementById('cambiar-password').addEventListener('click', function()
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://inrutastoreacc.blob.core.windows.net/static/js/scriptAlertas.js"></script>
     <script src="{% static 'js/scriptAlertas.js' %}"></script>
 <script>
     document.getElementById('Menu-acc').addEventListener('click', function(){

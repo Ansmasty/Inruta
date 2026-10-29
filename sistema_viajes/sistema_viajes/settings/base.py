@@ -1,41 +1,39 @@
-import os
 from pathlib import Path
-from decouple import config, Csv
-from django.core.exceptions import ImproperlyConfigured
+
+from decouple import config
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
-# settings/base.py -> settings/ -> sistema_viajes/ -> sistema_viajes (root de app con manage.py)
+# settings/base.py -> settings/ -> sistema_viajes/ -> sistema_viajes (root)
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 
-def cast_bool(value):
-    """
-    Convierte de forma segura strings de variables de entorno a booleano,
-    evitando que valores imprevistos del entorno (como DEBUG=warn de NodeJS/VSCode)
-    rompan la inicialización de Django.
-    """
+def cast_bool(value: object) -> bool:
+    """Convierte de forma segura strings de variables de entorno a booleano."""
     if isinstance(value, bool):
         return value
     if not value:
         return False
-    return str(value).strip().lower() in ('true', '1', 't', 'yes', 'y', 'si', 's')
+    return str(value).strip().lower() in (
+        'true', '1', 't', 'yes', 'y', 'si', 's',
+    )
 
 
 # -----------------------------------------------------------------------------
 # SEGURIDAD Y SECRETOS CORE
 # -----------------------------------------------------------------------------
-# Falla de forma inmediata al arrancar si falta SECRET_KEY en las variables de entorno.
+# Falla al arrancar si falta SECRET_KEY en las variables de entorno.
 SECRET_KEY = config('SECRET_KEY')
 
-# DEBUG siempre es False por defecto por seguridad; solo local.py lo activa opcionalmente.
+# DEBUG siempre es False por defecto; solo local.py lo activa opcionalmente.
 DEBUG = False
 
-ALLOWED_HOSTS = []
-CSRF_TRUSTED_ORIGINS = []
+ALLOWED_HOSTS: list[str] = []
+CSRF_TRUSTED_ORIGINS: list[str] = []
 
 
 # -----------------------------------------------------------------------------
-# DEFINICIÓN DE APLICACIONES
+# DEFINICION DE APLICACIONES
 # -----------------------------------------------------------------------------
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -49,6 +47,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -82,7 +81,6 @@ ASGI_APPLICATION = 'sistema_viajes.asgi.application'
 # -----------------------------------------------------------------------------
 # BASE DE DATOS (MYSQL)
 # -----------------------------------------------------------------------------
-# Las credenciales de BD no tienen valor por defecto para evitar arranques con configuración errónea.
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
@@ -93,33 +91,32 @@ DATABASES = {
         'PORT': config('DB_PORT', default='3306'),
         'OPTIONS': {
             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
-            'ssl': {'ca': config('MYSQL_SSL_CA', default=None, cast=lambda x: x if x and x != 'None' else None)},
+            'ssl': {
+                'ca': config(
+                    'MYSQL_SSL_CA',
+                    default=None,
+                    cast=lambda x: x if x and x != 'None' else None,
+                ),
+            },
         },
     }
 }
 
 
 # -----------------------------------------------------------------------------
-# VALIDACIÓN DE CONTRASEÑAS
+# VALIDACION DE CONTRASENAS
 # -----------------------------------------------------------------------------
+_PREFIJO_VALIDADOR = 'django.contrib.auth.password_validation'
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+    {'NAME': f'{_PREFIJO_VALIDADOR}.UserAttributeSimilarityValidator'},
+    {'NAME': f'{_PREFIJO_VALIDADOR}.MinimumLengthValidator'},
+    {'NAME': f'{_PREFIJO_VALIDADOR}.CommonPasswordValidator'},
+    {'NAME': f'{_PREFIJO_VALIDADOR}.NumericPasswordValidator'},
 ]
 
 
 # -----------------------------------------------------------------------------
-# INTERNACIONALIZACIÓN
+# INTERNACIONALIZACION
 # -----------------------------------------------------------------------------
 LANGUAGE_CODE = 'es-cl'
 TIME_ZONE = 'America/Santiago'
@@ -128,23 +125,27 @@ USE_TZ = True
 
 
 # -----------------------------------------------------------------------------
-# ARCHIVOS MULTIMEDIA Y ESTÁTICOS BASE
+# ARCHIVOS MULTIMEDIA Y ESTATICOS BASE
 # -----------------------------------------------------------------------------
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [BASE_DIR / 'static']
+
 MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
 # -----------------------------------------------------------------------------
-# AUTENTICACIÓN
+# AUTENTICACION
 # -----------------------------------------------------------------------------
 AUTH_USER_MODEL = 'usuarios.Usuario'
 LOGIN_URL = 'VistaInicioDeSesion'
 
 
 # -----------------------------------------------------------------------------
-# PARÁMETROS DE NEGOCIO Y NOTIFICACIONES
+# PARAMETROS DE NEGOCIO Y NOTIFICACIONES
 # -----------------------------------------------------------------------------
 DEFAULT_FROM_EMAIL = config('CORREO_REMITENTE', default='no-reply@inruta.cl')
 TIEMPO_TOKEN_ACTIVACION_MINUTOS = config(
@@ -153,4 +154,3 @@ TIEMPO_TOKEN_ACTIVACION_MINUTOS = config(
 TIEMPO_TOKEN_RECUPERACION_MINUTOS = config(
     'TIEMPO_TOKEN_RECUPERACION_MINUTOS', default=60, cast=int
 )
-

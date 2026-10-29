@@ -1,46 +1,46 @@
+"""Configuracion de Django para entorno de desarrollo local.
+
+Hereda de base.py y sobreescribe parametros especificos de depuracion.
 """
-Configuración de Django para entorno de desarrollo local.
-Hereda de base.py y sobreescribe parámetros específicos de depuración y testing.
-"""
-import os
-from decouple import config, Csv
+from decouple import Csv, config
+
 from .base import *  # noqa: F401, F403
 from .base import BASE_DIR, cast_bool
 
-# Modo depuración activo por defecto en desarrollo local
+# Modo depuracion activo por defecto en desarrollo local
 DEBUG = config('DEBUG', default=True, cast=cast_bool)
 
 # Hosts permitidos para pruebas locales
 ALLOWED_HOSTS = config(
     'ALLOWED_HOSTS',
     default='localhost,127.0.0.1,[::1]',
-    cast=Csv()
+    cast=Csv(),
 )
 
-# Orígenes confiables para CSRF en entorno local
+# Origenes confiables para CSRF en entorno local
 CSRF_TRUSTED_ORIGINS = config(
     'CSRF_TRUSTED_ORIGINS',
     default='http://localhost:8000,http://127.0.0.1:8000',
-    cast=Csv()
+    cast=Csv(),
 )
 
-# Configuración de archivos estáticos locales
+# Configuracion de archivos estaticos locales
 STATIC_URL = '/static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # Backend de correo para desarrollo: muestra correos en consola por defecto
 EMAIL_BACKEND = config(
     'EMAIL_BACKEND',
-    default='django.core.mail.backends.console.EmailBackend'
+    default='django.core.mail.backends.console.EmailBackend',
 )
 
-# Integración opcional con Brevo si se provee la clave para pruebas
+# Integracion opcional con Brevo si se provee la clave para pruebas
 CLAVE_API_BREVO = config('CLAVE_API_BREVO', default='')
 if CLAVE_API_BREVO:
     ANYMAIL = {
         'BREVO_API_KEY': CLAVE_API_BREVO,
     }
-    if config('EMAIL_BACKEND', default=None) == 'anymail.backends.brevo.EmailBackend':
+    _backend_env = config('EMAIL_BACKEND', default=None)
+    if _backend_env == 'anymail.backends.brevo.EmailBackend':
         EMAIL_BACKEND = 'anymail.backends.brevo.EmailBackend'
-

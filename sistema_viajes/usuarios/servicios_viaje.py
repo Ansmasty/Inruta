@@ -2,6 +2,7 @@ import hashlib
 import logging
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
@@ -24,6 +25,17 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 # BLOQUE 1: DESPACHO Y DEDUPLICACION DE ALERTAS FOCALIZADAS
 # ============================================================================
+
+
+def _enlace_seguimiento_pasajero(viaje_id: int) -> str:
+    """Construye la URL de seguimiento del viaje para el pasajero."""
+    return reverse('seguimiento_pasajero', args=[viaje_id])
+
+
+def _enlace_viaje_activo_conductor(viaje_id: int) -> str:
+    """Construye la URL de gestion del viaje activo para el conductor."""
+    return reverse('viaje_activo_conductor', args=[viaje_id])
+
 
 def generar_hash_alerta(
     usuario_id: int, tipo: str, viaje_id: int | None
@@ -183,7 +195,7 @@ def reservar_cupo(
             tipo='solicitud_reserva',
             viaje=viaje,
             prioridad='alta',
-            enlace_accion=f"/viaje/{viaje.id}/activo/",
+            enlace_accion=_enlace_viaje_activo_conductor(viaje.id),
         )
 
         return reserva
@@ -242,7 +254,7 @@ def aceptar_solicitud_reserva(
             tipo='reserva_aceptada',
             viaje=viaje,
             prioridad='alta',
-            enlace_accion=f"/viaje/{viaje.id}/seguimiento/",
+            enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
         )
 
         return reserva
@@ -350,7 +362,7 @@ def iniciar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
                 tipo='viaje_iniciado',
                 viaje=viaje,
                 prioridad='alta',
-                enlace_accion=f"/viaje/{viaje.id}/seguimiento/",
+                enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
             )
 
         return viaje
@@ -396,7 +408,7 @@ def partir_en_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
                 tipo='viaje_en_viaje',
                 viaje=viaje,
                 prioridad='alta',
-                enlace_accion=f"/viaje/{viaje.id}/seguimiento/",
+                enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
             )
 
         return viaje
@@ -440,7 +452,7 @@ def terminar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
                 tipo='viaje_terminado',
                 viaje=viaje,
                 prioridad='media',
-                enlace_accion=f"/viaje/{viaje.id}/seguimiento/",
+                enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
             )
 
         return viaje
@@ -659,7 +671,7 @@ def marcar_pasajero_descendido(
             tipo='pasajero_descendido',
             viaje=viaje,
             prioridad='alta',
-            enlace_accion=f"/viaje/{viaje.id}/seguimiento/",
+            enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
         )
 
         return reserva

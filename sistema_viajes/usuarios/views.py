@@ -1,42 +1,66 @@
-from datetime import timedelta
 from dataclasses import asdict
-from datetime import date
+from datetime import date, timedelta
 import hashlib
 import html
 import logging
 import secrets
 
 from django.conf import settings
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.core import signing
-from django.core.mail import EmailMultiAlternatives
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
-from django.contrib.auth.decorators import login_required 
-from django.contrib.auth.decorators import user_passes_test
-from django.contrib.auth.password_validation import validate_password
+from django.contrib import messages
+from django.contrib.auth import (
+    authenticate,
+    login,
+    logout,
+    update_session_auth_hash,
+)
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core import signing
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
-from django.middleware.csrf import get_token
-from django.http import JsonResponse, HttpResponseBadRequest, HttpResponseForbidden
-from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.db.models import Q
+from django.http import (
+    HttpRequest,
+    HttpResponse,
+    HttpResponseBadRequest,
+    HttpResponseForbidden,
+    JsonResponse,
+)
+from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.contrib import messages
+from django.views.decorators.http import (
+    require_GET,
+    require_http_methods,
+    require_POST,
+)
 
-from .models import ReservaViaje, Usuario, Viaje, Alerta, TokenUsuario, RegistroEventoViaje
-from .models import HistorialExportacion, Recompensa, OtorgamientoRecompensa
+from . import servicios_viaje
+from .impacto_institucional import ServicioImpactoInstitucional
+from .models import (
+    Alerta,
+    HistorialExportacion,
+    OtorgamientoRecompensa,
+    Recompensa,
+    RegistroEventoViaje,
+    ReservaViaje,
+    TokenUsuario,
+    Usuario,
+    Viaje,
+)
 from .ranking import construir_consulta_ranking, obtener_ranking
 from .report_exports import exportar_reporte, previsualizar_reporte
 from .services import FiltrosDashboard, ServicioDashboard
-from .impacto_institucional import ServicioImpactoInstitucional
 from .trazabilidad import registrar_evento_viaje
 from .validators import validar_nombre_completo
-from .import servicios_viaje
 
 registrador = logging.getLogger(__name__)
+
+LIMITE_ALERTAS_PANEL = 25
 
 
 def _es_administrador_modulo(usuario):
@@ -200,18 +224,21 @@ def InicioDeSesion(request):
             "Temuco"
         ]
         csrf_token = get_token(request)
-        return render(request, 'usuarios/VistaInicioDeSesion.html', {
-            'csrf_token': csrf_token,
-            'sedes': sedes,
-            'carreras': carreras
-        })
-    
+        return render(
+            request,
+            'VistaInicioDeSesion.html',
+            {
+                'csrf_token': csrf_token,
+                'sedes': sedes,
+                'carreras': carreras,
+            },
+        )
 
 
-
-#Función que permite registrar un viaje obteniendo el token de la sesión y validando los datos ingresados
+# Función que permite registrar un viaje obteniendo el token de la sesión
+# y validando los datos ingresados
 @login_required
-def RegistrarViaje(request):
+def RegistrarViaje(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
         origen = request.POST.get('origen')
         destino = request.POST.get('destino')
@@ -221,41 +248,80 @@ def RegistrarViaje(request):
         conductor_id = request.user.id
 
         if not conductor_id:
-            return render(request, 'VistaConductor.html', {'error': 'Conductor no identificado'})
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': 'Conductor no identificado'},
+            )
 
         try:
             conductor = Usuario.objects.get(id=conductor_id)
         except Usuario.DoesNotExist:
-            return render(request, 'VistaConductor.html', {'error': 'Conductor no encontrado'})
-        
-        if int(cupos) < 1 or int(cupos) > 8:
-            return render(request, 'VistaConductor.html', {'error': 'El número de cupos debe estar entre 1 y 8'})  
-
-        try:
-            viaje = Viaje.objects.create(origen=origen, destino=destino, hora=str(hora), cupos=cupos, conductor_id=conductor.id)
-            registrar_evento_viaje(
-                viaje, RegistroEventoViaje.EVENTO_CREACION,
-                actor=conductor, origen=origen, destino=destino, cupos=int(cupos),
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': 'Conductor no encontrado'},
             )
 
-            usuarios_pasajeros = Usuario.objects.exclude(id=conductor.id)
-            for usuario in usuarios_pasajeros:
-                Alerta.objects.create(
-                    usuario=usuario,
-                    titulo="Nuevo viaje disponible",
-                    mensaje=f"Un nuevo viaje desde {origen} hacia {destino} a las {hora}, ha sido registrado por {conductor.nombre_completo}.",
+        if int(cupos) < 1 or int(cupos) > 8:
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': 'El número de cupos debe estar entre 1 y 8'},
+            )
+
+        try:
+            viaje = Viaje.objects.create(
+                origen=origen,
+                destino=destino,
+                hora=str(hora),
+                cupos=cupos,
+                conductor_id=conductor.id,
+            )
+            registrar_evento_viaje(
+                viaje,
+                RegistroEventoViaje.EVENTO_CREACION,
+                actor=conductor,
+                origen=origen,
+                destino=destino,
+                cupos=int(cupos),
+            )
+
+            destinatarios = (
+                Usuario.objects.filter(is_active=True, sede=conductor.sede)
+                .exclude(id=conductor.id)
+            )
+            nuevas_alertas = [
+                Alerta(
+                    usuario=destinatario,
+                    titulo='Nuevo viaje disponible',
+                    mensaje=(
+                        f'Un nuevo viaje desde {origen} hacia {destino} '
+                        f'a las {hora}, ha sido registrado por '
+                        f'{conductor.nombre_completo}.'
+                    ),
                     viaje=viaje,
-                    tipo="nuevo_viaje"                    
+                    tipo='nuevo_viaje',
+                    prioridad='media',
                 )
+                for destinatario in destinatarios
+            ]
+            if nuevas_alertas:
+                Alerta.objects.bulk_create(nuevas_alertas, batch_size=500)
 
             return redirect(vista_destinos)
-        except IntegrityError as e:
-            print(f"Error al registrar el viaje: {e}")
-            return render(request, 'VistaConductor.html', {'error': 'Error al registrar el viaje'})
+        except IntegrityError as error_bd:
+            registrador.error("Error al registrar el viaje: %s", error_bd)
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': 'Error al registrar el viaje'},
+            )
 
     return render(request, 'VistaConductor.html')
 
-#Función que permite el registro de un usuario en el sistema
+
+# Función que permite el registro de un usuario en el sistema
 def RegistrarUsuario(request):
     if request.method == 'POST':
         username = request.POST.get('username')
@@ -438,13 +504,11 @@ def RestablecerContraseña(request, token):
 
 
 @login_required
-def CerrarSesion(request):
+def CerrarSesion(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
         logout(request)
         return redirect('VistaInicioDeSesion')
-    else:
-        csrf_token = get_token(request)
-        return render(request, 'VistaPerfilUsuarioConductor.html', {'csrf_token': csrf_token})
+    return redirect('VistaInicioDeSesion')
     
 #Función que permite eliminar una cuenta
 @login_required
@@ -830,26 +894,23 @@ def homeConductor(request):
         # ...otros context...
     })
 
-#Path que renderiza la vista del home pasajero, además de funcionar como buscador de viajes
+
+# Path que renderiza la vista del home pasajero y buscador de viajes
 @login_required
-def homePasajero(request):
+def homePasajero(request: HttpRequest) -> HttpResponse:
     query = request.GET.get('q')
     error = None
     nohayviajes = None
-    base_qs = (
-        Viaje.objects.filter(activo=True)
-        .select_related('conductor')
-        .prefetch_related('reservas_detalle__pasajero')
-    )
     if query:
-        viajes = base_qs.filter(
-            Q(destino__icontains=query) | Q(origen__icontains=query)
+        viajes = Viaje.objects.select_related('conductor').filter(
+            Q(destino__icontains=query) | Q(origen__icontains=query),
+            activo=True,
         )
-        if not viajes.exists():
+        if not viajes:
             error = 'No se encontraron viajes'
     else:
-        viajes = base_qs
-        if not viajes.exists():
+        viajes = Viaje.objects.select_related('conductor').filter(activo=True)
+        if not viajes:
             nohayviajes = 'Estamos a la espera de nuevos viajes'
 
     # Mapeo de reservas activas del usuario
@@ -870,14 +931,18 @@ def homePasajero(request):
             reservas_usuario[r.viaje_id] = r
     for v in viajes:
         v.mi_reserva = reservas_usuario.get(v.id)
-    return render(request, 'VistaPasajero.html', {
-        'viajes': viajes,
-        'error': error,
-        'nohayviajes': nohayviajes,
-        'usuarios': Usuario.objects.all()
-    })
+    return render(
+        request,
+        'VistaPasajero.html',
+        {
+            'viajes': viajes,
+            'error': error,
+            'nohayviajes': nohayviajes,
+        },
+    )
 
-#Path que renderiza la vista de perfil de usuario conductor
+
+# Path que renderiza la vista de perfil de usuario conductor
 @login_required
 def perfil_usuario_conductor(request):
     usuario = request.user
@@ -908,30 +973,32 @@ def vista_destinos(request):
 
 
 @login_required
-def ver_alertas(request):
-    alertas = Alerta.objects.filter(usuario=request.user).order_by('-fecha_creacion')
-
-    alertas_no_leidas_count = alertas.filter(leida=False).count()
-    
-    alertas_data = []
-    for alerta in alertas:
-        alertas_data.append({
+def ver_alertas(request: HttpRequest) -> JsonResponse:
+    alertas_usuario = Alerta.objects.filter(usuario=request.user)
+    no_leidas_count = alertas_usuario.filter(leida=False).count()
+    alertas = list(
+        alertas_usuario.order_by('-fecha_creacion')[:LIMITE_ALERTAS_PANEL]
+    )
+    alertas_data = [
+        {
             'id': alerta.id,
-            'titulo':alerta.titulo,
+            'titulo': alerta.titulo,
             'mensaje': alerta.mensaje,
-            'fecha_creacion': alerta.fecha_creacion.strftime('%Y-%m-%d %H:%M:%S'),
+            'fecha_creacion': alerta.fecha_creacion.strftime(
+                '%Y-%m-%d %H:%M:%S'
+            ),
             'leida': alerta.leida,
-            'tipo': alerta.tipo
-        })
+            'tipo': alerta.tipo,
+        }
+        for alerta in alertas
+    ]
+    ids_no_leidas = [alerta.id for alerta in alertas if not alerta.leida]
+    if ids_no_leidas:
+        Alerta.objects.filter(id__in=ids_no_leidas).update(leida=True)
+    return JsonResponse(
+        {'alertas': alertas_data, 'no_leidas_count': no_leidas_count}
+    )
 
-        if not alerta.leida:
-            alerta.leida = True
-            alerta.save()
-
-    return JsonResponse({
-        'alertas': alertas_data,
-        'no_leidas_count': alertas_no_leidas_count
-    })
 
 @login_required
 def contar_alertas_no_leidas(request):

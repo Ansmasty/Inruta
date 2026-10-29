@@ -1,0 +1,17 @@
+[run]
+source =
+    usuarios
+    sistema_viajes
+omit =
+    */migrations/*
+    */tests/*
+    */tests.py
+    */wsgi.py
+    */asgi.py
+    */manage.py
+    manage.py
+
+[report]
+show_missing = True
+skip_empty = True
+
