@@ -891,4 +891,3 @@ class PruebasVistasCicloVidaViaje(TestCase):
             resp_err_ajax.json(),
             {'success': False, 'message': mensaje_err},
         )
-

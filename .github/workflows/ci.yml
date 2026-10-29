@@ -74,4 +74,4 @@ jobs:
         working-directory: sistema_viajes
         run: |
           coverage run --rcfile=../.coveragerc manage.py test --settings=sistema_viajes.settings.pruebas
-          coverage report --rcfile=../.coveragerc -m
+          coverage report --rcfile=../.coveragerc -m --fail-under=95
