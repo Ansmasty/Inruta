@@ -17,4 +17,3 @@ def crear_referencia_usuario(user_id: int | None) -> str:
         hashlib.sha256,
     ).hexdigest()[:12].upper()
     return f'USR-{digest}'
-

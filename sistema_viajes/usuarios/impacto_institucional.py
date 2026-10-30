@@ -14,15 +14,9 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce, ExtractHour
 
-from .fechas import filtrar_por_fecha
-from .models import RegistroEventoViaje, ReservaViaje, Viaje
-
-ESTADOS_RESERVA_CONFIRMADOS: tuple[str, ...] = (
-    ReservaViaje.Estado.RESERVADO,
-    ReservaViaje.Estado.A_BORDO,
-    ReservaViaje.Estado.DESCENDIDO,
-    ReservaViaje.Estado.CONFIRMADO,
-)
+from .filtros_eventos import aplicar_filtros_sede_y_fecha
+from .models import RegistroEventoViaje, Viaje
+from .services import ESTADOS_RESERVA_CONFIRMADOS
 
 
 class ServicioImpactoInstitucional:
@@ -45,17 +39,12 @@ class ServicioImpactoInstitucional:
                 ),
             )
         )
-        if filtros and filtros.sede:
-            viajes = viajes.filter(conductor__sede=filtros.sede)
-        if filtros:
-            viajes = filtrar_por_fecha(
-                viajes,
-                'eventos_trazabilidad__ocurrido_en',
-                filtros.fecha_desde,
-                filtros.fecha_hasta,
-                filtros.zona_horaria,
-            )
-        return viajes
+        return aplicar_filtros_sede_y_fecha(
+            viajes,
+            filtros,
+            'conductor__sede',
+            'eventos_trazabilidad__ocurrido_en',
+        )
 
     @staticmethod
     def _reservas_validas(filtros: Any = None) -> Any:
@@ -78,17 +67,12 @@ class ServicioImpactoInstitucional:
             viaje_terminado=True,
             viaje_cancelado=False,
         )
-        if filtros and filtros.sede:
-            reservas = reservas.filter(viaje__conductor__sede=filtros.sede)
-        if filtros:
-            reservas = filtrar_por_fecha(
-                reservas,
-                'ocurrido_en',
-                filtros.fecha_desde,
-                filtros.fecha_hasta,
-                filtros.zona_horaria,
-            )
-        return reservas
+        return aplicar_filtros_sede_y_fecha(
+            reservas,
+            filtros,
+            'viaje__conductor__sede',
+            'ocurrido_en',
+        )
 
     @classmethod
     def obtener_impacto_ambiental(cls, filtros: Any = None) -> dict[str, Any]:
@@ -164,16 +148,12 @@ class ServicioImpactoInstitucional:
                 ),
             )
         )
-        if filtros and filtros.sede:
-            eventos = eventos.filter(viaje__conductor__sede=filtros.sede)
-        if filtros:
-            eventos = filtrar_por_fecha(
-                eventos,
-                'ocurrido_en',
-                filtros.fecha_desde,
-                filtros.fecha_hasta,
-                filtros.zona_horaria,
-            )
+        eventos = aplicar_filtros_sede_y_fecha(
+            eventos,
+            filtros,
+            'viaje__conductor__sede',
+            'ocurrido_en',
+        )
         return (
             eventos
             .values(
@@ -191,16 +171,12 @@ class ServicioImpactoInstitucional:
     def obtener_horarios_punta(filtros: Any = None) -> Any:
         """Distribuye viajes activos por hora mediante una agregacion SQL."""
         viajes = Viaje.objects.filter(activo=True)
-        if filtros and filtros.sede:
-            viajes = viajes.filter(conductor__sede=filtros.sede)
-        if filtros:
-            viajes = filtrar_por_fecha(
-                viajes,
-                'creado_en',
-                filtros.fecha_desde,
-                filtros.fecha_hasta,
-                filtros.zona_horaria,
-            )
+        viajes = aplicar_filtros_sede_y_fecha(
+            viajes,
+            filtros,
+            'conductor__sede',
+            'creado_en',
+        )
         return (
             viajes
             .annotate(hora_punta=ExtractHour('hora'))

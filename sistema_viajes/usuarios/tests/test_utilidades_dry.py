@@ -98,4 +98,3 @@ class PruebasUtilidadesDry(SimpleTestCase):
         self.assertNotEqual(ref_1, ref_2)
         self.assertTrue(ref_1.startswith('USR-'))
         self.assertEqual(len(ref_1), 16)
-

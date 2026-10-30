@@ -8,7 +8,7 @@ from typing import Any
 from django.http import HttpResponse
 from django.utils import timezone
 
-from .fechas import filtrar_por_fecha
+from .filtros_eventos import aplicar_filtros_eventos
 from .models import HistorialExportacion, RegistroEventoViaje
 from .referencias import crear_referencia_usuario
 from .services import FiltrosDashboard, ServicioDashboard
@@ -56,29 +56,15 @@ def previsualizar_reporte(
 
 def construir_consulta_reporte(filters: FiltrosDashboard) -> Any:
     """Construye el queryset filtrado de eventos exportables."""
-    eventos = RegistroEventoViaje.objects.select_related(
-        'viaje',
-        'viaje__conductor',
-        'usuario_actor',
-        'usuario_afectado',
+    eventos = aplicar_filtros_eventos(
+        RegistroEventoViaje.objects.select_related(
+            'viaje',
+            'viaje__conductor',
+            'usuario_actor',
+            'usuario_afectado',
+        ),
+        filters,
     )
-    eventos = filtrar_por_fecha(
-        eventos,
-        'ocurrido_en',
-        filters.fecha_desde,
-        filters.fecha_hasta,
-        filters.zona_horaria,
-    )
-    if filters.sede:
-        eventos = eventos.filter(viaje__conductor__sede=filters.sede)
-    if filters.estado_viaje:
-        eventos = eventos.filter(
-            viaje__activo=(filters.estado_viaje == 'activo')
-        )
-    if filters.rol == 'conductor':
-        eventos = eventos.filter(viaje__conductor__isnull=False)
-    elif filters.rol == 'pasajero':
-        eventos = eventos.filter(usuario_afectado__isnull=False)
     if filters.institucion is not None:
         raise NotImplementedError(
             'El filtro por institucion requiere un campo institucion '

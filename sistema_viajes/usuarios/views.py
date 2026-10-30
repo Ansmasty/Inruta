@@ -34,16 +34,17 @@ from django.views.decorators.http import (
 )
 
 from . import servicios_viaje
+from .acciones_viaje import ResultadoAccionViaje, ejecutar_accion_viaje
 from .constantes import (
     CARRERAS_INSTITUCIONALES,
     ESTACIONAMIENTOS_POR_SEDE,
     ESTACIONAMIENTO_POR_DEFECTO,
     MENSAJE_METODO_NO_PERMITIDO,
-    MENSAJE_METODO_NO_PERMITIDO_PUNTO,
     PRIORIDAD_ALERTA_MEDIA,
     SEDES_INSTITUCIONALES,
     es_peticion_ajax,
 )
+from .decoradores import solo_post
 from .impacto_institucional import ServicioImpactoInstitucional
 from .models import (
     Alerta,
@@ -107,6 +108,11 @@ def _contexto_filtros(filtros):
     return values
 
 
+def _hash_token(token_plano: str) -> str:
+    """Calcula el digest SHA-256 en hexadecimal de un token en texto plano."""
+    return hashlib.sha256(token_plano.encode('utf-8')).hexdigest()
+
+
 def generar_token_seguro(usuario, tipo, minutos_validez):
     TokenUsuario.objects.filter(
         usuario=usuario,
@@ -116,7 +122,7 @@ def generar_token_seguro(usuario, tipo, minutos_validez):
 
     while True:
         token_plano = secrets.token_urlsafe(48)
-        token_hash = hashlib.sha256(token_plano.encode('utf-8')).hexdigest()
+        token_hash = _hash_token(token_plano)
         try:
             TokenUsuario.objects.create(
                 usuario=usuario,
@@ -130,7 +136,7 @@ def generar_token_seguro(usuario, tipo, minutos_validez):
 
 
 def obtener_token_valido(token_plano, tipo):
-    token_hash = hashlib.sha256(token_plano.encode('utf-8')).hexdigest()
+    token_hash = _hash_token(token_plano)
     return TokenUsuario.objects.filter(
         token=token_hash,
         tipo=tipo,
@@ -140,7 +146,7 @@ def obtener_token_valido(token_plano, tipo):
 
 
 def consumir_token_seguro(token_plano, tipo):
-    token_hash = hashlib.sha256(token_plano.encode('utf-8')).hexdigest()
+    token_hash = _hash_token(token_plano)
     with transaction.atomic():
         token_usuario = TokenUsuario.objects.select_for_update().filter(
             token=token_hash,
@@ -170,6 +176,37 @@ def enviar_correo_institucional(usuario, asunto, mensaje, url_enlace):
     )
     correo.attach_alternative(mensaje_html, 'text/html')
     correo.send(fail_silently=False)
+
+
+def _enviar_enlace_token_institucional(
+    request: HttpRequest,
+    usuario: Usuario,
+    tipo_token: str,
+    minutos_validez: int,
+    nombre_ruta: str,
+    asunto: str,
+    mensaje: str,
+) -> None:
+    """Genera un token seguro, construye su URL absoluta y envia el correo."""
+    token_plano = generar_token_seguro(usuario, tipo_token, minutos_validez)
+    url_enlace = request.build_absolute_uri(
+        reverse(nombre_ruta, args=[token_plano])
+    )
+    enviar_correo_institucional(usuario, asunto, mensaje, url_enlace)
+
+
+def _renderizar_vista_inicio_sesion(request: HttpRequest) -> HttpResponse:
+    """Renderiza VistaInicioDeSesion.html con token CSRF, sedes y carreras."""
+    csrf_token = get_token(request)
+    return render(
+        request,
+        'VistaInicioDeSesion.html',
+        {
+            'csrf_token': csrf_token,
+            'sedes': SEDES_INSTITUCIONALES,
+            'carreras': CARRERAS_INSTITUCIONALES,
+        },
+    )
 
 #Función que permite el inicio de sesión de un usuario, obteniendo el token de la sesión
 
@@ -227,16 +264,7 @@ def InicioDeSesion(request):
         login(request, usuario)
         return JsonResponse({'success': True, 'tipo_usuario': tipo_usuario})
     else:
-        csrf_token = get_token(request)
-        return render(
-            request,
-            'VistaInicioDeSesion.html',
-            {
-                'csrf_token': csrf_token,
-                'sedes': SEDES_INSTITUCIONALES,
-                'carreras': CARRERAS_INSTITUCIONALES,
-            },
-        )
+        return _renderizar_vista_inicio_sesion(request)
 
 
 # Función que permite registrar un viaje obteniendo el token de la sesión
@@ -369,19 +397,15 @@ def RegistrarUsuario(request):
                     sede=sede,
                     is_active=False,
                 )
-                token_plano = generar_token_seguro(
+                _enviar_enlace_token_institucional(
+                    request,
                     usuario,
                     TokenUsuario.TIPO_ACTIVACION,
                     settings.TIEMPO_TOKEN_ACTIVACION_MINUTOS,
-                )
-                url_activacion = request.build_absolute_uri(
-                    reverse('activar_cuenta', args=[token_plano])
-                )
-                enviar_correo_institucional(
-                    usuario,
+                    'activar_cuenta',
                     'Activa tu cuenta de InRuta',
-                    'Confirma tu identidad institucional para activar tu cuenta.',
-                    url_activacion,
+                    'Confirma tu identidad institucional para activar '
+                    'tu cuenta.',
                 )
         except Exception:
             registrador.exception('Error al registrar usuario o enviar correo')
@@ -398,16 +422,7 @@ def RegistrarUsuario(request):
         return redirect('VistaInicioDeSesion')
 
     # Si no es POST, devolvemos la vista con los datos necesarios para el formulario
-    csrf_token = get_token(request)
-    return render(
-        request,
-        'VistaInicioDeSesion.html',
-        {
-            'csrf_token': csrf_token,
-            'sedes': SEDES_INSTITUCIONALES,
-            'carreras': CARRERAS_INSTITUCIONALES,
-        },
-    )
+    return _renderizar_vista_inicio_sesion(request)
 
 
 def activar_cuenta(request, token):
@@ -437,19 +452,14 @@ def solicitar_recuperacion(request):
     usuario = Usuario.objects.filter(email=email, is_active=True).first()
 
     if usuario is not None and email.endswith('@inacapmail.cl'):
-        token_plano = generar_token_seguro(
+        _enviar_enlace_token_institucional(
+            request,
             usuario,
             TokenUsuario.TIPO_RECUPERACION,
             settings.TIEMPO_TOKEN_RECUPERACION_MINUTOS,
-        )
-        url_recuperacion = request.build_absolute_uri(
-            reverse('restablecer_contrasena', args=[token_plano])
-        )
-        enviar_correo_institucional(
-            usuario,
+            'restablecer_contrasena',
             'Recupera tu contraseña de InRuta',
             'Hemos recibido una solicitud para cambiar tu contraseña.',
-            url_recuperacion,
         )
 
     return JsonResponse({
@@ -524,78 +534,66 @@ def EliminarCuenta(request):
     else:
         return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
 
-#Función que permite editar un usuario
-@login_required
-def editar_usuario_conductor(request):
+def _editar_perfil_usuario(
+    request: HttpRequest,
+    campos_actualizables: tuple[str, ...],
+    ruta_redireccion: str,
+    plantilla: str,
+) -> HttpResponse:
+    """Actualiza en el usuario autenticado los campos no vacios del POST."""
     if request.method == 'POST':
         user = request.user
-        username = request.POST.get('username')
-        carrera = request.POST.get('carrera')
-        sede = request.POST.get('sede')
-        patente = request.POST.get('patente')
-        vehiculo = request.POST.get('vehiculo')
-        telefono = request.POST.get('telefono')
-
-        if username:
-            user.username = username
-        if carrera:
-            user.carrera = carrera
-        if sede:
-            user.sede = sede
-        if patente:
-            user.patente = patente
-        if vehiculo:
-            user.vehiculo = vehiculo
-        if telefono:
-            user.telefono = telefono
-
+        for campo in campos_actualizables:
+            valor = request.POST.get(campo)
+            if valor:
+                setattr(user, campo, valor)
         user.save()
-        return redirect('perfilUsuarioConductor')
-    return render(request, 'VistaPerfilUsuarioConductor.html')
+        return redirect(ruta_redireccion)
+    return render(request, plantilla)
 
-#Función que permite editar un usuario pasajero
+
+# Función que permite editar un usuario
 @login_required
-def editar_usuario_pasajero(request):
-    if request.method == 'POST':
-        user = request.user
-        username = request.POST.get('username')
-        carrera = request.POST.get('carrera')
-        sede = request.POST.get('sede')
-        telefono = request.POST.get('telefono')
+def editar_usuario_conductor(request: HttpRequest) -> HttpResponse:
+    campos = ('username', 'carrera', 'sede', 'patente', 'vehiculo', 'telefono')
+    return _editar_perfil_usuario(
+        request,
+        campos,
+        'perfilUsuarioConductor',
+        'VistaPerfilUsuarioConductor.html',
+    )
 
-        if username:
-            user.username = username
-        if carrera:
-            user.carrera = carrera
-        if sede:
-            user.sede = sede
-        if telefono:
-            user.telefono = telefono
-        user.save()
-        return redirect('perfilUsuarioPasajero')
-    return render(request, 'VistaPerfilUsuarioPasajero.html')
 
-#Función que permite cambiar la contraseña del usuario
+# Función que permite editar un usuario pasajero
+@login_required
+def editar_usuario_pasajero(request: HttpRequest) -> HttpResponse:
+    return _editar_perfil_usuario(
+        request,
+        ('username', 'carrera', 'sede', 'telefono'),
+        'perfilUsuarioPasajero',
+        'VistaPerfilUsuarioPasajero.html',
+    )
+
+
+# Función que permite cambiar la contraseña del usuario
 @login_required
 def CambiarContraseña(request):
     if request.method != 'POST':
-        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
+        return JsonResponse(
+            {'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO},
+            status=405,
+        )
 
     usuario = request.user
     try:
-        token_plano = generar_token_seguro(
+        _enviar_enlace_token_institucional(
+            request,
             usuario,
             TokenUsuario.TIPO_RECUPERACION,
             settings.TIEMPO_TOKEN_RECUPERACION_MINUTOS,
-        )
-        url_cambio = request.build_absolute_uri(
-            reverse('restablecer_contrasena', args=[token_plano])
-        )
-        enviar_correo_institucional(
-            usuario,
+            'restablecer_contrasena',
             'Autoriza el cambio de contraseña de InRuta',
             'Confirma el cambio de tus credenciales desde este correo.',
-            url_cambio,
         )
     except Exception:
         registrador.exception('Error al enviar correo de cambio de contraseña')
@@ -609,227 +607,232 @@ def CambiarContraseña(request):
         'message': 'Revisa tu correo institucional para autorizar el cambio.',
     })
 
+
 # Función que permite a un pasajero reservar cupo de forma atómica y segura
 @login_required
-def reservar_viaje(request, viaje_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+@solo_post
+def reservar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
     punto_bajada = request.POST.get('punto_bajada', '').strip() or None
-    es_ajax = es_peticion_ajax(request)
+
+    def _accion() -> ResultadoAccionViaje:
+        servicios_viaje.reservar_cupo(
+            viaje_id, request.user, punto_bajada=punto_bajada
+        )
+        return ('¡Cupo reservado con éxito!', {}, False)
+
     try:
-        servicios_viaje.reservar_cupo(viaje_id, request.user, punto_bajada=punto_bajada)
-        mensaje_exito = "¡Cupo reservado con éxito!"
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje_exito})
-        messages.success(request, mensaje_exito)
-    except ValidationError as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
+        return ejecutar_accion_viaje(
+            request, _accion, 'homePasajero',
+            excepciones_controladas=(ValidationError,),
+        )
     except Exception:
         registrador.exception(
             'Error inesperado al reservar viaje %s', viaje_id
         )
-        mensaje_error = "Ocurrió un error al procesar la reserva. Inténtalo nuevamente."
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=500)
+        mensaje_error = (
+            'Ocurrió un error al procesar la reserva. Inténtalo nuevamente.'
+        )
+        if es_peticion_ajax(request):
+            return JsonResponse(
+                {'success': False, 'message': mensaje_error}, status=500
+            )
         messages.error(request, mensaje_error)
-    return redirect('homePasajero')
+        return redirect('homePasajero')
 
 
 # Función que permite a un pasajero cancelar su reserva con auditoría
 @login_required
-def cancelar_reserva(request, viaje_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
-    motivo = request.POST.get('motivo', 'Cancelación voluntaria por el pasajero').strip()
-    es_ajax = es_peticion_ajax(request)
-    try:
-        viaje, fue_penalizado = servicios_viaje.cancelar_reserva_pasajero(
+@solo_post
+def cancelar_reserva(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    motivo = request.POST.get(
+        'motivo', 'Cancelación voluntaria por el pasajero'
+    ).strip()
+
+    def _accion() -> ResultadoAccionViaje:
+        _, fue_penalizado = servicios_viaje.cancelar_reserva_pasajero(
             viaje_id, request.user, motivo=motivo
         )
         if fue_penalizado:
-            mensaje = "Tu reserva fue cancelada. Ten presente que aplicó penalización por cancelación tardía."
+            mensaje = (
+                'Tu reserva fue cancelada. Ten presente que aplicó '
+                'penalización por cancelación tardía.'
+            )
         else:
-            mensaje = "Tu reserva fue cancelada exitosamente."
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'penalizado': fue_penalizado})
-        if fue_penalizado:
-            messages.warning(request, mensaje)
-        else:
-            messages.success(request, mensaje)
-    except ValidationError as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('homePasajero')
+            mensaje = 'Tu reserva fue cancelada exitosamente.'
+        return (mensaje, {'penalizado': fue_penalizado}, fue_penalizado)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'homePasajero',
+        excepciones_controladas=(ValidationError,),
+    )
 
 
-# Función que permite al conductor cancelar un viaje (sin borrarlo de la base de datos)
+# Función que permite al conductor cancelar un viaje (sin borrarlo de la BD)
 @login_required
-def eliminar_viaje(request, viaje_id):
-    """
-    Cancela un viaje del conductor manteniendo la trazabilidad histórica
-    (reemplaza el viaje.delete() destructivo anterior).
-    """
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+@solo_post
+def eliminar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    """Cancela un viaje del conductor manteniendo la trazabilidad historica."""
     motivo = request.POST.get('motivo', 'Cancelado por el conductor').strip()
     detalles = request.POST.get('detalles', '').strip()
-    es_ajax = es_peticion_ajax(request)
-    try:
-        viaje, fue_penalizado = servicios_viaje.cancelar_viaje_conductor(
+
+    def _accion() -> ResultadoAccionViaje:
+        _, fue_penalizado = servicios_viaje.cancelar_viaje_conductor(
             viaje_id, request.user, motivo=motivo, detalles=detalles
         )
-        mensaje = "El viaje ha sido cancelado y los pasajeros han sido notificados."
+        mensaje = (
+            'El viaje ha sido cancelado y los pasajeros han sido notificados.'
+        )
         if fue_penalizado:
-            mensaje += " Aplica penalización por cancelación con el viaje ya iniciado."
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'penalizado': fue_penalizado})
-        messages.success(request, mensaje)
-    except (ValidationError, PermissionDenied) as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('destinoConductor')
+            mensaje += (
+                ' Aplica penalización por cancelación con el viaje ya '
+                'iniciado.'
+            )
+        return (mensaje, {'penalizado': fue_penalizado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
 
 # Vista para que el conductor inicie el viaje en el punto de encuentro
 @login_required
-def iniciar_viaje_view(request, viaje_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
-    es_ajax = es_peticion_ajax(request)
-    try:
+@solo_post
+def iniciar_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
         viaje = servicios_viaje.iniciar_viaje(viaje_id, request.user)
-        mensaje = "Viaje iniciado. Se ha notificado a tus pasajeros que estás en el punto de encuentro."
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'estado': viaje.estado})
-        messages.success(request, mensaje)
-    except (ValidationError, PermissionDenied) as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('destinoConductor')
+        mensaje = (
+            'Viaje iniciado. Se ha notificado a tus pasajeros que estás '
+            'en el punto de encuentro.'
+        )
+        return (mensaje, {'estado': viaje.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
 
 # Vista para que el conductor confirme la salida a carretera / en ruta
 @login_required
-def partir_viaje_view(request, viaje_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
-    es_ajax = es_peticion_ajax(request)
-    try:
+@solo_post
+def partir_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
         viaje = servicios_viaje.partir_en_viaje(viaje_id, request.user)
-        mensaje = "¡En camino! El viaje ahora figura en ruta hacia el destino."
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'estado': viaje.estado})
-        messages.success(request, mensaje)
-    except (ValidationError, PermissionDenied) as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('destinoConductor')
+        mensaje = (
+            '¡En camino! El viaje ahora figura en ruta hacia el destino.'
+        )
+        return (mensaje, {'estado': viaje.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
 
 # Vista para que el conductor finalice el viaje
 @login_required
-def terminar_viaje_view(request, viaje_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
-    es_ajax = es_peticion_ajax(request)
-    try:
+@solo_post
+def terminar_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
         viaje = servicios_viaje.terminar_viaje(viaje_id, request.user)
-        mensaje = "El viaje ha finalizado con éxito. ¡Gracias por compartir tu ruta!"
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'estado': viaje.estado})
-        messages.success(request, mensaje)
-    except (ValidationError, PermissionDenied) as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('destinoConductor')
+        mensaje = (
+            'El viaje ha finalizado con éxito. '
+            '¡Gracias por compartir tu ruta!'
+        )
+        return (mensaje, {'estado': viaje.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
 
 # Vista para que el conductor marque la bajada de un pasajero
 @login_required
-def marcar_descenso_view(request, viaje_id, pasajero_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
-    es_ajax = es_peticion_ajax(request)
-    try:
-        reserva = servicios_viaje.marcar_pasajero_descendido(viaje_id, request.user, pasajero_id)
-        mensaje = f"Se registró la bajada de {reserva.pasajero.nombre_completo}."
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'estado_reserva': reserva.estado})
-        messages.success(request, mensaje)
-    except (ValidationError, PermissionDenied) as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('destinoConductor')
+@solo_post
+def marcar_descenso_view(
+    request: HttpRequest, viaje_id: int, pasajero_id: int
+) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        reserva = servicios_viaje.marcar_pasajero_descendido(
+            viaje_id, request.user, pasajero_id
+        )
+        mensaje = (
+            f'Se registró la bajada de {reserva.pasajero.nombre_completo}.'
+        )
+        return (mensaje, {'estado_reserva': reserva.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
 
 # Vista para que el conductor acepte una solicitud de reserva
 @login_required
-def aceptar_reserva_view(request, viaje_id, pasajero_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
-    es_ajax = es_peticion_ajax(request)
-    try:
-        reserva = servicios_viaje.aceptar_solicitud_reserva(viaje_id, request.user, pasajero_id)
-        mensaje = f"Has aceptado a {reserva.pasajero.nombre_completo} en tu viaje."
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'pasajero_id': pasajero_id})
-        messages.success(request, mensaje)
-    except (ValidationError, PermissionDenied) as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('viaje_activo_conductor', viaje_id=viaje_id)
+@solo_post
+def aceptar_reserva_view(
+    request: HttpRequest, viaje_id: int, pasajero_id: int
+) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        reserva = servicios_viaje.aceptar_solicitud_reserva(
+            viaje_id, request.user, pasajero_id
+        )
+        mensaje = (
+            f'Has aceptado a {reserva.pasajero.nombre_completo} en tu viaje.'
+        )
+        return (mensaje, {'pasajero_id': pasajero_id}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'viaje_activo_conductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+        viaje_id=viaje_id,
+    )
 
 
 # Vista para que el conductor rechace una solicitud de reserva
 @login_required
-def rechazar_reserva_view(request, viaje_id, pasajero_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
+@solo_post
+def rechazar_reserva_view(
+    request: HttpRequest, viaje_id: int, pasajero_id: int
+) -> HttpResponse:
     motivo = request.POST.get('motivo', 'Cupo no disponible').strip()
-    es_ajax = es_peticion_ajax(request)
-    try:
-        reserva = servicios_viaje.rechazar_solicitud_reserva(viaje_id, request.user, pasajero_id, motivo=motivo)
-        mensaje = f"Has rechazado la solicitud de {reserva.pasajero.nombre_completo}. El cupo ha sido liberado."
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'pasajero_id': pasajero_id})
-        messages.success(request, mensaje)
-    except (ValidationError, PermissionDenied) as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('viaje_activo_conductor', viaje_id=viaje_id)
+
+    def _accion() -> ResultadoAccionViaje:
+        reserva = servicios_viaje.rechazar_solicitud_reserva(
+            viaje_id, request.user, pasajero_id, motivo=motivo
+        )
+        mensaje = (
+            f'Has rechazado la solicitud de '
+            f'{reserva.pasajero.nombre_completo}. El cupo ha sido liberado.'
+        )
+        return (mensaje, {'pasajero_id': pasajero_id}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'viaje_activo_conductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+        viaje_id=viaje_id,
+    )
+
 
 # Vista para que el pasajero confirme su llegada
 @login_required
-def confirmar_llegada_view(request, viaje_id):
-    if request.method != 'POST':
-        return HttpResponseBadRequest(MENSAJE_METODO_NO_PERMITIDO_PUNTO)
-    es_ajax = es_peticion_ajax(request)
-    try:
-        reserva = servicios_viaje.confirmar_llegada_pasajero(viaje_id, request.user)
-        mensaje = "¡Has confirmado tu llegada conforme!"
-        if es_ajax:
-            return JsonResponse({'success': True, 'message': mensaje, 'estado_reserva': reserva.estado})
-        messages.success(request, mensaje)
-    except ValidationError as error:
-        mensaje_error = error.message if hasattr(error, 'message') else str(error)
-        if es_ajax:
-            return JsonResponse({'success': False, 'message': mensaje_error}, status=400)
-        messages.error(request, mensaje_error)
-    return redirect('homePasajero')
+@solo_post
+def confirmar_llegada_view(
+    request: HttpRequest, viaje_id: int
+) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        reserva = servicios_viaje.confirmar_llegada_pasajero(
+            viaje_id, request.user
+        )
+        mensaje = '¡Has confirmado tu llegada conforme!'
+        return (mensaje, {'estado_reserva': reserva.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'homePasajero',
+        excepciones_controladas=(ValidationError,),
+    )
 
 #Función que permite al conductor modificar un viaje
 @login_required
@@ -852,18 +855,9 @@ def modificar_viaje(request, viaje_id):
 def registro(request):
     return render(request, 'VistaInicioDeSesion.html')
 
-#Path que renderiza la vista de inicio de sesión
-def vista_login(request):
-    csrf_token = get_token(request)
-    return render(
-        request,
-        'VistaInicioDeSesion.html',
-        {
-            'csrf_token': csrf_token,
-            'sedes': SEDES_INSTITUCIONALES,
-            'carreras': CARRERAS_INSTITUCIONALES,
-        },
-    )
+# Path que renderiza la vista de inicio de sesion
+def vista_login(request: HttpRequest) -> HttpResponse:
+    return _renderizar_vista_inicio_sesion(request)
 
 
 #Path que renderiza la vista del home conductor
@@ -1237,5 +1231,3 @@ def admin_assign_reward(request):
         },
     )
     return redirect('admin_ranking')
-
-

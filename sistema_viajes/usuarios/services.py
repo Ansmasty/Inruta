@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.db.models import Avg, Count, Q, Sum
 
-from .fechas import filtrar_por_fecha
+from .filtros_eventos import aplicar_filtros_eventos
 from .models import RegistroEventoViaje, ReservaViaje, Usuario, Viaje
 
 ESTADOS_RESERVA_CONFIRMADOS: tuple[str, ...] = (
@@ -93,26 +93,9 @@ class ServicioDashboard:
 
     @classmethod
     def _eventos_filtrados(cls, filtros: FiltrosDashboard) -> Any:
-        eventos = filtrar_por_fecha(
-            RegistroEventoViaje.objects.all(),
-            'ocurrido_en',
-            filtros.fecha_desde,
-            filtros.fecha_hasta,
-            filtros.zona_horaria,
+        return aplicar_filtros_eventos(
+            RegistroEventoViaje.objects.all(), filtros
         )
-
-        if filtros.sede:
-            eventos = eventos.filter(viaje__conductor__sede=filtros.sede)
-        if filtros.estado_viaje:
-            eventos = eventos.filter(
-                viaje__activo=(filtros.estado_viaje == 'activo')
-            )
-        if filtros.rol == 'conductor':
-            eventos = eventos.filter(viaje__conductor__isnull=False)
-        elif filtros.rol == 'pasajero':
-            eventos = eventos.filter(usuario_afectado__isnull=False)
-
-        return eventos
 
     @classmethod
     def _viajes_filtrados(cls, filtros: FiltrosDashboard) -> Any:

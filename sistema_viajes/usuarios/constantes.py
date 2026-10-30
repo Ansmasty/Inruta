@@ -51,4 +51,3 @@ def es_peticion_ajax(request: HttpRequest) -> bool:
     return (
         request.headers.get(CABECERA_SOLICITUD_AJAX) == VALOR_SOLICITUD_AJAX
     )
-

@@ -1,5 +1,9 @@
+from __future__ import annotations
+
 import hashlib
 import logging
+from typing import Any
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.urls import reverse
@@ -114,9 +118,64 @@ def _obtener_pasajeros_afectados_cancelacion(viaje: Viaje) -> list[Usuario]:
     return [r.pasajero for r in reservas]
 
 
+def _obtener_viaje_bloqueado(viaje_id: int) -> Viaje:
+    """Obtiene y bloquea el viaje por clave primaria o lanza error."""
+    try:
+        return Viaje.objects.select_for_update().get(pk=viaje_id)
+    except Viaje.DoesNotExist:
+        raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
+
+
+def _obtener_viaje_bloqueado_conductor(
+    viaje_id: int, conductor: Usuario, mensaje_permiso: str
+) -> Viaje:
+    """Bloquea el viaje y verifica que el usuario sea su conductor."""
+    viaje = _obtener_viaje_bloqueado(viaje_id)
+    if viaje.conductor_id != conductor.id:
+        raise PermissionDenied(mensaje_permiso)
+    return viaje
+
+
+def _obtener_reserva_bloqueada(
+    viaje: Viaje, mensaje_error: str, **criterios_filtro: Any
+) -> ReservaViaje:
+    """Obtiene y bloquea una reserva del viaje o lanza ValidationError."""
+    reserva = (
+        ReservaViaje.objects.select_for_update()
+        .filter(viaje=viaje, **criterios_filtro)
+        .first()
+    )
+    if not reserva:
+        raise ValidationError(mensaje_error)
+    return reserva
+
+
+def _notificar_pasajeros_viaje(
+    viaje: Viaje,
+    pasajeros: list[Usuario],
+    titulo: str,
+    mensaje: str,
+    tipo: str,
+    prioridad: str,
+    enlace_accion: str = '',
+) -> None:
+    """Envia una alerta focalizada a cada pasajero de la lista recibida."""
+    for pasajero in pasajeros:
+        enviar_alerta_focalizada(
+            usuario=pasajero,
+            titulo=titulo,
+            mensaje=mensaje,
+            tipo=tipo,
+            viaje=viaje,
+            prioridad=prioridad,
+            enlace_accion=enlace_accion,
+        )
+
+
 # ============================================================================
 # BLOQUE 2: RESERVA CONCURRENTE CON BLOQUEO A NIVEL DE FILA
 # ============================================================================
+
 
 def reservar_cupo(
     viaje_id: int,
@@ -125,47 +184,41 @@ def reservar_cupo(
 ) -> ReservaViaje:
     """Crea solicitud de reserva en PENDIENTE y retiene cupo atomicamente."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
+        viaje = _obtener_viaje_bloqueado(viaje_id)
 
         if viaje.estado != Viaje.ESTADO_PROGRAMADO:
             raise ValidationError(
-                "Solo se pueden solicitar cupos en viajes programados."
+                'Solo se pueden solicitar cupos en viajes programados.'
             )
 
         if viaje.conductor_id == pasajero.id:
             raise ValidationError(
-                "No puedes reservar un cupo en tu propio viaje."
+                'No puedes reservar un cupo en tu propio viaje.'
             )
 
+        estados_activos = [
+            ReservaViaje.Estado.PENDIENTE,
+            ReservaViaje.Estado.RESERVADO,
+            ReservaViaje.Estado.A_BORDO,
+        ]
         reserva_activa = (
             ReservaViaje.objects.select_for_update()
-            .filter(
-                viaje=viaje,
-                pasajero=pasajero,
-                estado__in=[
-                    ReservaViaje.Estado.PENDIENTE,
-                    ReservaViaje.Estado.RESERVADO,
-                    ReservaViaje.Estado.A_BORDO,
-                ],
-            )
+            .filter(viaje=viaje, pasajero=pasajero, estado__in=estados_activos)
             .first()
         )
         if reserva_activa:
             if reserva_activa.estado == ReservaViaje.Estado.PENDIENTE:
                 raise ValidationError(
-                    "Ya tienes una solicitud pendiente para este viaje. "
-                    "Espera la confirmación del conductor."
+                    'Ya tienes una solicitud pendiente para este viaje. '
+                    'Espera la confirmación del conductor.'
                 )
             raise ValidationError(
-                "Ya tienes un cupo confirmado en este viaje."
+                'Ya tienes un cupo confirmado en este viaje.'
             )
 
         if viaje.cupos <= 0:
             raise ValidationError(
-                "No quedan cupos disponibles para este viaje."
+                'No quedan cupos disponibles para este viaje.'
             )
 
         viaje.cupos -= 1
@@ -192,11 +245,11 @@ def reservar_cupo(
 
         enviar_alerta_focalizada(
             usuario=viaje.conductor,
-            titulo="Nueva solicitud de reserva",
+            titulo='Nueva solicitud de reserva',
             mensaje=(
-                f"{pasajero.nombre_completo} "
+                f'{pasajero.nombre_completo} '
                 f"({pasajero.carrera or 'Estudiante'}) ha solicitado "
-                f"unirse a tu viaje a {viaje.destino}."
+                f'unirse a tu viaje a {viaje.destino}.'
             ),
             tipo='solicitud_reserva',
             viaje=viaje,
@@ -212,38 +265,23 @@ def aceptar_solicitud_reserva(
 ) -> ReservaViaje:
     """El conductor acepta la solicitud pasando la reserva a RESERVADO."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
-
-        if viaje.conductor_id != conductor.id:
-            raise PermissionDenied(
-                "Solo el conductor del viaje puede aceptar solicitudes."
-            )
-
-        reserva = (
-            ReservaViaje.objects.select_for_update()
-            .filter(
-                viaje=viaje,
-                pasajero_id=pasajero_id,
-                estado=ReservaViaje.Estado.PENDIENTE,
-            )
-            .first()
+        viaje = _obtener_viaje_bloqueado_conductor(
+            viaje_id, conductor,
+            'Solo el conductor del viaje puede aceptar solicitudes.',
         )
-        if not reserva:
-            raise ValidationError(
-                "No se encontró una solicitud pendiente para este pasajero."
-            )
+        reserva = _obtener_reserva_bloqueada(
+            viaje,
+            'No se encontró una solicitud pendiente para este pasajero.',
+            pasajero_id=pasajero_id,
+            estado=ReservaViaje.Estado.PENDIENTE,
+        )
 
         reserva.estado = ReservaViaje.Estado.RESERVADO
         reserva.save()
 
         registrar_evento_viaje(
-            viaje,
-            RegistroEventoViaje.EVENTO_RESERVA,
-            actor=conductor,
-            afectado=reserva.pasajero,
+            viaje, RegistroEventoViaje.EVENTO_RESERVA,
+            actor=conductor, afectado=reserva.pasajero,
             detalles={
                 'accion': 'aceptada',
                 'conductor': conductor.nombre_completo,
@@ -252,10 +290,10 @@ def aceptar_solicitud_reserva(
 
         enviar_alerta_focalizada(
             usuario=reserva.pasajero,
-            titulo="¡Solicitud aceptada!",
+            titulo='¡Solicitud aceptada!',
             mensaje=(
-                f"{conductor.nombre_completo} ha aceptado tu solicitud "
-                f"hacia {viaje.destino}. Ya puedes ver los datos de contacto."
+                f'{conductor.nombre_completo} ha aceptado tu solicitud '
+                f'hacia {viaje.destino}. Ya puedes ver los datos de contacto.'
             ),
             tipo='reserva_aceptada',
             viaje=viaje,
@@ -270,33 +308,20 @@ def rechazar_solicitud_reserva(
     viaje_id: int,
     conductor: Usuario,
     pasajero_id: int,
-    motivo: str = "Cupo no disponible",
+    motivo: str = 'Cupo no disponible',
 ) -> ReservaViaje:
     """El conductor rechaza la solicitud: pasa a RECHAZADO y devuelve cupo."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
-
-        if viaje.conductor_id != conductor.id:
-            raise PermissionDenied(
-                "Solo el conductor del viaje puede rechazar solicitudes."
-            )
-
-        reserva = (
-            ReservaViaje.objects.select_for_update()
-            .filter(
-                viaje=viaje,
-                pasajero_id=pasajero_id,
-                estado=ReservaViaje.Estado.PENDIENTE,
-            )
-            .first()
+        viaje = _obtener_viaje_bloqueado_conductor(
+            viaje_id, conductor,
+            'Solo el conductor del viaje puede rechazar solicitudes.',
         )
-        if not reserva:
-            raise ValidationError(
-                "No se encontró una solicitud pendiente para este pasajero."
-            )
+        reserva = _obtener_reserva_bloqueada(
+            viaje,
+            'No se encontró una solicitud pendiente para este pasajero.',
+            pasajero_id=pasajero_id,
+            estado=ReservaViaje.Estado.PENDIENTE,
+        )
 
         reserva.estado = ReservaViaje.Estado.RECHAZADO
         reserva.save()
@@ -305,19 +330,17 @@ def rechazar_solicitud_reserva(
         viaje.save()
 
         registrar_evento_viaje(
-            viaje,
-            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
-            actor=conductor,
-            afectado=reserva.pasajero,
+            viaje, RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+            actor=conductor, afectado=reserva.pasajero,
             detalles={'accion': 'rechazada', 'motivo': motivo},
         )
 
         enviar_alerta_focalizada(
             usuario=reserva.pasajero,
-            titulo="Solicitud de viaje no aceptada",
+            titulo='Solicitud de viaje no aceptada',
             mensaje=(
-                f"Tu solicitud para el viaje hacia {viaje.destino} "
-                "no pudo ser aceptada por el conductor."
+                f'Tu solicitud para el viaje hacia {viaje.destino} '
+                'no pudo ser aceptada por el conductor.'
             ),
             tipo='reserva_rechazada',
             viaje=viaje,
@@ -331,19 +354,14 @@ def rechazar_solicitud_reserva(
 # BLOQUE 3: CONTROL DE CICLO DE VIDA (IDEMPOTENTE Y EXCLUSIVO DEL CONDUCTOR)
 # ============================================================================
 
+
 def iniciar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
     """Transicion: programado -> iniciado. Idempotente."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
-
-        if viaje.conductor_id != conductor.id:
-            raise PermissionDenied(
-                "Solo el conductor del viaje puede iniciarlo."
-            )
-
+        viaje = _obtener_viaje_bloqueado_conductor(
+            viaje_id, conductor,
+            'Solo el conductor del viaje puede iniciarlo.',
+        )
         if viaje.estado == Viaje.ESTADO_INICIADO:
             return viaje
 
@@ -357,19 +375,18 @@ def iniciar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
             viaje, RegistroEventoViaje.EVENTO_INICIO, actor=conductor
         )
 
-        for pasajero in _obtener_pasajeros_reservados(viaje):
-            enviar_alerta_focalizada(
-                usuario=pasajero,
-                titulo="Conductor en punto de encuentro",
-                mensaje=(
-                    f"{conductor.nombre_completo} ha llegado al punto de "
-                    f"encuentro en {viaje.origen}."
-                ),
-                tipo='viaje_iniciado',
-                viaje=viaje,
-                prioridad=PRIORIDAD_ALERTA_ALTA,
-                enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
-            )
+        _notificar_pasajeros_viaje(
+            viaje=viaje,
+            pasajeros=_obtener_pasajeros_reservados(viaje),
+            titulo='Conductor en punto de encuentro',
+            mensaje=(
+                f'{conductor.nombre_completo} ha llegado al punto de '
+                f'encuentro en {viaje.origen}.'
+            ),
+            tipo='viaje_iniciado',
+            prioridad=PRIORIDAD_ALERTA_ALTA,
+            enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
+        )
 
         return viaje
 
@@ -377,16 +394,10 @@ def iniciar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
 def partir_en_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
     """Transicion: iniciado -> en_viaje. Idempotente."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
-
-        if viaje.conductor_id != conductor.id:
-            raise PermissionDenied(
-                "Solo el conductor del viaje puede actualizar su salida."
-            )
-
+        viaje = _obtener_viaje_bloqueado_conductor(
+            viaje_id, conductor,
+            'Solo el conductor del viaje puede actualizar su salida.',
+        )
         if viaje.estado == Viaje.ESTADO_EN_VIAJE:
             return viaje
 
@@ -397,25 +408,21 @@ def partir_en_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
         viaje.save()
 
         registrar_evento_viaje(
-            viaje,
-            RegistroEventoViaje.EVENTO_INICIO,
-            actor=conductor,
-            fase='en_viaje',
+            viaje, RegistroEventoViaje.EVENTO_INICIO,
+            actor=conductor, fase='en_viaje',
         )
 
-        for pasajero in _obtener_pasajeros_reservados(viaje):
-            enviar_alerta_focalizada(
-                usuario=pasajero,
-                titulo="Viaje en camino",
-                mensaje=(
-                    f"El vehículo ha iniciado el trayecto hacia "
-                    f"{viaje.destino}."
-                ),
-                tipo='viaje_en_viaje',
-                viaje=viaje,
-                prioridad=PRIORIDAD_ALERTA_ALTA,
-                enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
-            )
+        _notificar_pasajeros_viaje(
+            viaje=viaje,
+            pasajeros=_obtener_pasajeros_reservados(viaje),
+            titulo='Viaje en camino',
+            mensaje=(
+                f'El vehículo ha iniciado el trayecto hacia {viaje.destino}.'
+            ),
+            tipo='viaje_en_viaje',
+            prioridad=PRIORIDAD_ALERTA_ALTA,
+            enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
+        )
 
         return viaje
 
@@ -423,16 +430,10 @@ def partir_en_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
 def terminar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
     """Transicion: en_viaje -> terminado. Idempotente."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
-
-        if viaje.conductor_id != conductor.id:
-            raise PermissionDenied(
-                "Solo el conductor del viaje puede finalizarlo."
-            )
-
+        viaje = _obtener_viaje_bloqueado_conductor(
+            viaje_id, conductor,
+            'Solo el conductor del viaje puede finalizarlo.',
+        )
         if viaje.estado == Viaje.ESTADO_TERMINADO:
             return viaje
 
@@ -447,19 +448,18 @@ def terminar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
             viaje, RegistroEventoViaje.EVENTO_TERMINO, actor=conductor
         )
 
-        for pasajero in _obtener_pasajeros_reservados(viaje):
-            enviar_alerta_focalizada(
-                usuario=pasajero,
-                titulo="Viaje finalizado",
-                mensaje=(
-                    f"Has llegado a tu destino ({viaje.destino}). "
-                    "¡Gracias por viajar con InRuta!"
-                ),
-                tipo='viaje_terminado',
-                viaje=viaje,
-                prioridad=PRIORIDAD_ALERTA_MEDIA,
-                enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
-            )
+        _notificar_pasajeros_viaje(
+            viaje=viaje,
+            pasajeros=_obtener_pasajeros_reservados(viaje),
+            titulo='Viaje finalizado',
+            mensaje=(
+                f'Has llegado a tu destino ({viaje.destino}). '
+                '¡Gracias por viajar con InRuta!'
+            ),
+            tipo='viaje_terminado',
+            prioridad=PRIORIDAD_ALERTA_MEDIA,
+            enlace_accion=_enlace_seguimiento_pasajero(viaje.id),
+        )
 
         return viaje
 
@@ -468,47 +468,38 @@ def terminar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
 # BLOQUE 4: CANCELACIONES CON REGISTRO DE AUDITORIA Y PENALIZACION
 # ============================================================================
 
+
 def cancelar_reserva_pasajero(
     viaje_id: int,
     pasajero: Usuario,
-    motivo: str = "Cancelación por parte del pasajero",
+    motivo: str = 'Cancelación por parte del pasajero',
 ) -> tuple[Viaje, bool]:
     """Cancela la reserva o solicitud de un pasajero y restituye el cupo."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
-
-        reserva = (
-            ReservaViaje.objects.select_for_update()
-            .filter(
-                viaje=viaje,
-                pasajero=pasajero,
-                estado__in=[
-                    ReservaViaje.Estado.PENDIENTE,
-                    ReservaViaje.Estado.RESERVADO,
-                    ReservaViaje.Estado.A_BORDO,
-                ],
-            )
-            .first()
+        viaje = _obtener_viaje_bloqueado(viaje_id)
+        reserva = _obtener_reserva_bloqueada(
+            viaje,
+            'No tienes una reserva o solicitud activa en este viaje.',
+            pasajero=pasajero,
+            estado__in=[
+                ReservaViaje.Estado.PENDIENTE,
+                ReservaViaje.Estado.RESERVADO,
+                ReservaViaje.Estado.A_BORDO,
+            ],
         )
-        if not reserva:
-            raise ValidationError(
-                "No tienes una reserva o solicitud activa en este viaje."
-            )
 
-        if viaje.estado in (
+        estados_inactivos = (
             Viaje.ESTADO_TERMINADO,
             Viaje.ESTADO_CANCELADO,
             Viaje.ESTADO_NO_REALIZADO,
-        ):
+        )
+        if viaje.estado in estados_inactivos:
             raise ValidationError(
-                "No se puede cancelar una reserva en un viaje ya "
-                "finalizado o cancelado."
+                'No se puede cancelar una reserva en un viaje ya '
+                'finalizado o cancelado.'
             )
 
-        era_pendiente = (reserva.estado == ReservaViaje.Estado.PENDIENTE)
+        era_pendiente = reserva.estado == ReservaViaje.Estado.PENDIENTE
         aplica_penalizacion = (
             False
             if era_pendiente
@@ -531,20 +522,18 @@ def cancelar_reserva_pasajero(
         viaje.save()
 
         registrar_evento_viaje(
-            viaje,
-            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
-            actor=pasajero,
-            afectado=pasajero,
+            viaje, RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+            actor=pasajero, afectado=pasajero,
             penalizado=aplica_penalizacion,
         )
 
         enviar_alerta_focalizada(
             usuario=viaje.conductor,
-            titulo="Solicitud / Cupo Liberado",
+            titulo='Solicitud / Cupo Liberado',
             mensaje=(
-                f"{pasajero.nombre_completo} ha cancelado su "
+                f'{pasajero.nombre_completo} ha cancelado su '
                 f"{'solicitud' if era_pendiente else 'reserva'} para el viaje "
-                f"a {viaje.destino}."
+                f'a {viaje.destino}.'
             ),
             tipo='cupo_liberado',
             viaje=viaje,
@@ -557,28 +546,24 @@ def cancelar_reserva_pasajero(
 def cancelar_viaje_conductor(
     viaje_id: int,
     conductor: Usuario,
-    motivo: str = "Cancelación por el conductor",
-    detalles: str = "",
+    motivo: str = 'Cancelación por el conductor',
+    detalles: str = '',
 ) -> tuple[Viaje, bool]:
     """Cancela el viaje completo por parte del conductor."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
+        viaje = _obtener_viaje_bloqueado_conductor(
+            viaje_id, conductor,
+            'Solo el conductor puede cancelar este viaje.',
+        )
 
-        if viaje.conductor_id != conductor.id:
-            raise PermissionDenied(
-                "Solo el conductor puede cancelar este viaje."
-            )
-
-        if viaje.estado in (
+        estados_inactivos = (
             Viaje.ESTADO_TERMINADO,
             Viaje.ESTADO_CANCELADO,
             Viaje.ESTADO_NO_REALIZADO,
-        ):
+        )
+        if viaje.estado in estados_inactivos:
             raise ValidationError(
-                "El viaje ya se encuentra terminado o cancelado."
+                'El viaje ya se encuentra terminado o cancelado.'
             )
 
         aplica_penalizacion = calcular_penalizacion_cancelacion(viaje.estado)
@@ -601,25 +586,21 @@ def cancelar_viaje_conductor(
         viaje.save()
 
         registrar_evento_viaje(
-            viaje,
-            RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
-            actor=conductor,
-            penalizado=aplica_penalizacion,
-            motivo=motivo,
+            viaje, RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+            actor=conductor, penalizado=aplica_penalizacion, motivo=motivo,
         )
 
-        for pasajero in _obtener_pasajeros_afectados_cancelacion(viaje):
-            enviar_alerta_focalizada(
-                usuario=pasajero,
-                titulo="Viaje Cancelado",
-                mensaje=(
-                    f"El viaje hacia {viaje.destino} ha sido cancelado "
-                    f"por el conductor. Motivo: {motivo}"
-                ),
-                tipo='viaje_cancelado',
-                viaje=viaje,
-                prioridad='urgente',
-            )
+        _notificar_pasajeros_viaje(
+            viaje=viaje,
+            pasajeros=_obtener_pasajeros_afectados_cancelacion(viaje),
+            titulo='Viaje Cancelado',
+            mensaje=(
+                f'El viaje hacia {viaje.destino} ha sido cancelado '
+                f'por el conductor. Motivo: {motivo}'
+            ),
+            tipo='viaje_cancelado',
+            prioridad='urgente',
+        )
 
         return viaje, aplica_penalizacion
 
@@ -628,39 +609,27 @@ def cancelar_viaje_conductor(
 # BLOQUE 5: SEGUIMIENTO INDIVIDUAL DE PASAJEROS (DESCENSO Y CONFIRMACION)
 # ============================================================================
 
+
 def marcar_pasajero_descendido(
     viaje_id: int, conductor: Usuario, pasajero_id: int
 ) -> ReservaViaje:
     """El conductor marca la bajada de un pasajero en su parada."""
     with transaction.atomic():
-        try:
-            viaje = Viaje.objects.select_for_update().get(pk=viaje_id)
-        except Viaje.DoesNotExist:
-            raise ValidationError(MENSAJE_VIAJE_NO_EXISTE)
-
-        if viaje.conductor_id != conductor.id:
-            raise PermissionDenied(
-                "Solo el conductor del viaje puede registrar "
-                "bajadas de pasajeros."
-            )
-
-        reserva = (
-            ReservaViaje.objects.select_for_update()
-            .filter(
-                viaje=viaje,
-                pasajero_id=pasajero_id,
-                estado__in=[
-                    ReservaViaje.Estado.RESERVADO,
-                    ReservaViaje.Estado.A_BORDO,
-                ],
-            )
-            .first()
+        viaje = _obtener_viaje_bloqueado_conductor(
+            viaje_id, conductor,
+            'Solo el conductor del viaje puede registrar '
+            'bajadas de pasajeros.',
         )
-        if not reserva:
-            raise ValidationError(
-                "No se encontró una reserva activa para este pasajero "
-                "en este viaje."
-            )
+        reserva = _obtener_reserva_bloqueada(
+            viaje,
+            'No se encontró una reserva activa para este pasajero '
+            'en este viaje.',
+            pasajero_id=pasajero_id,
+            estado__in=[
+                ReservaViaje.Estado.RESERVADO,
+                ReservaViaje.Estado.A_BORDO,
+            ],
+        )
 
         reserva.estado = ReservaViaje.Estado.DESCENDIDO
         reserva.bajado_en = timezone.now()
@@ -668,11 +637,11 @@ def marcar_pasajero_descendido(
 
         enviar_alerta_focalizada(
             usuario=reserva.pasajero,
-            titulo="¿Llegaste a tu destino?",
+            titulo='¿Llegaste a tu destino?',
             mensaje=(
-                f"El conductor marcó tu bajada en "
-                f"{reserva.punto_bajada or viaje.destino}. "
-                "Confirma que llegaste bien."
+                f'El conductor marcó tu bajada en '
+                f'{reserva.punto_bajada or viaje.destino}. '
+                'Confirma que llegaste bien.'
             ),
             tipo='pasajero_descendido',
             viaje=viaje,
@@ -696,7 +665,7 @@ def confirmar_llegada_pasajero(
         )
         if not reserva:
             raise ValidationError(
-                "No tienes ninguna reserva registrada en este viaje."
+                'No tienes ninguna reserva registrada en este viaje.'
             )
 
         if reserva.estado == ReservaViaje.Estado.CONFIRMADO:
@@ -708,7 +677,7 @@ def confirmar_llegada_pasajero(
             ReservaViaje.Estado.A_BORDO,
         ]:
             raise ValidationError(
-                "No puedes confirmar la llegada si la reserva no está activa."
+                'No puedes confirmar la llegada si la reserva no está activa.'
             )
 
         reserva.estado = ReservaViaje.Estado.CONFIRMADO
@@ -717,10 +686,10 @@ def confirmar_llegada_pasajero(
 
         enviar_alerta_focalizada(
             usuario=reserva.viaje.conductor,
-            titulo="Llegada Confirmada",
+            titulo='Llegada Confirmada',
             mensaje=(
-                f"{pasajero.nombre_completo} ha confirmado su "
-                "llegada conforme."
+                f'{pasajero.nombre_completo} ha confirmado su '
+                'llegada conforme.'
             ),
             tipo='llegada_confirmada',
             viaje=reserva.viaje,
