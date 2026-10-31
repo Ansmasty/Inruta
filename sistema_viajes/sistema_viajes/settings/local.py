@@ -37,6 +37,10 @@ CSRF_TRUSTED_ORIGINS = config(
     cast=Csv(),
 )
 
+# En entorno local se asume conexion directa sin proxies inversos
+NUMERO_PROXIES_CONFIABLES = 0
+
+
 # Configuracion de archivos estaticos locales
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'

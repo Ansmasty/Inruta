@@ -96,3 +96,8 @@ SECURE_HSTS_PRELOAD = True
 
 # Confianza en el encabezado X-Forwarded-Proto para proxys reversos (Azure)
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Azure App Service Linux cuenta con 1 proxy inverso frontal confiable
+NUMERO_PROXIES_CONFIABLES = config(
+    'NUMERO_PROXIES_CONFIABLES', default=1, cast=int
+)

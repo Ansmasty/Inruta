@@ -493,6 +493,22 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
             ctx_doble.exception.messages,
         )
 
+        # Falla si el viaje no esta en estado programado
+        Viaje.objects.filter(pk=self.viaje.id).update(
+            estado=Viaje.ESTADO_INICIADO
+        )
+        with self.assertRaises(ValidationError) as ctx_estado:
+            servicios_viaje.aceptar_solicitud_reserva(
+                self.viaje.id, self.conductor, self.pasajero1.id
+            )
+        self.assertIn(
+            'Solo se pueden gestionar solicitudes en viajes programados.',
+            ctx_estado.exception.messages,
+        )
+        Viaje.objects.filter(pk=self.viaje.id).update(
+            estado=Viaje.ESTADO_PROGRAMADO
+        )
+
     def test_rechazar_solicitud_reserva_camino_feliz_y_errores(self) -> None:
         """Verifica rechazo, restitucion de cupo, alerta y errores."""
         servicios_viaje.reservar_cupo(self.viaje.id, self.pasajero1)
@@ -543,6 +559,27 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
         assert alerta is not None
         self.assertEqual(alerta.titulo, 'Solicitud de viaje no aceptada')
         self.assertEqual(alerta.enlace_accion, '')
+
+        # Falla si el viaje no esta en estado programado
+        crear_reserva(
+            self.viaje,
+            self.pasajero2,
+            estado=ReservaViaje.Estado.PENDIENTE,
+        )
+        Viaje.objects.filter(pk=self.viaje.id).update(
+            estado=Viaje.ESTADO_INICIADO
+        )
+        with self.assertRaises(ValidationError) as ctx_estado:
+            servicios_viaje.rechazar_solicitud_reserva(
+                self.viaje.id, self.conductor, self.pasajero2.id
+            )
+        self.assertIn(
+            'Solo se pueden gestionar solicitudes en viajes programados.',
+            ctx_estado.exception.messages,
+        )
+        Viaje.objects.filter(pk=self.viaje.id).update(
+            estado=Viaje.ESTADO_PROGRAMADO
+        )
 
     def test_iniciar_partir_y_terminar_viaje_idempotencia_y_errores(
         self,
@@ -766,12 +803,12 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
         )
 
         # Crear pasajeros afectados (uno pendiente, uno reservado)
-        crear_reserva(
+        r_pendiente = crear_reserva(
             self.viaje,
             self.pasajero1,
             estado=ReservaViaje.Estado.PENDIENTE,
         )
-        crear_reserva(
+        r_reservado = crear_reserva(
             self.viaje,
             self.pasajero2,
             estado=ReservaViaje.Estado.RESERVADO,
@@ -791,6 +828,12 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
         self.assertEqual(viaje_canc.estado, Viaje.ESTADO_CANCELADO)
         self.assertFalse(viaje_canc.activo)
         self.assertEqual(viaje_canc.motivo_cancelacion, 'Falla mecanica')
+
+        # Las reservas activas deben haber pasado a estado CANCELADO (Fase 3)
+        r_pendiente.refresh_from_db()
+        r_reservado.refresh_from_db()
+        self.assertEqual(r_pendiente.estado, ReservaViaje.Estado.CANCELADO)
+        self.assertEqual(r_reservado.estado, ReservaViaje.Estado.CANCELADO)
 
         alertas_urgentes = Alerta.objects.filter(
             viaje=self.viaje,

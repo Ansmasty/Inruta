@@ -269,6 +269,10 @@ def aceptar_solicitud_reserva(
             viaje_id, conductor,
             'Solo el conductor del viaje puede aceptar solicitudes.',
         )
+        if viaje.estado != Viaje.ESTADO_PROGRAMADO:
+            raise ValidationError(
+                'Solo se pueden gestionar solicitudes en viajes programados.'
+            )
         reserva = _obtener_reserva_bloqueada(
             viaje,
             'No se encontró una solicitud pendiente para este pasajero.',
@@ -316,6 +320,10 @@ def rechazar_solicitud_reserva(
             viaje_id, conductor,
             'Solo el conductor del viaje puede rechazar solicitudes.',
         )
+        if viaje.estado != Viaje.ESTADO_PROGRAMADO:
+            raise ValidationError(
+                'Solo se pueden gestionar solicitudes en viajes programados.'
+            )
         reserva = _obtener_reserva_bloqueada(
             viaje,
             'No se encontró una solicitud pendiente para este pasajero.',
@@ -579,11 +587,26 @@ def cancelar_viaje_conductor(
             penalizacion_aplicada=aplica_penalizacion,
         )
 
+        reservas_afectadas = list(
+            viaje.reservas_detalle.select_for_update().filter(
+                estado__in=[
+                    ReservaViaje.Estado.PENDIENTE,
+                    ReservaViaje.Estado.RESERVADO,
+                    ReservaViaje.Estado.A_BORDO,
+                ]
+            ).select_related('pasajero')
+        )
+        pasajeros_afectados = [r.pasajero for r in reservas_afectadas]
+
         viaje.estado = Viaje.ESTADO_CANCELADO
         viaje.cancelado_en = timezone.now()
         viaje.motivo_cancelacion = motivo
         viaje.activo = False
         viaje.save()
+
+        for reserva in reservas_afectadas:
+            reserva.estado = ReservaViaje.Estado.CANCELADO
+            reserva.save(update_fields=['estado'])
 
         registrar_evento_viaje(
             viaje, RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
@@ -592,7 +615,7 @@ def cancelar_viaje_conductor(
 
         _notificar_pasajeros_viaje(
             viaje=viaje,
-            pasajeros=_obtener_pasajeros_afectados_cancelacion(viaje),
+            pasajeros=pasajeros_afectados,
             titulo='Viaje Cancelado',
             mensaje=(
                 f'El viaje hacia {viaje.destino} ha sido cancelado '

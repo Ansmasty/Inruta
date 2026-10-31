@@ -9,6 +9,7 @@ from ..validators import (
     calcular_penalizacion_cancelacion,
     validar_cupos,
     validar_fecha_viaje,
+    validar_hora_viaje,
     validar_nombre_completo,
     validar_rango_horario,
     validar_transicion_estado,
@@ -205,6 +206,35 @@ class PruebasValidadoresViajeYUsuario(SimpleTestCase):
             'El nombre completo contiene caracteres no permitidos.',
             ctx_chars.exception.messages,
         )
+
+    def test_validar_hora_viaje_casos_validos_e_invalidos(self) -> None:
+        """Verifica que validar_hora_viaje acepte HH:MM y HH:MM:SS (C5)."""
+        # Casos validos
+        self.assertEqual(validar_hora_viaje('08:30'), time(8, 30))
+        self.assertEqual(validar_hora_viaje('08:30:45'), time(8, 30, 45))
+        self.assertEqual(validar_hora_viaje('00:00'), time(0, 0))
+        self.assertEqual(validar_hora_viaje('23:59:59'), time(23, 59, 59))
+        self.assertEqual(validar_hora_viaje('  14:15  '), time(14, 15))
+
+        # Casos invalidos
+        casos_invalidos = (
+            None,
+            '',
+            '   ',
+            123,  # type: ignore[arg-type]
+            '25:00',
+            '12:60',
+            'hora_invalida',
+            '8:3',
+        )
+        for caso in casos_invalidos:
+            with self.subTest(caso=caso):
+                with self.assertRaises(ValidationError) as ctx:
+                    validar_hora_viaje(caso)
+                self.assertIn(
+                    'La hora del viaje no es válida.',
+                    ctx.exception.messages,
+                )
 
 
 if __name__ == '__main__':

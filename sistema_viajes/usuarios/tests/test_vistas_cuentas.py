@@ -1,9 +1,11 @@
 """Pruebas de caracterizacion para vistas de cuentas y gestion (2.2)."""
 from unittest.mock import patch
 
+from django.contrib.auth.hashers import check_password
 from django.core import mail
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from .. import views
@@ -46,6 +48,11 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             sede='Concepción-Talcahuano',
         )
 
+    def setUp(self) -> None:
+        """Limpia el estado de la cache antes de cada prueba unitaria."""
+        super().setUp()
+        cache.clear()
+
     def test_inicio_de_sesion_get_y_ramas_post(self) -> None:
         """Caracteriza InicioDeSesion: enumeracion de usuarios y estados."""
         url = reverse('InicioDeSesion')
@@ -68,7 +75,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         )
 
         # 2. tipo_usuario invalido -> 400
-        # CARACTERIZACION: se modificará en M7
+        # Normalizacion con .strip().lower() (D3/C1): valor invalido -> 400
         resp_tipo = self.client.post(
             url,
             {
@@ -89,7 +96,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         )
 
         # 3. Usuario no registrado -> 401
-        # CARACTERIZACION: se modificará en M7
+        # Mitigacion de enumeracion de usuarios (D1/C3): mensaje unificado
         resp_no_existe = self.client.post(
             url,
             {
@@ -101,7 +108,10 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.assertEqual(resp_no_existe.status_code, 401)
         self.assertEqual(
             resp_no_existe.json(),
-            {'success': False, 'message': 'El usuario no está registrado.'},
+            {
+                'success': False,
+                'message': 'Usuario o contraseña incorrectos.',
+            },
         )
 
         # 4. Usuario inactivo -> 403
@@ -129,7 +139,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         )
 
         # 5. Contrasena incorrecta -> 401
-        # CARACTERIZACION: se modificará en M7
+        # Mitigacion de enumeracion de usuarios (D1/C3): mensaje unificado
         resp_bad_pass = self.client.post(
             url,
             {
@@ -141,7 +151,10 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.assertEqual(resp_bad_pass.status_code, 401)
         self.assertEqual(
             resp_bad_pass.json(),
-            {'success': False, 'message': 'La contraseña es incorrecta.'},
+            {
+                'success': False,
+                'message': 'Usuario o contraseña incorrectos.',
+            },
         )
 
         # 6. Login exitoso -> 200
@@ -162,11 +175,11 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
     def test_registrar_viaje_validaciones_exito_y_entrada_hostil(
         self,
     ) -> None:
-        """Caracteriza RegistrarViaje y el ValueError actual en cupos."""
+        """Verifica RegistrarViaje con cupos y hora validadas (D7/C4)."""
         url = reverse('RegistrarViaje')
         iniciar_sesion_cliente(self.client, self.conductor)
 
-        # Cupos fuera de rango (<1 o >8) devuelve 200 con error en contexto
+        # Cupos fuera de rango (<1 o >8) devuelve 400 con error en contexto
         for cupo_invalido in ('0', '9'):
             with self.subTest(cupo=cupo_invalido):
                 resp_rango = self.client.post(
@@ -178,30 +191,43 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
                         'cupos': cupo_invalido,
                     },
                 )
-                self.assertEqual(resp_rango.status_code, 200)
+                self.assertEqual(resp_rango.status_code, 400)
                 self.assertEqual(
                     resp_rango.context['error'],
-                    'El número de cupos debe estar entre 1 y 8',
+                    'El número de cupos debe estar entre 1 y 8.',
                 )
 
-        # Entrada hostil: cupos no numerico lanza ValueError no capturado
-        # COMPORTAMIENTO ACTUAL (posible defecto): RegistrarViaje ejecuta
-        # int(cupos) sin bloque try/except ValueError ( produciria 500 ).
-        # CARACTERIZACION: se modificará en M7
-        self.client.raise_request_exception = False
-        try:
-            resp_hostil = self.client.post(
-                url,
-                {
-                    'origen': 'Estacionamiento',
-                    'destino': 'Centro',
-                    'hora': '09:00',
-                    'cupos': 'no_numerico',
-                },
-            )
-            self.assertEqual(resp_hostil.status_code, 500)
-        finally:
-            self.client.raise_request_exception = True
+        # Entrada hostil: cupos no numerico devuelve 400 controlado (C4)
+        resp_hostil = self.client.post(
+            url,
+            {
+                'origen': 'Estacionamiento',
+                'destino': 'Centro',
+                'hora': '09:00',
+                'cupos': 'no_numerico',
+            },
+        )
+        self.assertEqual(resp_hostil.status_code, 400)
+        self.assertEqual(
+            resp_hostil.context['error'],
+            'El número de cupos debe estar entre 1 y 8.',
+        )
+
+        # Hora invalida devuelve 400 con mensaje de validar_hora_viaje (C5)
+        resp_hora = self.client.post(
+            url,
+            {
+                'origen': 'Estacionamiento',
+                'destino': 'Centro',
+                'hora': 'hora_invalida',
+                'cupos': '3',
+            },
+        )
+        self.assertEqual(resp_hora.status_code, 400)
+        self.assertEqual(
+            resp_hora.context['error'],
+            'La hora del viaje no es válida.',
+        )
 
         # Fallo de base de datos (IntegrityError) devuelve 200 con error
         with patch.object(
@@ -225,7 +251,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             )
 
     def test_modificar_viaje_get_post_y_comportamiento_actual(self) -> None:
-        """Caracteriza modificar_viaje, incluyendo edicion sin full_clean."""
+        """Verifica modificar_viaje con bloqueo, estados y cupos (D7)."""
         viaje = crear_viaje(
             conductor=self.conductor,
             origen='Origen A',
@@ -245,12 +271,53 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.assertEqual(resp_get.status_code, 200)
         self.assertEqual(resp_get.context['viaje'], viaje)
 
-        # POST modifica viaje incluso si ya esta iniciado y con cupos=99
-        # COMPORTAMIENTO ACTUAL (posible defecto): modificar_viaje no llama
-        # a full_clean(), permite cupos > 8 y permite editar viajes iniciados.
-        # CARACTERIZACION: se modificará en M7
+        # Viaje iniciado: GET y POST devuelven 400 (D7)
         Viaje.objects.filter(pk=viaje.id).update(estado=Viaje.ESTADO_INICIADO)
-        resp_post = self.client.post(
+        resp_get_iniciado = self.client.get(url)
+        self.assertEqual(resp_get_iniciado.status_code, 400)
+        self.assertIn(
+            'Solo se pueden modificar viajes en estado programado.',
+            resp_get_iniciado.context['error'],
+        )
+
+        resp_post_iniciado = self.client.post(
+            url,
+            {
+                'origen': 'Origen Modificado',
+                'destino': 'Destino Modificado',
+                'hora': '11:15',
+                'cupos': '3',
+            },
+        )
+        self.assertEqual(resp_post_iniciado.status_code, 400)
+        self.assertIn(
+            'Solo se pueden modificar viajes en estado programado.',
+            resp_post_iniciado.context['error'],
+        )
+
+        # Restaurar a programado para pruebas de validaciones
+        Viaje.objects.filter(pk=viaje.id).update(
+            estado=Viaje.ESTADO_PROGRAMADO
+        )
+
+        # Hora invalida devuelve 400
+        resp_hora_bad = self.client.post(
+            url,
+            {
+                'origen': 'Origen Modificado',
+                'destino': 'Destino Modificado',
+                'hora': 'hora_invalida',
+                'cupos': '3',
+            },
+        )
+        self.assertEqual(resp_hora_bad.status_code, 400)
+        self.assertEqual(
+            resp_hora_bad.context['error'],
+            'La hora del viaje no es válida.',
+        )
+
+        # Cupos invalidos (> 8) devuelve 400
+        resp_cupos_bad = self.client.post(
             url,
             {
                 'origen': 'Origen Modificado',
@@ -259,18 +326,110 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
                 'cupos': '99',
             },
         )
+        self.assertEqual(resp_cupos_bad.status_code, 400)
+        self.assertEqual(
+            resp_cupos_bad.context['error'],
+            'El número de cupos debe estar entre 1 y 8.',
+        )
+
+        # Cupos negativos devuelve 400
+        resp_cupos_neg = self.client.post(
+            url,
+            {
+                'origen': 'Origen Modificado',
+                'destino': 'Destino Modificado',
+                'hora': '11:15',
+                'cupos': '-1',
+            },
+        )
+        self.assertEqual(resp_cupos_neg.status_code, 400)
+
+        # Con reservas activas: cupos=0 es valido si total 1..8
+        crear_reserva(
+            viaje,
+            self.pasajero,
+            estado=ReservaViaje.Estado.RESERVADO,
+        )
+        resp_cupo_cero = self.client.post(
+            url,
+            {
+                'origen': 'Origen Modificado',
+                'destino': 'Destino Modificado',
+                'hora': '11:15',
+                'cupos': '0',
+            },
+        )
+        self.assertEqual(resp_cupo_cero.status_code, 302)
+        viaje.refresh_from_db()
+        self.assertEqual(viaje.cupos, 0)
+
+        # Con 1 reserva activa, cupos=8 da capacidad total 9 (> 8) -> 400
+        resp_cupo_exceso = self.client.post(
+            url,
+            {
+                'origen': 'Origen Modificado',
+                'destino': 'Destino Modificado',
+                'hora': '11:15',
+                'cupos': '8',
+            },
+        )
+        self.assertEqual(resp_cupo_exceso.status_code, 400)
+        self.assertEqual(
+            resp_cupo_exceso.context['error'],
+            'El número de cupos debe estar entre 1 y 8.',
+        )
+
+        # Modificacion exitosa con datos validos
+        resp_post = self.client.post(
+            url,
+            {
+                'origen': 'Origen Modificado',
+                'destino': 'Destino Modificado',
+                'hora': '11:15',
+                'cupos': '3',
+            },
+        )
         self.assertEqual(resp_post.status_code, 302)
         self.assertEqual(resp_post.url, reverse('destinoConductor'))
         viaje.refresh_from_db()
         self.assertEqual(viaje.origen, 'Origen Modificado')
         self.assertEqual(viaje.destino, 'Destino Modificado')
-        self.assertEqual(viaje.cupos, 99)
+        self.assertEqual(viaje.cupos, 3)
         self.assertTrue(
             RegistroEventoViaje.objects.filter(
                 viaje=viaje,
                 tipo_evento=RegistroEventoViaje.EVENTO_MODIFICACION,
             ).exists()
         )
+
+    def test_modificar_viaje_bloqueo_concurrente_select_for_update(
+        self,
+    ) -> None:
+        """Verifica que modificar_viaje bloquee la fila (D7)."""
+        viaje = crear_viaje(
+            conductor=self.conductor,
+            origen='Origen A',
+            destino='Destino A',
+            cupos=3,
+        )
+        url = reverse('modificar_viaje', args=[viaje.id])
+        iniciar_sesion_cliente(self.client, self.conductor)
+
+        with patch(
+            'usuarios.views.Viaje.objects.select_for_update',
+            wraps=Viaje.objects.select_for_update,
+        ) as mock_sfu:
+            resp = self.client.post(
+                url,
+                {
+                    'origen': 'Origen B',
+                    'destino': 'Destino B',
+                    'hora': '12:00',
+                    'cupos': '2',
+                },
+            )
+            self.assertEqual(resp.status_code, 302)
+            mock_sfu.assert_called_once()
 
     def test_registrar_usuario_validaciones_correo_y_exito(self) -> None:
         """Caracteriza RegistrarUsuario (normal y AJAX) y mail.outbox."""
@@ -286,9 +445,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         }
 
         # 1. Correo no termina en @inacapmail.cl
-        # COMPORTAMIENTO ACTUAL (posible defecto): valida @inacapmail.cl
-        # pero el mensaje de error dice 'INACAP.cl'.
-        # CARACTERIZACION: se modificará en M7
+        # Validacion estricta de dominio institucional (D4): mensaje explicito
         datos_mal_dominio = {**datos_base, 'email': 'alumno@inacap.cl'}
         resp_dom_ajax = self.client.post(
             url, datos_mal_dominio, **CABECERA_AJAX
@@ -298,14 +455,16 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             resp_dom_ajax.json(),
             {
                 'success': False,
-                'message': 'El correo electrónico debe ser de INACAP.cl',
+                'message': (
+                    'El correo electrónico debe terminar en @inacapmail.cl'
+                ),
             },
         )
         resp_dom_norm = self.client.post(url, datos_mal_dominio)
         self.assertEqual(resp_dom_norm.status_code, 200)
         self.assertEqual(
             resp_dom_norm.context['error'],
-            'El correo electrónico debe ser de INACAP.cl',
+            'El correo electrónico debe terminar en @inacapmail.cl',
         )
 
         # 2. Correo ya registrado
@@ -383,7 +542,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.assertEqual(mail.outbox[0].subject, 'Activa tu cuenta de InRuta')
 
     def test_activar_cuenta_por_get_y_metodos(self) -> None:
-        """Caracteriza activar_cuenta: consume token por GET y rechaza POST."""
+        """Verifica activar_cuenta: GET confirma y POST activa (D5/C6)."""
         usuario_inactivo = crear_usuario(
             username='por_activar', is_active=False
         )
@@ -392,35 +551,35 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         )
         url = reverse('activar_cuenta', args=[token_plano])
 
-        # POST devuelve 405
-        # CARACTERIZACION: se modificará en M7
-        resp_post = self.client.post(url)
-        self.assertEqual(resp_post.status_code, 405)
+        # 1. Metodo no permitido (PUT) devuelve 405
+        resp_put = self.client.put(url)
+        self.assertEqual(resp_put.status_code, 405)
         self.assertEqual(
-            resp_post.json(),
+            resp_put.json(),
             {'success': False, 'message': 'Método no permitido'},
         )
 
-        # GET con token valido activa la cuenta
-        # COMPORTAMIENTO ACTUAL (posible defecto): activar_cuenta modifica
-        # estado y consume el token mediante una peticion GET.
-        # CARACTERIZACION: se modificará en M7
+        # 2. GET con token valido renderiza confirmacion sin activar (D5)
         resp_get = self.client.get(url)
         self.assertEqual(resp_get.status_code, 200)
-        self.assertEqual(
-            resp_get.json(),
-            {
-                'success': True,
-                'message': (
-                    'Cuenta activada correctamente. '
-                    'Ya puedes iniciar sesión.'
-                ),
-            },
+        self.assertTemplateUsed(resp_get, 'VistaConfirmarActivacion.html')
+        self.assertEqual(resp_get.context['token'], token_plano)
+        usuario_inactivo.refresh_from_db()
+        self.assertFalse(usuario_inactivo.is_active)
+
+        # 3. POST con token valido activa la cuenta y redirige con mensaje
+        resp_post = self.client.post(url, follow=True)
+        self.assertEqual(resp_post.status_code, 200)
+        self.assertRedirects(resp_post, reverse('VistaInicioDeSesion'))
+        mensajes = [m.message for m in resp_post.context['messages']]
+        self.assertIn(
+            'Cuenta activada correctamente. Ya puedes iniciar sesión.',
+            mensajes,
         )
         usuario_inactivo.refresh_from_db()
         self.assertTrue(usuario_inactivo.is_active)
 
-        # Reutilizar el mismo token devuelve 400
+        # 4. Reutilizar el mismo token devuelve 400
         resp_reuso = self.client.get(url)
         self.assertEqual(resp_reuso.status_code, 400)
         self.assertEqual(
@@ -574,9 +733,14 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
     def test_editar_usuario_conductor_y_pasajero_y_colision_username(
         self,
     ) -> None:
-        """Caracteriza edicion de perfiles y 500 por username repetido."""
+        """Verifica edicion de perfiles, GET con usuario y 400 por colision."""
         iniciar_sesion_cliente(self.client, self.conductor)
         url_cond = reverse('editar_usuario_conductor')
+
+        # GET renderiza plantilla con usuario en contexto (D8)
+        resp_get_cond = self.client.get(url_cond)
+        self.assertEqual(resp_get_cond.status_code, 200)
+        self.assertEqual(resp_get_cond.context['usuario'], self.conductor)
 
         resp_cond = self.client.post(
             url_cond,
@@ -597,6 +761,12 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
 
         iniciar_sesion_cliente(self.client, self.pasajero)
         url_pas = reverse('editar_usuario_pasajero')
+
+        # GET renderiza plantilla de pasajero con usuario en contexto
+        resp_get_pas = self.client.get(url_pas)
+        self.assertEqual(resp_get_pas.status_code, 200)
+        self.assertEqual(resp_get_pas.context['usuario'], self.pasajero)
+
         resp_pas = self.client.post(
             url_pas,
             {
@@ -611,25 +781,32 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.pasajero.refresh_from_db()
         self.assertEqual(self.pasajero.username, 'pasajero_renombrado')
 
-        # Entrada hostil: username duplicado produce IntegrityError (500)
-        # COMPORTAMIENTO ACTUAL (posible defecto): editar_usuario_pasajero y
-        # editar_usuario_conductor hacen user.save() sin validar unicidad de
-        # username ni capturar IntegrityError, devolviendo error 500.
-        # CARACTERIZACION: se modificará en M7
-        self.client.raise_request_exception = False
-        try:
-            with transaction.atomic():
-                resp_dup = self.client.post(
-                    url_pas,
-                    {'username': 'conductor_renombrado'},
-                )
-            self.assertEqual(resp_dup.status_code, 500)
-        finally:
-            self.client.raise_request_exception = True
+        # Entrada con username duplicado: valida unicidad con 400 (D8)
+        resp_dup = self.client.post(
+            url_pas,
+            {
+                'username': 'conductor_renombrado',
+                'carrera': 'Carrera No Aplicada',
+            },
+        )
+        self.assertEqual(resp_dup.status_code, 400)
+        self.assertEqual(
+            resp_dup.context['error'],
+            'El nombre de usuario ya está registrado',
+        )
+        # Verifica que la instancia en contexto este recargada limpia de BD
+        self.assertEqual(
+            resp_dup.context['usuario'].carrera, 'Administracion'
+        )
+        self.pasajero.refresh_from_db()
+        self.assertEqual(self.pasajero.username, 'pasajero_renombrado')
 
     def test_eliminar_cuenta_cascada_y_falta_de_campo_password(self) -> None:
-        """Documenta borrado en cascada y KeyError (500) sin campo password."""
-        conductor_borrar = crear_conductor(username='conductor_a_borrar')
+        """Verifica anonimizacion (D6/C7), validacion de password y viajes."""
+        conductor_borrar = crear_conductor(
+            username='conductor_a_borrar',
+            sede='Concepción-Talcahuano',
+        )
         pasajero_afectado = crear_usuario(username='pasajero_afectado_casc')
         viaje = crear_viaje(conductor=conductor_borrar)
         reserva = crear_reserva(
@@ -664,22 +841,23 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         url = reverse('EliminarCuenta')
         iniciar_sesion_cliente(self.client, conductor_borrar)
 
-        # GET devuelve 405
+        # 1. GET devuelve 405
         self.assertEqual(self.client.get(url).status_code, 405)
 
-        # Entrada hostil: POST sin el campo 'password' lanza KeyError (500)
-        # COMPORTAMIENTO ACTUAL (posible defecto): EliminarCuenta accede a
-        # request.POST['password'] directamente, lanzando KeyError (500) si
-        # no viene en la peticion.
-        # CARACTERIZACION: se modificará en M7
-        self.client.raise_request_exception = False
-        try:
-            resp_sin_pass = self.client.post(url, {})
-            self.assertEqual(resp_sin_pass.status_code, 500)
-        finally:
-            self.client.raise_request_exception = True
+        # 2. Falta de campo 'password' devuelve 400 (D6)
+        resp_sin_pass = self.client.post(url, {})
+        self.assertEqual(resp_sin_pass.status_code, 400)
+        self.assertEqual(
+            resp_sin_pass.json(),
+            {
+                'success': False,
+                'message': (
+                    'Debes ingresar tu contraseña para eliminar la cuenta.'
+                ),
+            },
+        )
 
-        # Contrasena incorrecta devuelve 200 con success=False
+        # 3. Contrasena incorrecta devuelve 200 con success=False
         resp_wrong = self.client.post(url, {'password': 'clave-falsa'})
         self.assertEqual(resp_wrong.status_code, 200)
         self.assertEqual(
@@ -687,16 +865,23 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             {'success': False, 'message': 'Contraseña incorrecta'},
         )
 
-        # Contrasena correcta elimina usuario y ejecuta CASCADE en BD:
-        # - Se borran: Viaje del conductor, ReservaViaje de otros pasajeros
-        #   en ese viaje, HistorialCancelacionViaje del viaje, Alerta propia
-        #   y Alerta asociada al viaje.
-        # - Se conserva con SET_NULL: RegistroEventoViaje (viaje=None y
-        #   usuario_actor=None).
-        # COMPORTAMIENTO ACTUAL (posible defecto): user.delete() borra en
-        # cascada los viajes del conductor junto con reservas, alertas e
-        # historial de cancelaciones de otros usuarios.
-        # CARACTERIZACION: se modificará en M7
+        # 4. Bloqueo si tiene viajes activos como conductor (D6/C7)
+        resp_bloq = self.client.post(
+            url, {'password': CLAVE_PRUEBA_POR_DEFECTO}
+        )
+        self.assertEqual(resp_bloq.status_code, 200)
+        self.assertFalse(resp_bloq.json()['success'])
+        self.assertIn(
+            'viajes activos o programados',
+            resp_bloq.json()['message'],
+        )
+
+        # 5. Sin viajes activos: cancela viaje para permitir eliminacion
+        viaje.estado = Viaje.ESTADO_CANCELADO
+        viaje.save()
+        reserva.estado = ReservaViaje.Estado.CANCELADO
+        reserva.save()
+
         resp_ok = self.client.post(
             url, {'password': CLAVE_PRUEBA_POR_DEFECTO}
         )
@@ -705,25 +890,442 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             resp_ok.json(),
             {'success': True, 'message': 'Cuenta eliminada exitosamente'},
         )
-        self.assertFalse(
+
+        # 6. La fila NO se borra; se anonimiza y desactiva preservando sede
+        conductor_borrar.refresh_from_db()
+        self.assertTrue(
             Usuario.objects.filter(pk=conductor_borrar.pk).exists()
         )
-        self.assertFalse(Viaje.objects.filter(pk=viaje.pk).exists())
-        self.assertFalse(ReservaViaje.objects.filter(pk=reserva.pk).exists())
-        self.assertFalse(
+        self.assertFalse(conductor_borrar.is_active)
+        self.assertEqual(
+            conductor_borrar.username, f'eliminado_{conductor_borrar.id}'
+        )
+        self.assertEqual(
+            conductor_borrar.email,
+            f'eliminado_{conductor_borrar.id}@inacapmail.cl',
+        )
+        self.assertEqual(conductor_borrar.first_name, '')
+        self.assertEqual(conductor_borrar.last_name, '')
+        self.assertEqual(conductor_borrar.nombre_completo, '')
+        self.assertEqual(conductor_borrar.carrera, '')
+        self.assertEqual(conductor_borrar.telefono, '')
+        self.assertEqual(conductor_borrar.vehiculo, '')
+        self.assertEqual(conductor_borrar.patente, '')
+        self.assertEqual(conductor_borrar.sede, 'Concepción-Talcahuano')
+        self.assertFalse(conductor_borrar.has_usable_password())
+
+        # 7. No hay borrado en cascada de viajes, reservas ni alertas
+        self.assertTrue(Viaje.objects.filter(pk=viaje.pk).exists())
+        self.assertTrue(ReservaViaje.objects.filter(pk=reserva.pk).exists())
+        self.assertTrue(
             HistorialCancelacionViaje.objects.filter(
                 pk=historial_canc.pk
             ).exists()
         )
-        self.assertFalse(
-            Alerta.objects.filter(
-                pk__in=[alerta_propia.pk, alerta_viaje.pk]
-            ).exists()
-        )
+        self.assertTrue(Alerta.objects.filter(pk=alerta_propia.pk).exists())
+        self.assertTrue(Alerta.objects.filter(pk=alerta_viaje.pk).exists())
         evento.refresh_from_db()
-        self.assertIsNone(evento.viaje)
-        self.assertIsNone(evento.usuario_actor)
-        self.assertEqual(
-            evento.usuario_afectado,
-            pasajero_afectado,
+        self.assertEqual(evento.viaje, viaje)
+        self.assertEqual(evento.usuario_actor, conductor_borrar)
+        self.assertEqual(evento.usuario_afectado, pasajero_afectado)
+
+
+class PruebasSeguridadAutenticacionFase1(TestCase):
+    """Verifica limites de tasa, proxies, timing attacks y normalizacion."""
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Crea usuario activo de prueba."""
+        cls.pasajero = crear_usuario(
+            username='pasajero_seguridad_m7',
+            nombre_completo='Pasajero Seguridad M7',
+            email='pasajero_seguridad_m7@inacapmail.cl',
+            sede='Concepción-Talcahuano',
         )
+
+    def setUp(self) -> None:
+        """Limpia la cache antes de cada prueba para aislar contadores."""
+        super().setUp()
+        cache.clear()
+
+    def test_obtener_ip_cliente_resolucion_y_sanitizacion(self) -> None:
+        """Verifica la extraccion de IP segun NUMERO_PROXIES_CONFIABLES."""
+        rf = RequestFactory()
+
+        # N = 0: siempre usa REMOTE_ADDR
+        with override_settings(NUMERO_PROXIES_CONFIABLES=0):
+            req0 = rf.get(
+                '/',
+                REMOTE_ADDR='192.168.1.100',
+                HTTP_X_FORWARDED_FOR='203.0.113.195, 198.51.100.1',
+            )
+            self.assertEqual(views.obtener_ip_cliente(req0), '192.168.1.100')
+
+        # N = 1: toma la primera desde la derecha (Azure)
+        with override_settings(NUMERO_PROXIES_CONFIABLES=1):
+            req1 = rf.get(
+                '/',
+                REMOTE_ADDR='10.0.0.1',
+                HTTP_X_FORWARDED_FOR='203.0.113.195, 198.51.100.1',
+            )
+            self.assertEqual(views.obtener_ip_cliente(req1), '198.51.100.1')
+
+        # N = 2: toma la segunda desde la derecha
+        with override_settings(NUMERO_PROXIES_CONFIABLES=2):
+            req2 = rf.get(
+                '/',
+                REMOTE_ADDR='10.0.0.1',
+                HTTP_X_FORWARDED_FOR='203.0.113.195, 198.51.100.1, 10.0.0.2',
+            )
+            self.assertEqual(views.obtener_ip_cliente(req2), '198.51.100.1')
+
+        # Sanitizacion de puertos e IPv6
+        with override_settings(NUMERO_PROXIES_CONFIABLES=0):
+            req_puerto = rf.get('/', REMOTE_ADDR='192.168.1.50:8080')
+            self.assertEqual(
+                views.obtener_ip_cliente(req_puerto), '192.168.1.50'
+            )
+
+            req_ipv6_puerto = rf.get('/', REMOTE_ADDR='[2001:db8::1]:8080')
+            self.assertEqual(
+                views.obtener_ip_cliente(req_ipv6_puerto), '2001:db8::1'
+            )
+
+            req_ipv6_corchetes = rf.get('/', REMOTE_ADDR='[2001:db8::2]')
+            self.assertEqual(
+                views.obtener_ip_cliente(req_ipv6_corchetes), '2001:db8::2'
+            )
+
+            req_ipv6_plana = rf.get('/', REMOTE_ADDR='2001:db8::3')
+            self.assertEqual(
+                views.obtener_ip_cliente(req_ipv6_plana), '2001:db8::3'
+            )
+
+        # Faltan entradas en X-Forwarded-For -> recurre a REMOTE_ADDR
+        with override_settings(NUMERO_PROXIES_CONFIABLES=3):
+            req_insuficiente = rf.get(
+                '/',
+                REMOTE_ADDR='127.0.0.1',
+                HTTP_X_FORWARDED_FOR='198.51.100.1',
+            )
+            self.assertEqual(
+                views.obtener_ip_cliente(req_insuficiente), '127.0.0.1'
+            )
+
+    def test_timing_attacks_mitigacion_hash_ficticio(self) -> None:
+        """Verifica que check_password use HASH_FICTICIO si no hay usuario."""
+        url = reverse('InicioDeSesion')
+        with patch(
+            'usuarios.views.check_password', wraps=check_password
+        ) as mock_check:
+            resp = self.client.post(
+                url,
+                {
+                    'username': 'usuario_totalmente_inexistente',
+                    'password': 'clave_arbitraria',
+                    'tipo_usuario': 'Pasajero',
+                },
+            )
+            self.assertEqual(resp.status_code, 401)
+            self.assertEqual(
+                resp.json()['message'],
+                'Usuario o contraseña incorrectos.',
+            )
+            mock_check.assert_called_with(
+                'clave_arbitraria', views.HASH_FICTICIO
+            )
+
+    def test_limite_tasa_inicio_sesion_usuario_e_ip(self) -> None:
+        """Verifica 429 al superar 5 intentos por usuario o 30 por IP."""
+        url = reverse('InicioDeSesion')
+
+        # 5 intentos fallidos para el mismo usuario
+        for i in range(5):
+            resp = self.client.post(
+                url,
+                {
+                    'username': self.pasajero.username,
+                    'password': 'clave-incorrecta',
+                    'tipo_usuario': 'Pasajero',
+                },
+                REMOTE_ADDR=f'192.168.10.{i}',
+            )
+            self.assertEqual(resp.status_code, 401)
+
+        # 6to intento para el mismo usuario -> 429
+        resp_bloqueado = self.client.post(
+            url,
+            {
+                'username': self.pasajero.username,
+                'password': 'clave-incorrecta',
+                'tipo_usuario': 'Pasajero',
+            },
+            REMOTE_ADDR='192.168.10.99',
+        )
+        self.assertEqual(resp_bloqueado.status_code, 429)
+        self.assertFalse(resp_bloqueado.json()['success'])
+
+        cache.clear()
+
+        # 30 intentos fallidos desde la misma IP con usuarios distintos
+        ip_fija = '198.51.100.55'
+        for i in range(30):
+            resp = self.client.post(
+                url,
+                {
+                    'username': f'usuario_distinto_{i}',
+                    'password': 'clave-incorrecta',
+                    'tipo_usuario': 'Pasajero',
+                },
+                REMOTE_ADDR=ip_fija,
+            )
+            self.assertEqual(resp.status_code, 401)
+
+        # 31ro intento desde la misma IP -> 429
+        resp_ip_bloqueada = self.client.post(
+            url,
+            {
+                'username': 'otro_usuario_mas',
+                'password': 'clave-incorrecta',
+                'tipo_usuario': 'Pasajero',
+            },
+            REMOTE_ADDR=ip_fija,
+        )
+        self.assertEqual(resp_ip_bloqueada.status_code, 429)
+
+    def test_limite_tasa_admin_login(self) -> None:
+        """Verifica 429 al superar intentos fallidos en login admin."""
+        url = reverse('admin_login')
+
+        for _ in range(5):
+            resp = self.client.post(
+                url,
+                {
+                    'username': 'admin_objetivo',
+                    'password': 'clave-invalida',
+                },
+            )
+            self.assertEqual(resp.status_code, 200)
+
+        # 6to intento -> 429 renderizando plantilla
+        resp_bloqueado = self.client.post(
+            url,
+            {
+                'username': 'admin_objetivo',
+                'password': 'clave-invalida',
+            },
+        )
+        self.assertEqual(resp_bloqueado.status_code, 429)
+        self.assertIn('error', resp_bloqueado.context)
+        nombres_plantillas = [t.name for t in resp_bloqueado.templates]
+        self.assertIn('admin_login.html', nombres_plantillas)
+
+    def test_limite_tasa_solicitar_recuperacion(self) -> None:
+        """Verifica que solicitar_recuperacion cuente cada intento (C9)."""
+        url = reverse('solicitar_recuperacion')
+
+        for _ in range(5):
+            resp = self.client.post(
+                url,
+                {'email': 'prueba_limite@inacapmail.cl'},
+            )
+            self.assertEqual(resp.status_code, 200)
+
+        # 6ta solicitud con el mismo correo -> 429
+        resp_bloqueado = self.client.post(
+            url,
+            {'email': 'prueba_limite@inacapmail.cl'},
+        )
+        self.assertEqual(resp_bloqueado.status_code, 429)
+        self.assertFalse(resp_bloqueado.json()['success'])
+
+    def test_tipo_usuario_tolerancia_espacios_y_capitalizacion(self) -> None:
+        """Verifica normalizacion .strip().lower() preservando respuesta."""
+        url = reverse('InicioDeSesion')
+        casos = [
+            ('conductor', 'Conductor'),
+            (' Conductor ', 'Conductor'),
+            ('CONDUCTOR', 'Conductor'),
+            ('pasajero', 'Pasajero'),
+            (' Pasajero ', 'Pasajero'),
+            ('PASAJERO', 'Pasajero'),
+        ]
+        for entrada, esperada in casos:
+            with self.subTest(entrada=entrada):
+                resp = self.client.post(
+                    url,
+                    {
+                        'username': self.pasajero.username,
+                        'password': CLAVE_PRUEBA_POR_DEFECTO,
+                        'tipo_usuario': entrada,
+                    },
+                )
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp.json()['tipo_usuario'], esperada)
+
+    def test_inactividad_solo_tras_contrasena_correcta(self) -> None:
+        """Comprueba inactividad (403) solo si la contrasena es correcta."""
+        url = reverse('InicioDeSesion')
+        inactivo = crear_usuario(
+            username='usuario_inactivo_d1',
+            is_active=False,
+        )
+
+        # Contrasena incorrecta -> 401 unificado (no 403)
+        resp_bad = self.client.post(
+            url,
+            {
+                'username': inactivo.username,
+                'password': 'clave-erronea',
+                'tipo_usuario': 'Pasajero',
+            },
+        )
+        self.assertEqual(resp_bad.status_code, 401)
+        self.assertEqual(
+            resp_bad.json()['message'],
+            'Usuario o contraseña incorrectos.',
+        )
+
+        # Contrasena correcta -> 403 inactivo
+        resp_ok = self.client.post(
+            url,
+            {
+                'username': inactivo.username,
+                'password': CLAVE_PRUEBA_POR_DEFECTO,
+                'tipo_usuario': 'Pasajero',
+            },
+        )
+        self.assertEqual(resp_ok.status_code, 403)
+        self.assertEqual(
+            resp_ok.json()['message'],
+            (
+                'Debes verificar tu correo institucional antes de '
+                'iniciar sesión.'
+            ),
+        )
+
+    def test_registro_auditoria_logs_sin_texto_recibido(self) -> None:
+        """Verifica que los logs incluyan usuario_existe sin texto recibido."""
+        url = reverse('InicioDeSesion')
+        texto_sensible = 'usuario_sensible_xyz'
+
+        with self.assertLogs('usuarios', level='WARNING') as cm:
+            self.client.post(
+                url,
+                {
+                    'username': texto_sensible,
+                    'password': 'clave-invalida',
+                    'tipo_usuario': 'Pasajero',
+                },
+            )
+            salida = '\n'.join(cm.output)
+            self.assertIn('usuario_existe=False', salida)
+            self.assertNotIn(texto_sensible, salida)
+
+        with self.assertLogs('usuarios', level='WARNING') as cm:
+            self.client.post(
+                url,
+                {
+                    'username': self.pasajero.username,
+                    'password': 'clave-invalida',
+                    'tipo_usuario': 'Pasajero',
+                },
+            )
+            salida = '\n'.join(cm.output)
+            self.assertIn('usuario_existe=True', salida)
+            self.assertNotIn(self.pasajero.username, salida)
+
+
+class PruebasSeguridadCuentasFase2(TestCase):
+    """Pruebas de seguridad para Fase 2: activacion, perfil y eliminacion."""
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Crea conductor y pasajero base para las pruebas de fase 2."""
+        cls.conductor = crear_conductor(
+            username='conductor_seg_f2',
+            nombre_completo='Conductor Seguridad F2',
+            email='conductor_seg_f2@inacapmail.cl',
+            sede='Santiago Sur',
+        )
+        cls.pasajero = crear_usuario(
+            username='pasajero_seg_f2',
+            nombre_completo='Pasajero Seguridad F2',
+            email='pasajero_seg_f2@inacapmail.cl',
+            sede='Santiago Sur',
+            telefono='+56911112222',
+        )
+
+    def test_eliminar_cuenta_bloqueo_por_reservas_activas_pasajero(
+        self,
+    ) -> None:
+        """Rechaza eliminar si el pasajero tiene reservas activas (D6/C7)."""
+        viaje = crear_viaje(conductor=self.conductor)
+        reserva = crear_reserva(
+            viaje, self.pasajero, estado=ReservaViaje.Estado.RESERVADO
+        )
+        iniciar_sesion_cliente(self.client, self.pasajero)
+        url = reverse('EliminarCuenta')
+
+        resp = self.client.post(
+            url, {'password': CLAVE_PRUEBA_POR_DEFECTO}
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.json()['success'])
+        self.assertIn(
+            'reservas activas como pasajero',
+            resp.json()['message'],
+        )
+
+        self.pasajero.refresh_from_db()
+        self.assertTrue(self.pasajero.is_active)
+        self.assertEqual(self.pasajero.username, 'pasajero_seg_f2')
+
+    def test_editar_usuario_render_recarga_usuario_limpio_de_bd(self) -> None:
+        """Verifica que el error 400 recargue usuario limpio de BD (D8)."""
+        iniciar_sesion_cliente(self.client, self.pasajero)
+        url = reverse('editar_usuario_pasajero')
+
+        resp = self.client.post(
+            url,
+            {
+                'username': self.conductor.username,
+                'telefono': '+56999990000',
+            },
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(
+            resp.context['error'],
+            'El nombre de usuario ya está registrado',
+        )
+        self.assertEqual(
+            resp.context['usuario'].telefono,
+            '+56911112222',
+        )
+
+    def test_activar_cuenta_get_no_activa_usuario(self) -> None:
+        """Verifica que GET a activar_cuenta no active la cuenta (D5/C6)."""
+        usuario_inactivo = crear_usuario(
+            username='inactivo_f2', is_active=False
+        )
+        token = views.generar_token_seguro(
+            usuario_inactivo, TokenUsuario.TIPO_ACTIVACION, 60
+        )
+        url = reverse('activar_cuenta', args=[token])
+
+        resp_get = self.client.get(url)
+        self.assertEqual(resp_get.status_code, 200)
+        usuario_inactivo.refresh_from_db()
+        self.assertFalse(usuario_inactivo.is_active)
+
+    def test_editar_usuario_validador_username_invalido(self) -> None:
+        """Rechaza caracteres invalidos en username con 400 (D8)."""
+        iniciar_sesion_cliente(self.client, self.pasajero)
+        url = reverse('editar_usuario_pasajero')
+
+        resp = self.client.post(
+            url,
+            {'username': 'nombre con espacios invalidos!'},
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('error', resp.context)

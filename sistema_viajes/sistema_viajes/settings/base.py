@@ -31,6 +31,9 @@ DEBUG = False
 ALLOWED_HOSTS: list[str] = []
 CSRF_TRUSTED_ORIGINS: list[str] = []
 
+# Numero de proxies confiables frente a la aplicacion (0 = conexion directa)
+NUMERO_PROXIES_CONFIABLES = 0
+
 
 # -----------------------------------------------------------------------------
 # DEFINICION DE APLICACIONES

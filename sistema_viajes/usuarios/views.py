@@ -9,9 +9,11 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.contrib.auth.hashers import check_password
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core import signing
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
@@ -61,18 +63,127 @@ from .ranking import construir_consulta_ranking, obtener_ranking
 from .report_exports import exportar_reporte, previsualizar_reporte
 from .services import FiltrosDashboard, ServicioDashboard
 from .trazabilidad import registrar_evento_viaje
-from .validators import validar_nombre_completo
+from .validators import (
+    validar_cupos,
+    validar_hora_viaje,
+    validar_nombre_completo,
+)
 
 registrador = logging.getLogger(__name__)
 
 LIMITE_ALERTAS_PANEL = 25
+LIMITE_INTENTOS_USUARIO = 5
+LIMITE_INTENTOS_IP = 30
+VENTANA_LIMITES_SEGUNDOS = 15 * 60
+
+# Hash ficticio estatico a nivel de modulo para mitigar timing attacks (D1).
+HASH_FICTICIO = make_password(None)
+
+
+def _sanitizar_ip(ip_cruda: str) -> str:
+    """Elimina corchetes IPv6 y sufijos de puerto de una direccion IP."""
+    ip_limpia = ip_cruda.strip()
+    if not ip_limpia:
+        return ''
+    if '[' in ip_limpia and ']' in ip_limpia:
+        inicio = ip_limpia.find('[')
+        fin = ip_limpia.find(']')
+        return ip_limpia[inicio + 1:fin].strip()
+    if ip_limpia.count(':') == 1:
+        return ip_limpia.split(':')[0].strip()
+    return ip_limpia.replace('[', '').replace(']', '').strip()
+
+
+def obtener_ip_cliente(request: HttpRequest) -> str:
+    """Extrae la IP del cliente considerando proxies confiables (C8)."""
+    n_proxies = getattr(settings, 'NUMERO_PROXIES_CONFIABLES', 0)
+    remote_addr = request.META.get('REMOTE_ADDR', '')
+
+    if n_proxies > 0:
+        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR', '')
+        if x_forwarded_for:
+            entradas = [
+                parte.strip()
+                for parte in x_forwarded_for.split(',')
+                if parte.strip()
+            ]
+            if len(entradas) >= n_proxies:
+                return _sanitizar_ip(entradas[-n_proxies])
+
+    return _sanitizar_ip(remote_addr)
+
+
+def _clave_limite_ip(accion: str, ip: str) -> str:
+    """Construye la clave de cache para limites por direccion IP."""
+    return f'ratelimit:{accion}:ip:{ip}'
+
+
+def _clave_limite_identificador(accion: str, identificador: str) -> str:
+    """Construye la clave de cache para limites por usuario o correo."""
+    limpio = identificador.strip().lower()
+    return f'ratelimit:{accion}:id:{limpio}'
+
+
+def supera_limite(
+    accion: str, ip: str, identificador: str | None = None
+) -> bool:
+    """Comprueba si se superan los limites de tasa en la ventana (D2)."""
+    if ip:
+        intentos_ip = cache.get(_clave_limite_ip(accion, ip), 0)
+        if intentos_ip >= LIMITE_INTENTOS_IP:
+            return True
+
+    if identificador:
+        intentos_id = cache.get(
+            _clave_limite_identificador(accion, identificador), 0
+        )
+        if intentos_id >= LIMITE_INTENTOS_USUARIO:
+            return True
+
+    return False
+
+
+def _incrementar_contador_cache(clave: str, timeout: int) -> None:
+    """Incrementa un contador en cache preservando el timeout."""
+    if not cache.add(clave, 1, timeout=timeout):
+        try:
+            cache.incr(clave)
+        except ValueError:
+            cache.set(clave, 1, timeout=timeout)
+
+
+def registrar_intento_limite(
+    accion: str, ip: str, identificador: str | None = None
+) -> None:
+    """Registra un intento en cache para la IP e identificador (C8/C9)."""
+    if ip:
+        _incrementar_contador_cache(
+            _clave_limite_ip(accion, ip),
+            VENTANA_LIMITES_SEGUNDOS,
+        )
+    if identificador:
+        _incrementar_contador_cache(
+            _clave_limite_identificador(accion, identificador),
+            VENTANA_LIMITES_SEGUNDOS,
+        )
+
+
+def limpiar_intentos_limite(
+    accion: str, identificador: str | None = None
+) -> None:
+    """Limpia el contador de intentos del identificador tras exito."""
+    if identificador:
+        cache.delete(_clave_limite_identificador(accion, identificador))
 
 
 def _es_administrador_modulo(usuario):
     return usuario.is_authenticated and usuario.is_staff
 
 
-admin_required = user_passes_test(_es_administrador_modulo, login_url='admin_login')
+admin_required = user_passes_test(
+    _es_administrador_modulo, login_url='admin_login'
+)
+
 
 
 def _filtros_dashboard(query_params):
@@ -208,11 +319,14 @@ def _renderizar_vista_inicio_sesion(request: HttpRequest) -> HttpResponse:
         },
     )
 
-#Función que permite el inicio de sesión de un usuario, obteniendo el token de la sesión
+# Función que permite el inicio de sesión de un usuario con limites (D1/C3)
 
-def InicioDeSesion(request):
+
+def InicioDeSesion(request: HttpRequest) -> HttpResponse:
+    """Autentica a un usuario verificando limites, rol y credenciales."""
     if request.method == 'POST':
-        tipo_usuario = request.POST.get('tipo_usuario')
+        ip_cliente = obtener_ip_cliente(request)
+        tipo_usuario_crudo = request.POST.get('tipo_usuario') or ''
         username = (request.POST.get('username') or '').strip()
         password = request.POST.get('password') or ''
 
@@ -222,47 +336,68 @@ def InicioDeSesion(request):
                 'message': 'Debes ingresar usuario y contraseña.',
             }, status=400)
 
-        if tipo_usuario not in ('Conductor', 'Pasajero'):
+        tipo_usuario_normalizado = tipo_usuario_crudo.strip().lower()
+        if tipo_usuario_normalizado == 'conductor':
+            tipo_usuario_respuesta = 'Conductor'
+        elif tipo_usuario_normalizado == 'pasajero':
+            tipo_usuario_respuesta = 'Pasajero'
+        else:
             return JsonResponse({
                 'success': False,
-                'message': 'Selecciona si ingresarás como pasajero o conductor.',
+                'message': (
+                    'Selecciona si ingresarás como pasajero o conductor.'
+                ),
             }, status=400)
-        
+
+        if supera_limite('login', ip_cliente, username):
+            return JsonResponse({
+                'success': False,
+                'message': (
+                    'Demasiados intentos de inicio de sesión. '
+                    'Por favor, inténtalo de nuevo más tarde.'
+                ),
+            }, status=429)
+
         usuario = Usuario.objects.filter(username=username).first()
-        if usuario is None:
+        if usuario is not None:
+            usuario_existe = True
+            password_correcta = usuario.check_password(password)
+        else:
+            usuario_existe = False
+            check_password(password, HASH_FICTICIO)
+            password_correcta = False
+
+        if not password_correcta:
+            registrar_intento_limite('login', ip_cliente, username)
             registrador.warning(
-                'Intento de inicio de sesion fallido: usuario no registrado '
-                '(%s)',
-                username,
+                'Intento de inicio de sesion fallido (usuario_existe=%s)',
+                usuario_existe,
             )
             return JsonResponse({
                 'success': False,
-                'message': 'El usuario no está registrado.',
+                'message': 'Usuario o contraseña incorrectos.',
             }, status=401)
 
         if not usuario.is_active:
             registrador.warning(
-                'Intento de inicio de sesion en cuenta inactiva (%s)',
-                username,
+                'Intento de inicio de sesion en cuenta inactiva '
+                '(usuario_existe=%s)',
+                usuario_existe,
             )
             return JsonResponse({
                 'success': False,
-                'message': 'Debes verificar tu correo institucional antes de iniciar sesión.',
+                'message': (
+                    'Debes verificar tu correo institucional antes de '
+                    'iniciar sesión.'
+                ),
             }, status=403)
 
-        if not usuario.check_password(password):
-            registrador.warning(
-                'Intento de inicio de sesion fallido: credenciales invalidas '
-                '(%s)',
-                username,
-            )
-            return JsonResponse({
-                'success': False,
-                'message': 'La contraseña es incorrecta.',
-            }, status=401)
-
+        limpiar_intentos_limite('login', username)
         login(request, usuario)
-        return JsonResponse({'success': True, 'tipo_usuario': tipo_usuario})
+        return JsonResponse({
+            'success': True,
+            'tipo_usuario': tipo_usuario_respuesta,
+        })
     else:
         return _renderizar_vista_inicio_sesion(request)
 
@@ -295,19 +430,40 @@ def RegistrarViaje(request: HttpRequest) -> HttpResponse:
                 {'error': 'Conductor no encontrado'},
             )
 
-        if int(cupos) < 1 or int(cupos) > 8:
+        try:
+            cupos_int = int(cupos)  # type: ignore[arg-type]
+            validar_cupos(cupos_int)
+        except (ValueError, TypeError):
             return render(
                 request,
                 'VistaConductor.html',
-                {'error': 'El número de cupos debe estar entre 1 y 8'},
+                {'error': 'El número de cupos debe estar entre 1 y 8.'},
+                status=400,
+            )
+        except ValidationError as error_cupos:
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': error_cupos.message},
+                status=400,
+            )
+
+        try:
+            hora_valida = validar_hora_viaje(hora)
+        except ValidationError as error_hora:
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': error_hora.message},
+                status=400,
             )
 
         try:
             viaje = Viaje.objects.create(
                 origen=origen,
                 destino=destino,
-                hora=str(hora),
-                cupos=cupos,
+                hora=hora_valida,
+                cupos=cupos_int,
                 conductor_id=conductor.id,
             )
             registrar_evento_viaje(
@@ -316,7 +472,7 @@ def RegistrarViaje(request: HttpRequest) -> HttpResponse:
                 actor=conductor,
                 origen=origen,
                 destino=destino,
-                cupos=int(cupos),
+                cupos=cupos_int,
             )
 
             destinatarios = (
@@ -354,7 +510,8 @@ def RegistrarViaje(request: HttpRequest) -> HttpResponse:
 
 
 # Función que permite el registro de un usuario en el sistema
-def RegistrarUsuario(request):
+def RegistrarUsuario(request: HttpRequest) -> HttpResponse:
+    """Registra un nuevo usuario institucional validando datos (D4)."""
     if request.method == 'POST':
         username = request.POST.get('username')
         nombre_completo = request.POST.get('nombre_completo')
@@ -367,7 +524,9 @@ def RegistrarUsuario(request):
         es_ajax = es_peticion_ajax(request)
 
         if not email.endswith('@inacapmail.cl'):
-            mensaje_error = 'El correo electrónico debe ser de INACAP.cl'
+            mensaje_error = (
+                'El correo electrónico debe terminar en @inacapmail.cl'
+            )
         elif Usuario.objects.filter(email=email).exists():
             mensaje_error = 'El correo electrónico ya está registrado'
         elif password != confirmar_password:
@@ -383,8 +542,15 @@ def RegistrarUsuario(request):
 
         if mensaje_error:
             if es_ajax:
-                return JsonResponse({'success': False, 'message': mensaje_error})
-            return render(request, 'VistaInicioDeSesion.html', {'error': mensaje_error})
+                return JsonResponse({
+                    'success': False,
+                    'message': mensaje_error,
+                })
+            return render(
+                request,
+                'VistaInicioDeSesion.html',
+                {'error': mensaje_error},
+            )
 
         try:
             with transaction.atomic():
@@ -409,46 +575,99 @@ def RegistrarUsuario(request):
                 )
         except Exception:
             registrador.exception('Error al registrar usuario o enviar correo')
-            mensaje_error = 'No fue posible completar el registro. Inténtalo nuevamente.'
+            mensaje_error = (
+                'No fue posible completar el registro. Inténtalo nuevamente.'
+            )
             if es_ajax:
-                return JsonResponse({'success': False, 'message': mensaje_error}, status=500)
-            return render(request, 'VistaInicioDeSesion.html', {'error': mensaje_error})
+                return JsonResponse(
+                    {'success': False, 'message': mensaje_error},
+                    status=500,
+                )
+            return render(
+                request,
+                'VistaInicioDeSesion.html',
+                {'error': mensaje_error},
+            )
 
         if es_ajax:
             return JsonResponse({
                 'success': True,
-                'message': 'Registro exitoso. Revisa tu correo institucional para activar la cuenta.',
+                'message': (
+                    'Registro exitoso. Revisa tu correo institucional '
+                    'para activar la cuenta.'
+                ),
             })
         return redirect('VistaInicioDeSesion')
 
-    # Si no es POST, devolvemos la vista con los datos necesarios para el formulario
+    # Si no es POST, devolvemos vista con datos de formulario
     return _renderizar_vista_inicio_sesion(request)
 
 
-def activar_cuenta(request, token):
-    if request.method != 'GET':
-        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
+def activar_cuenta(request: HttpRequest, token: str) -> HttpResponse:
+    """Confirma por GET y activa la cuenta por POST con token (D5)."""
+    if request.method == 'GET':
+        token_usuario = obtener_token_valido(
+            token, TokenUsuario.TIPO_ACTIVACION
+        )
+        if token_usuario is None:
+            return JsonResponse({
+                'success': False,
+                'message': (
+                    'El enlace de activación no es válido o ya expiró.'
+                ),
+            }, status=400)
+        return render(
+            request,
+            'VistaConfirmarActivacion.html',
+            {'token': token, 'usuario': token_usuario.usuario},
+        )
 
-    usuario = consumir_token_seguro(token, TokenUsuario.TIPO_ACTIVACION)
-    if usuario is None:
+    if request.method == 'POST':
+        usuario = consumir_token_seguro(token, TokenUsuario.TIPO_ACTIVACION)
+        if usuario is None:
+            return JsonResponse({
+                'success': False,
+                'message': (
+                    'El enlace de activación no es válido o ya expiró.'
+                ),
+            }, status=400)
+
+        usuario.is_active = True
+        usuario.save(update_fields=['is_active'])
+        messages.success(
+            request,
+            'Cuenta activada correctamente. Ya puedes iniciar sesión.',
+        )
+        return redirect('VistaInicioDeSesion')
+
+    return JsonResponse(
+        {'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO},
+        status=405,
+    )
+
+
+def solicitar_recuperacion(request: HttpRequest) -> HttpResponse:
+    """Procesa solicitudes de recuperacion con limite de tasa (C9)."""
+    if request.method != 'POST':
+        return JsonResponse(
+            {'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO},
+            status=405,
+        )
+
+    ip_cliente = obtener_ip_cliente(request)
+    email = (request.POST.get('email') or '').strip().lower()
+
+    if supera_limite('recuperacion', ip_cliente, email):
         return JsonResponse({
             'success': False,
-            'message': 'El enlace de activación no es válido o ya expiró.',
-        }, status=400)
+            'message': (
+                'Demasiadas solicitudes de recuperación. '
+                'Por favor, inténtalo de nuevo más tarde.'
+            ),
+        }, status=429)
 
-    usuario.is_active = True
-    usuario.save(update_fields=['is_active'])
-    return JsonResponse({
-        'success': True,
-        'message': 'Cuenta activada correctamente. Ya puedes iniciar sesión.',
-    })
+    registrar_intento_limite('recuperacion', ip_cliente, email)
 
-
-def solicitar_recuperacion(request):
-    if request.method != 'POST':
-        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
-
-    email = (request.POST.get('email') or '').strip().lower()
     usuario = Usuario.objects.filter(email=email, is_active=True).first()
 
     if usuario is not None and email.endswith('@inacapmail.cl'):
@@ -464,7 +683,10 @@ def solicitar_recuperacion(request):
 
     return JsonResponse({
         'success': True,
-        'message': 'Si el correo está registrado, recibirás un enlace para continuar.',
+        'message': (
+            'Si el correo está registrado, recibirás un enlace '
+            'para continuar.'
+        ),
     })
 
 
@@ -517,22 +739,101 @@ def CerrarSesion(request: HttpRequest) -> HttpResponse:
         logout(request)
         return redirect('VistaInicioDeSesion')
     return redirect('VistaInicioDeSesion')
-    
-#Función que permite eliminar una cuenta
+
+
+# Función que permite eliminar una cuenta mediante anonimizacion (D6/C7)
 @login_required
-def EliminarCuenta(request):
-    if request.method == 'POST':
-        user = request.user
-        password = request.POST['password']
+def EliminarCuenta(request: HttpRequest) -> HttpResponse:
+    """Anonimiza y desactiva la cuenta si no posee viajes activos (D6)."""
+    if request.method != 'POST':
+        return JsonResponse(
+            {'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO},
+            status=405,
+        )
 
-        if not check_password(password, user.password):
-            return JsonResponse({'success': False, 'message': 'Contraseña incorrecta'})
+    user = request.user
+    password = request.POST.get('password')
 
-        user.delete()
-        logout(request)
-        return JsonResponse({'success': True, 'message': 'Cuenta eliminada exitosamente'})
-    else:
-        return JsonResponse({'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO}, status=405)
+    if not password:
+        return JsonResponse({
+            'success': False,
+            'message': 'Debes ingresar tu contraseña para eliminar la cuenta.',
+        }, status=400)
+
+    if not check_password(password, user.password):
+        return JsonResponse({
+            'success': False,
+            'message': 'Contraseña incorrecta',
+        })
+
+    # Rechazar si tiene viajes como conductor activos o programados (D6/C7)
+    if Viaje.objects.filter(
+        conductor=user,
+        estado__in=['programado', 'iniciado', 'en_viaje'],
+    ).exists():
+        return JsonResponse({
+            'success': False,
+            'message': (
+                'No puedes eliminar tu cuenta porque tienes viajes '
+                'activos o programados como conductor.'
+            ),
+        })
+
+    # Rechazar si tiene reservas como pasajero activas (D6/C7)
+    if ReservaViaje.objects.filter(
+        pasajero=user,
+        estado__in=['pendiente', 'reservado', 'a_bordo'],
+    ).exists():
+        return JsonResponse({
+            'success': False,
+            'message': (
+                'No puedes eliminar tu cuenta porque tienes reservas '
+                'activas como pasajero.'
+            ),
+        })
+
+    with transaction.atomic():
+        user.is_active = False
+        user.first_name = ''
+        user.last_name = ''
+        user.nombre_completo = ''
+        user.carrera = ''
+        user.telefono = ''
+        user.vehiculo = ''
+        user.patente = ''
+        user.username = f'eliminado_{user.id}'
+        user.email = f'eliminado_{user.id}@inacapmail.cl'
+        user.set_unusable_password()
+        # Se conserva estrictamente el campo sede (D6)
+        user.save()
+
+        # Marcar como usados sus TokenUsuario pendientes
+        TokenUsuario.objects.filter(
+            usuario=user,
+            usado=False,
+        ).update(usado=True)
+
+    logout(request)
+    return JsonResponse({
+        'success': True,
+        'message': 'Cuenta eliminada exitosamente',
+    })
+
+
+def _responder_error_perfil(
+    request: HttpRequest,
+    plantilla: str,
+    mensaje_error: str,
+) -> HttpResponse:
+    """Renderiza plantilla con error 400 y usuario limpio de BD (D8)."""
+    usuario_recargado = Usuario.objects.get(pk=request.user.pk)
+    return render(
+        request,
+        plantilla,
+        {'usuario': usuario_recargado, 'error': mensaje_error},
+        status=400,
+    )
+
 
 def _editar_perfil_usuario(
     request: HttpRequest,
@@ -540,22 +841,72 @@ def _editar_perfil_usuario(
     ruta_redireccion: str,
     plantilla: str,
 ) -> HttpResponse:
-    """Actualiza en el usuario autenticado los campos no vacios del POST."""
-    if request.method == 'POST':
-        user = request.user
-        for campo in campos_actualizables:
-            valor = request.POST.get(campo)
-            if valor:
-                setattr(user, campo, valor)
+    """Actualiza en el usuario autenticado los campos no vacios (D8)."""
+    if request.method == 'GET':
+        return render(request, plantilla, {'usuario': request.user})
+
+    if request.method != 'POST':
+        return JsonResponse(
+            {'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO},
+            status=405,
+        )
+
+    user = request.user
+    username_original = user.username
+    nuevo_username = (request.POST.get('username') or '').strip()
+
+    if nuevo_username:
+        validador_username = UnicodeUsernameValidator()
+        try:
+            validador_username(nuevo_username)
+        except ValidationError as err:
+            return _responder_error_perfil(
+                request,
+                plantilla,
+                ' '.join(err.messages),
+            )
+
+    for campo in campos_actualizables:
+        valor = (request.POST.get(campo) or '').strip()
+        if valor:
+            setattr(user, campo, valor)
+
+    if nuevo_username and nuevo_username != username_original:
+        if (
+            Usuario.objects.filter(username__iexact=nuevo_username)
+            .exclude(id=user.id)
+            .exists()
+        ):
+            return _responder_error_perfil(
+                request,
+                plantilla,
+                'El nombre de usuario ya está registrado',
+            )
+
+    try:
         user.save()
-        return redirect(ruta_redireccion)
-    return render(request, plantilla)
+    except IntegrityError:
+        return _responder_error_perfil(
+            request,
+            plantilla,
+            'El nombre de usuario ya está registrado',
+        )
+
+    return redirect(ruta_redireccion)
 
 
 # Función que permite editar un usuario
 @login_required
 def editar_usuario_conductor(request: HttpRequest) -> HttpResponse:
-    campos = ('username', 'carrera', 'sede', 'patente', 'vehiculo', 'telefono')
+    """Actualiza los campos permitidos del perfil de conductor (D8)."""
+    campos = (
+        'username',
+        'carrera',
+        'sede',
+        'patente',
+        'vehiculo',
+        'telefono',
+    )
     return _editar_perfil_usuario(
         request,
         campos,
@@ -567,9 +918,11 @@ def editar_usuario_conductor(request: HttpRequest) -> HttpResponse:
 # Función que permite editar un usuario pasajero
 @login_required
 def editar_usuario_pasajero(request: HttpRequest) -> HttpResponse:
+    """Actualiza los campos permitidos del perfil de pasajero (D8)."""
+    campos = ('username', 'carrera', 'sede', 'telefono')
     return _editar_perfil_usuario(
         request,
-        ('username', 'carrera', 'sede', 'telefono'),
+        campos,
         'perfilUsuarioPasajero',
         'VistaPerfilUsuarioPasajero.html',
     )
@@ -834,33 +1187,141 @@ def confirmar_llegada_view(
         excepciones_controladas=(ValidationError,),
     )
 
-#Función que permite al conductor modificar un viaje
+
+# Función que permite al conductor modificar un viaje
 @login_required
-def modificar_viaje(request, viaje_id):
+def modificar_viaje(
+    request: HttpRequest, viaje_id: int
+) -> HttpResponse:
+    """Permite al conductor modificar un viaje en estado programado."""
     viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
-    if request.method == 'POST':
-        viaje.origen = request.POST.get('origen', viaje.origen)
-        viaje.destino = request.POST.get('destino', viaje.destino)
-        viaje.hora = request.POST.get('hora', viaje.hora)
-        viaje.cupos = request.POST.get('cupos', viaje.cupos)
-        viaje.save()
-        registrar_evento_viaje(
-            viaje, RegistroEventoViaje.EVENTO_MODIFICACION,
-            actor=request.user,
+
+    if viaje.estado != Viaje.ESTADO_PROGRAMADO:
+        return render(
+            request,
+            'VistaModificarViaje.html',
+            {
+                'viaje': viaje,
+                'error': (
+                    'Solo se pueden modificar viajes en estado programado.'
+                ),
+            },
+            status=400,
         )
-        return redirect('destinoConductor')
+
+    if request.method == 'POST':
+        with transaction.atomic():
+            viaje_bloqueado = (
+                Viaje.objects.select_for_update()
+                .filter(id=viaje_id, conductor=request.user)
+                .first()
+            )
+            if not viaje_bloqueado:
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {'viaje': viaje, 'error': 'Viaje no encontrado.'},
+                    status=404,
+                )
+
+            if viaje_bloqueado.estado != Viaje.ESTADO_PROGRAMADO:
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {
+                        'viaje': viaje_bloqueado,
+                        'error': (
+                            'Solo se pueden modificar viajes en '
+                            'estado programado.'
+                        ),
+                    },
+                    status=400,
+                )
+
+            hora_raw = request.POST.get('hora')
+            try:
+                hora_valida = validar_hora_viaje(hora_raw)
+            except ValidationError as err_hora:
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {'viaje': viaje_bloqueado, 'error': err_hora.message},
+                    status=400,
+                )
+
+            cupos_raw = request.POST.get('cupos')
+            try:
+                nuevo_cupos = int(cupos_raw)  # type: ignore[arg-type]
+                if nuevo_cupos < 0:
+                    raise ValidationError(
+                        'El número de cupos debe ser mayor o igual a 0.'
+                    )
+            except (ValueError, TypeError, ValidationError):
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {
+                        'viaje': viaje_bloqueado,
+                        'error': (
+                            'El número de cupos debe ser un número entero '
+                            'mayor o igual a 0.'
+                        ),
+                    },
+                    status=400,
+                )
+
+            reservas_activas = ReservaViaje.objects.filter(
+                viaje=viaje_bloqueado,
+                estado__in=[
+                    ReservaViaje.Estado.PENDIENTE,
+                    ReservaViaje.Estado.RESERVADO,
+                    ReservaViaje.Estado.A_BORDO,
+                ],
+            ).count()
+
+            try:
+                validar_cupos(nuevo_cupos + reservas_activas)
+            except ValidationError as err_cupos:
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {'viaje': viaje_bloqueado, 'error': err_cupos.message},
+                    status=400,
+                )
+
+            origen = request.POST.get('origen') or viaje_bloqueado.origen
+            destino = request.POST.get('destino') or viaje_bloqueado.destino
+
+            viaje_bloqueado.origen = origen
+            viaje_bloqueado.destino = destino
+            viaje_bloqueado.hora = hora_valida
+            viaje_bloqueado.cupos = nuevo_cupos
+            viaje_bloqueado.save()
+
+            registrar_evento_viaje(
+                viaje_bloqueado,
+                RegistroEventoViaje.EVENTO_MODIFICACION,
+                actor=request.user,
+                origen=origen,
+                destino=destino,
+                cupos=nuevo_cupos,
+            )
+            return redirect('destinoConductor')
+
     return render(request, 'VistaModificarViaje.html', {'viaje': viaje})
 
-#Path que renderiza la vista de registro
+
+# Path que renderiza la vista de registro
 def registro(request):
     return render(request, 'VistaInicioDeSesion.html')
+
 
 # Path que renderiza la vista de inicio de sesion
 def vista_login(request: HttpRequest) -> HttpResponse:
     return _renderizar_vista_inicio_sesion(request)
 
 
-#Path que renderiza la vista del home conductor
+# Path que renderiza la vista del home conductor
 @login_required
 def homeConductor(request):
     sede_usuario = request.user.sede
@@ -1079,23 +1540,46 @@ def historial_viajes(request):
     })
 
 @require_http_methods(['GET', 'POST'])
-def admin_login(request):
+def admin_login(request: HttpRequest) -> HttpResponse:
+    """Gestiona el inicio de sesion al panel administrativo con limites."""
     if request.user.is_authenticated and request.user.is_staff:
         return redirect('admin_dashboard')
 
+    ip_cliente = obtener_ip_cliente(request)
     error = None
+
     if request.method == 'POST':
         username = (request.POST.get('username') or '').strip()
         password = request.POST.get('password') or ''
+
+        if supera_limite('admin_login', ip_cliente, username):
+            error = (
+                'Demasiados intentos fallidos. '
+                'Por favor, intente mas tarde.'
+            )
+            return render(
+                request,
+                'admin_login.html',
+                {'error': error},
+                status=429,
+            )
+
         usuario = authenticate(request, username=username, password=password)
 
         if usuario is None or not usuario.is_staff:
+            usuario_existe = Usuario.objects.filter(username=username).exists()
             registrador.warning(
-                'Intento de inicio de sesion administrativo fallido (%s)',
-                username,
+                'Intento de inicio de sesion administrativo fallido '
+                '(usuario_existe=%s)',
+                usuario_existe,
             )
-            error = 'Credenciales invalidas o cuenta sin permisos administrativos.'
+            registrar_intento_limite('admin_login', ip_cliente, username)
+            error = (
+                'Credenciales invalidas o cuenta sin permisos '
+                'administrativos.'
+            )
         else:
+            limpiar_intentos_limite('admin_login', username)
             login(request, usuario)
             return redirect('admin_dashboard')
 

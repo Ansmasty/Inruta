@@ -11,6 +11,10 @@ PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.MD5PasswordHasher',
 ]
 
+# Pruebas automatizadas: conexion directa sin proxies confiables
+NUMERO_PROXIES_CONFIABLES = 0
+
+
 # Silencia errores esperados durante las pruebas automatizadas sin afectar
 # la captura explicita con self.assertLogs().
 LOGGING = copy.deepcopy(_LOCAL_LOGGING)

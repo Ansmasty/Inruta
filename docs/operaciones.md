@@ -36,6 +36,8 @@ versionarse en el repositorio.
 | `CORS_ALLOWED_ORIGINS` | No aplica | Opcional (vacía) | No aplica | Orígenes permitidos para CORS separados por coma (si aplica). |
 | `PORT` | No aplica | Opcional (`8000`) | No aplica | Puerto de escucha de Gunicorn en el contenedor de Azure. |
 | `WEB_CONCURRENCY` | No aplica | Opcional (`3`) | No aplica | Número de procesos trabajadores (`workers`) de Gunicorn. |
+| `NUMERO_PROXIES_CONFIABLES` | Opcional (`0`) | Opcional (`1`) | Opcional (`0`) | Cantidad de proxies inversos confiables frente a la aplicación para extraer la IP del cliente vía `X-Forwarded-For`. |
+
 
 ---
 
@@ -127,4 +129,38 @@ az webapp config appsettings set \
 1. Ir al App Service **`inruta`** → **Configuración → Variables de entorno (Environment variables)**.
 2. Agregar o editar la configuración de aplicación `LOG_LEVEL` con el valor deseado (por ejemplo `DEBUG` para diagnóstico temporal o `INFO` para operación normal).
 3. Hacer clic en **Aplicar** y confirmar: Azure App Service reiniciará los procesos de Gunicorn automáticamente con el nuevo nivel sin requerir compilación ni redespliegue.
+
+---
+
+## 6. Resolución de IP de clientes y mitigación de ataques de fuerza bruta
+
+### 6.1. Determinación de la IP real del cliente (`obtener_ip_cliente`)
+
+En arquitecturas con proxies inversos y balanceadores de carga (como Azure App Service Linux, donde existe un proxy frontal administrado), la dirección IP que se comunica directamente con Gunicorn no es la del cliente final sino la del proxy (`REMOTE_ADDR`).
+
+La aplicación implementa la función `obtener_ip_cliente(request)` gobernada por el ajuste `NUMERO_PROXIES_CONFIABLES`:
+- **`NUMERO_PROXIES_CONFIABLES = 0` (local y pruebas):** La aplicación asume conexión directa y resuelve la dirección IP directamente desde `request.META['REMOTE_ADDR']`.
+- **`NUMERO_PROXIES_CONFIABLES = 1` (producción en Azure):** La aplicación toma la $N$-ésima entrada contando desde la **derecha** en el encabezado `X-Forwarded-For` (`partes[-NUMERO_PROXIES_CONFIABLES]`). Esta directiva previene ataques de *IP spoofing*, impidiendo que clientes maliciosos inyecten valores arbitrarios en el encabezado `X-Forwarded-For` para evadir los límites de tasa.
+- **Manejo de anomalías:** Si el encabezado `X-Forwarded-For` no existe o no contiene suficientes entradas para satisfacer `NUMERO_PROXIES_CONFIABLES`, se utiliza de forma segura `REMOTE_ADDR`.
+- **Sanitización de IP:** La dirección resultante se sanitiza eliminando corchetes de formato IPv6 (`[` y `]`) y sufijos de puerto (tanto en IPv4 como `192.168.1.1:8080` como en IPv6 como `[2001:db8::1]:8080`).
+
+### 6.2. Límites de tasa por caché (Rate Limiting)
+
+Para proteger los endpoints críticos de autenticación y recuperación contra ataques de fuerza bruta, enumeración de credenciales y saturación de recursos, se aplican los siguientes límites en una ventana deslizante de **15 minutos**:
+
+| Endpoint / Vista | Límite por Usuario / Correo | Límite por Dirección IP | Comportamiento al exceder |
+| :--- | :---: | :---: | :--- |
+| `InicioDeSesion` | 5 intentos fallidos | 30 intentos fallidos | HTTP 429 (`JsonResponse`) |
+| `admin_login` | 5 intentos fallidos | 30 intentos fallidos | HTTP 429 (Renderiza `admin_login.html`) |
+| `solicitar_recuperacion` | 5 solicitudes | 30 solicitudes | HTTP 429 (`JsonResponse`, cuenta cada solicitud) |
+
+### 6.3. Limitación operativa de `LocMemCache` (Caché en memoria por proceso)
+
+En entornos de desarrollo local y ejecución de pruebas, Django utiliza el backend `LocMemCache`.
+
+**Consideración de arquitectura:**
+`LocMemCache` almacena los contadores de intentos en la memoria del proceso individual de Python. En entornos de producción con múltiples procesos trabajadores de Gunicorn (`WEB_CONCURRENCY > 1`), cada *worker* mantiene su propio espacio de memoria aislado. En consecuencia, un atacante cuyas peticiones se distribuyan entre diferentes procesos podría acumular intentos de forma fraccionada antes de alcanzar el umbral por proceso.
+
+Para despliegues en alta disponibilidad o entornos con alta concurrencia que requieran una aplicación estricta y compartida de los límites entre todos los procesos y réplicas, se recomienda configurar un backend de caché centralizado y compartido de respaldo (como Redis mediante `django-redis` o Azure Cache for Redis), respetando el principio IV de Twelve-Factor App.
+
 
