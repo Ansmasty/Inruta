@@ -1,5 +1,6 @@
 """Pruebas de caracterizacion para vistas administrativas (3.3)."""
 from django.core import signing
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
@@ -17,7 +18,12 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         """Puebla el escenario determinista una sola vez."""
+        cache.clear()
         cls.escenario = construir_escenario_panel()
+
+    def setUp(self) -> None:
+        """Limpia la cache antes de cada prueba para aislamiento."""
+        cache.clear()
 
     def test_permisos_admin_required_anonimo_y_no_staff(self) -> None:
         """Usuarios anonimos o sin is_staff redirigen a admin_login."""
@@ -149,6 +155,36 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
             'El rol debe ser conductor o pasajero.',
         )
 
+    def test_admin_dashboard_y_sedes_caching(self) -> None:
+        """Verifica cache de sedes (24h) y de metricas de panel (5min) (D1)."""
+        from unittest.mock import patch
+        from django.core.cache import cache
+
+        cache.clear()
+        iniciar_sesion_cliente(self.client, self.escenario.administrador)
+
+        # 1. Sedes en cache
+        self.assertIsNone(cache.get('catalogo_sedes_usuarios'))
+        resp = self.client.get(
+            reverse('admin_dashboard'),
+            {'sede': 'Temuco'},
+        )
+        self.assertEqual(resp.status_code, 200)
+        sedes_cacheadas = cache.get('catalogo_sedes_usuarios')
+        self.assertIsNotNone(sedes_cacheadas)
+        self.assertIn('Temuco', sedes_cacheadas)
+
+        # 2. Metricas en cache: segunda llamada no ejecuta ServicioDashboard
+        with patch(
+            'usuarios.services.ServicioDashboard.obtener_metricas'
+        ) as mock_metricas:
+            resp2 = self.client.get(
+                reverse('admin_dashboard'),
+                {'sede': 'Temuco'},
+            )
+            self.assertEqual(resp2.status_code, 200)
+            mock_metricas.assert_not_called()
+
     def test_admin_report_export_y_history(self) -> None:
         """Verifica exportacion, validacion de proposito e historial."""
         iniciar_sesion_cliente(self.client, self.escenario.administrador)
@@ -175,6 +211,7 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
         self.assertEqual(
             resp_csv['Content-Type'], 'text/csv; charset=utf-8'
         )
+        self.assertTrue(len(resp_csv.getvalue()) > 0)
 
         # Historial de exportaciones contiene el registro recien creado
         resp_hist = self.client.get(reverse('admin_export_history'))

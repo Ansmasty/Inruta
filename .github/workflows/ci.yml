@@ -58,6 +58,10 @@ jobs:
       - name: instalar_dependencias_python
         run: pip install -r requirements-dev.txt
 
+      - name: cargar_tablas_zona_horaria_mysql
+        run: |
+          docker exec $(docker ps --filter "ancestor=mysql:8.0" --format "{{.ID}}") sh -c "mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root -pci_root_password_ficticio mysql" || true
+
       - name: verificar_estilo_pep8
         continue-on-error: true
         run: pycodestyle --max-line-length=79 --exclude=migrations sistema_viajes

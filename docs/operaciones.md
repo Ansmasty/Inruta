@@ -163,4 +163,49 @@ En entornos de desarrollo local y ejecución de pruebas, Django utiliza el backe
 
 Para despliegues en alta disponibilidad o entornos con alta concurrencia que requieran una aplicación estricta y compartida de los límites entre todos los procesos y réplicas, se recomienda configurar un backend de caché centralizado y compartido de respaldo (como Redis mediante `django-redis` o Azure Cache for Redis), respetando el principio IV de Twelve-Factor App.
 
+---
+
+## 7. Tablas de zonas horarias en MySQL para TruncDate (CONVERT_TZ)
+
+El módulo analítico (`ServicioDashboard._serie_temporal`) delega la
+agrupación temporal al motor de base de datos con
+`TruncDate('ocurrido_en', tzinfo=zona)`. En MySQL, esta agregación
+invoca la función interna `CONVERT_TZ(..., '+00:00', 'America/Santiago')`.
+
+Si las tablas de zona horaria de MySQL (`mysql.time_zone*`) están vacías,
+`CONVERT_TZ` retorna silenciosamente `NULL`, provocando que las
+agrupaciones por fecha fallen o se descarten.
+
+### 7.1. Servidores Linux y contenedores Docker (CI / Producción)
+Poblar las tablas cargando las definiciones de zona horaria del sistema
+operativo mediante `mysql_tzinfo_to_sql`:
+```bash
+mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root -p mysql
+```
+En flujos de CI o entornos con contenedores Docker:
+```bash
+docker exec <contenedor_mysql> sh -c \
+  "mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root -p<clave> mysql"
+```
+
+### 7.2. Azure Database for MySQL Flexible Server
+En Azure Database for MySQL Flexible Server las tablas de zona horaria
+vienen configuradas. Se debe comprobar que la función esté operativa:
+```sql
+SELECT CONVERT_TZ(NOW(), 'UTC', 'America/Santiago');
+```
+Si la consulta retorna un valor timestamp válido (no `NULL`), el motor
+soporta conversiones con nombre de zona IANA.
+
+### 7.3. Entornos locales de desarrollo en Windows
+Windows no incluye el directorio POSIX `/usr/share/zoneinfo`. Para poblar
+las tablas en MySQL para Windows:
+1. Descargar el paquete oficial de zonas horarias POSIX desde MySQL
+   Developer Zone (`timezone_posix.sql.zip`).
+2. Importar el script SQL directamente en el esquema `mysql`:
+   ```cmd
+   mysql -u root -p mysql < timezone_posix.sql
+   ```
+
+
 

@@ -4,10 +4,8 @@ from typing import Any
 from django.db.models import (
     Count,
     DecimalField,
-    Exists,
     ExpressionWrapper,
     F,
-    OuterRef,
     Q,
     Sum,
     Value,
@@ -41,24 +39,11 @@ class ServicioImpactoInstitucional:
 
     @staticmethod
     def _reservas_validas(filtros: Any = None) -> Any:
-        """Construye reservas de viajes terminados sin duplicar filas."""
-        viajes_terminados = RegistroEventoViaje.objects.filter(
-            viaje_id=OuterRef('viaje_id'),
-            tipo_evento=RegistroEventoViaje.EVENTO_TERMINO,
-        )
-        viajes_cancelados = RegistroEventoViaje.objects.filter(
-            viaje_id=OuterRef('viaje_id'),
-            tipo_evento=RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
-        )
+        """Construye reservas de viajes terminados sin subconsultas Exists."""
         reservas = RegistroEventoViaje.objects.filter(
             tipo_evento=RegistroEventoViaje.EVENTO_RESERVA,
             viaje__trayecto__isnull=False,
-        ).annotate(
-            viaje_terminado=Exists(viajes_terminados),
-            viaje_cancelado=Exists(viajes_cancelados),
-        ).filter(
-            viaje_terminado=True,
-            viaje_cancelado=False,
+            viaje__estado=Viaje.ESTADO_TERMINADO,
         )
         return aplicar_filtros_sede_y_fecha(
             reservas,

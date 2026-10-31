@@ -5,7 +5,12 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from django.http import HttpResponse
+from django.http import (
+    FileResponse,
+    HttpResponse,
+    HttpResponseBase,
+    StreamingHttpResponse,
+)
 from django.utils import timezone
 
 from .filtros_eventos import aplicar_filtros_eventos
@@ -74,41 +79,56 @@ def construir_consulta_reporte(filters: FiltrosDashboard) -> Any:
     return eventos.order_by('ocurrido_en', 'pk')
 
 
+class Echo:
+    """Pseudo-buffer que retorna el valor escrito para streaming (D4)."""
+
+    def write(self, value: Any) -> Any:
+        return value
+
+
 def exportar_reporte_csv(
     filters: FiltrosDashboard,
     administrator: Any,
     purpose: str,
-) -> HttpResponse:
-    """Genera un CSV anonimizado y registra la exportacion completada."""
+) -> StreamingHttpResponse:
+    """Genera un CSV anonimizado por streaming y registra la exportacion."""
     rows = construir_consulta_reporte(filters)
     serialized_filters = serializar_filtros(filters)
-    response = HttpResponse(content_type='text/csv; charset=utf-8')
+    echo_buffer = Echo()
+    writer = csv.writer(echo_buffer)
+
+    def generador_csv():
+        yield '\ufeff'
+        cabeceras = [
+            'fecha',
+            'evento',
+            'sede',
+            'ruta',
+            'usuario_actor_ref',
+            'usuario_afectado_ref',
+        ]
+        yield writer.writerow(cabeceras)
+
+        count = 0
+        for row in rows.iterator(chunk_size=1000):
+            yield writer.writerow(_crear_fila_csv(row))
+            count += 1
+
+        _registrar_exportacion(
+            administrator=administrator,
+            filters=serialized_filters,
+            purpose=purpose,
+            format_name=HistorialExportacion.FORMATO_CSV,
+            count=count,
+            filename='reporte_institucional.csv',
+        )
+
+    response = StreamingHttpResponse(
+        generador_csv(),
+        content_type='text/csv; charset=utf-8',
+    )
     response['Content-Disposition'] = (
         'attachment; filename="reporte_institucional.csv"'
-    )
-    response.write('\ufeff')
-    writer = csv.writer(response)
-    writer.writerow([
-        'fecha',
-        'evento',
-        'sede',
-        'ruta',
-        'usuario_actor_ref',
-        'usuario_afectado_ref',
-    ])
-
-    count = 0
-    for row in rows.iterator(chunk_size=1000):
-        writer.writerow(_crear_fila_csv(row))
-        count += 1
-
-    _registrar_exportacion(
-        administrator=administrator,
-        filters=serialized_filters,
-        purpose=purpose,
-        format_name=HistorialExportacion.FORMATO_CSV,
-        count=count,
-        filename='reporte_institucional.csv',
     )
     return response
 
@@ -118,7 +138,7 @@ def exportar_reporte(
     administrator: Any,
     purpose: str,
     format_name: str,
-) -> HttpResponse:
+) -> HttpResponseBase:
     """Selecciona el generador de archivo segun el formato solicitado."""
     if format_name == HistorialExportacion.FORMATO_CSV:
         return exportar_reporte_csv(filters, administrator, purpose)
@@ -131,8 +151,8 @@ def exportar_reporte_pdf(
     filters: FiltrosDashboard,
     administrator: Any,
     purpose: str,
-) -> HttpResponse:
-    """Genera un PDF anonimizado y registra la exportacion completada."""
+) -> FileResponse:
+    """Genera un PDF anonimizado en streaming mediante FileResponse (D2)."""
     try:
         from reportlab.lib import colors
         from reportlab.lib.pagesizes import A4, landscape
@@ -198,9 +218,13 @@ def exportar_reporte_pdf(
         count=count,
         filename=filename,
     )
-    response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    return response
+    buffer.seek(0)
+    return FileResponse(
+        buffer,
+        as_attachment=True,
+        filename=filename,
+        content_type='application/pdf',
+    )
 
 
 def serializar_filtros(filters: FiltrosDashboard) -> dict[str, Any]:

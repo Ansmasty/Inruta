@@ -186,7 +186,9 @@ class PruebasVistasConsultasYContexto(TestCase):
     ) -> None:
         """Verifica las 12 claves del contexto de historial_viajes."""
         iniciar_sesion_cliente(self.client, self.conductor)
-        resp = self.client.get(reverse('historial_viajes'))
+        # 1 sesion, 1 usuario auth, 1 viajes_conductor, 1 reservas_pasajero
+        with self.assertNumQueries(4):
+            resp = self.client.get(reverse('historial_viajes'))
         self.assertEqual(resp.status_code, 200)
 
         ctx = resp.context

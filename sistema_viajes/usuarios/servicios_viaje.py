@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
 import logging
 from typing import Any
@@ -47,10 +48,16 @@ def _enlace_viaje_activo_conductor(viaje_id: int) -> str:
 
 
 def generar_hash_alerta(
-    usuario_id: int, tipo: str, viaje_id: int | None
+    usuario_id: int,
+    tipo: str,
+    viaje_id: int | None,
+    momento: datetime | None = None,
 ) -> str:
-    """Genera un hash unico SHA-256 para evitar duplicar alertas."""
-    ahora = timezone.now()
+    """Genera un hash unico SHA-256 para evitar duplicar alertas.
+
+    Permite inyectar un momento pre-calculado para operaciones en lote (D3).
+    """
+    ahora = momento or timezone.now()
     marca_tiempo_5min = ahora.strftime('%Y%m%d%H') + str(ahora.minute // 5)
     cadena_base = (
         f"{usuario_id}:{tipo}:{viaje_id or 'none'}:{marca_tiempo_5min}"
@@ -66,10 +73,14 @@ def enviar_alerta_focalizada(
     viaje: Viaje | None = None,
     prioridad: str = PRIORIDAD_ALERTA_MEDIA,
     enlace_accion: str = '',
+    momento: datetime | None = None,
 ) -> Alerta | None:
     """Crea una alerta para un usuario especifico verificando deduplicacion."""
     hash_dedup = generar_hash_alerta(
-        usuario.id, tipo, viaje.id if viaje else None
+        usuario.id,
+        tipo,
+        viaje.id if viaje else None,
+        momento=momento,
     )
 
     if Alerta.objects.filter(
@@ -159,17 +170,60 @@ def _notificar_pasajeros_viaje(
     prioridad: str,
     enlace_accion: str = '',
 ) -> None:
-    """Envia una alerta focalizada a cada pasajero de la lista recibida."""
+    """Notifica en lote a los pasajeros en 2 consultas constantes (D1)."""
+    if not pasajeros:
+        return None
+
+    ahora = timezone.now()
+    pasajeros_unicos: list[tuple[Usuario, str]] = []
+    vistos: set[tuple[int, str]] = set()
+
     for pasajero in pasajeros:
-        enviar_alerta_focalizada(
-            usuario=pasajero,
-            titulo=titulo,
-            mensaje=mensaje,
-            tipo=tipo,
-            viaje=viaje,
-            prioridad=prioridad,
-            enlace_accion=enlace_accion,
+        hash_dedup = generar_hash_alerta(
+            pasajero.id,
+            tipo,
+            viaje.id if viaje else None,
+            momento=ahora,
         )
+        clave = (pasajero.id, hash_dedup)
+        if clave not in vistos:
+            vistos.add(clave)
+            pasajeros_unicos.append((pasajero, hash_dedup))
+
+    ids_usuarios = [p[0].id for p in pasajeros_unicos]
+    hashes = [p[1] for p in pasajeros_unicos]
+
+    existentes = set(
+        Alerta.objects.filter(
+            usuario_id__in=ids_usuarios,
+            hash_deduplicacion__in=hashes,
+        ).values_list('usuario_id', 'hash_deduplicacion')
+    )
+
+    nuevas_alertas: list[Alerta] = []
+    for pasajero, hash_dedup in pasajeros_unicos:
+        if (pasajero.id, hash_dedup) in existentes:
+            registrador.info(
+                'Alerta duplicada omitida para usuario %s con hash %s',
+                pasajero.id,
+                hash_dedup,
+            )
+        else:
+            nuevas_alertas.append(
+                Alerta(
+                    usuario=pasajero,
+                    titulo=titulo,
+                    mensaje=mensaje,
+                    tipo=tipo,
+                    viaje=viaje,
+                    prioridad=prioridad,
+                    enlace_accion=enlace_accion,
+                    hash_deduplicacion=hash_dedup,
+                )
+            )
+
+    if nuevas_alertas:
+        Alerta.objects.bulk_create(nuevas_alertas, batch_size=500)
 
 
 # ============================================================================

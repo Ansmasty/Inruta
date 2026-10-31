@@ -361,6 +361,100 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
             1,
         )
 
+    def test_generar_hash_alerta_con_momento_fijo(self) -> None:
+        """Verifica que momento pre-calculado produce hash determinista."""
+        from datetime import datetime
+        import zoneinfo
+
+        tz = zoneinfo.ZoneInfo('America/Santiago')
+        momento_1 = datetime(2026, 10, 5, 8, 2, 0, tzinfo=tz)
+        momento_2 = datetime(2026, 10, 5, 8, 4, 59, tzinfo=tz)
+        momento_otro_bucket = datetime(2026, 10, 5, 8, 6, 0, tzinfo=tz)
+
+        hash_1 = servicios_viaje.generar_hash_alerta(
+            1, 'nuevo_viaje', 10, momento=momento_1
+        )
+        hash_2 = servicios_viaje.generar_hash_alerta(
+            1, 'nuevo_viaje', 10, momento=momento_2
+        )
+        hash_3 = servicios_viaje.generar_hash_alerta(
+            1, 'nuevo_viaje', 10, momento=momento_otro_bucket
+        )
+
+        self.assertEqual(hash_1, hash_2)
+        self.assertNotEqual(hash_1, hash_3)
+
+    def test_notificar_pasajeros_viaje_consultas_constantes_y_deduplicacion(
+        self,
+    ) -> None:
+        """Demuestra 2 consultas constantes (SELECT+INSERT) y deduplicacion."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        pasajeros = [
+            crear_usuario(
+                username=f'pasajero_lote_{i}',
+                email=f'pas_lote_{i}@inacapmail.cl',
+                nombre_completo=f'Pasajero Lote {i}',
+            )
+            for i in range(1, 6)
+        ]
+
+        # 1. Caso lista vacia: 0 consultas
+        with CaptureQueriesContext(connection) as ctx_vacio:
+            servicios_viaje._notificar_pasajeros_viaje(
+                self.viaje,
+                [],
+                'Vacio',
+                'Mensaje',
+                'sistema',
+                'baja',
+            )
+        self.assertEqual(len(ctx_vacio.captured_queries), 0)
+
+        # 2. Caso 2 pasajeros: exactamente 2 consultas (1 SELECT + 1 INSERT)
+        with CaptureQueriesContext(connection) as ctx_dos:
+            servicios_viaje._notificar_pasajeros_viaje(
+                self.viaje,
+                pasajeros[:2],
+                'Notificacion 2',
+                'Mensaje 2',
+                'tipo_dos',
+                'media',
+            )
+        self.assertEqual(len(ctx_dos.captured_queries), 2)
+        self.assertEqual(
+            Alerta.objects.filter(tipo='tipo_dos').count(), 2
+        )
+
+        # 3. Caso 5 pasajeros con 1 duplicado preexistente:
+        alerta_previa = servicios_viaje.enviar_alerta_focalizada(
+            usuario=pasajeros[0],
+            titulo='Alerta Previa',
+            mensaje='Mensaje Previo',
+            tipo='tipo_cinco',
+            viaje=self.viaje,
+        )
+        self.assertIsNotNone(alerta_previa)
+        conteo_previo = Alerta.objects.filter(tipo='tipo_cinco').count()
+        self.assertEqual(conteo_previo, 1)
+
+        # Notificar a los 5 pasajeros con ese mismo tipo y viaje
+        with CaptureQueriesContext(connection) as ctx_cinco:
+            servicios_viaje._notificar_pasajeros_viaje(
+                self.viaje,
+                pasajeros,
+                'Notificacion 5',
+                'Mensaje 5',
+                'tipo_cinco',
+                'alta',
+            )
+        self.assertEqual(len(ctx_cinco.captured_queries), 2)
+
+        # Se crearon solo 4 alertas nuevas (5 en total para tipo_cinco)
+        conteo_final = Alerta.objects.filter(tipo='tipo_cinco').count()
+        self.assertEqual(conteo_final, 5)
+
     def test_reservar_cupo_camino_feliz_evento_y_alerta(self) -> None:
         """Verifica estado, cupos, evento y alerta al reservar un cupo."""
         reserva = servicios_viaje.reservar_cupo(

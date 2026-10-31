@@ -84,6 +84,7 @@ class PruebasCaracterizacionReportes(TestCase):
             HistorialExportacion.FORMATO_CSV,
         )
         self.assertEqual(respuesta.status_code, 200)
+        self.assertIsInstance(respuesta, report_exports.StreamingHttpResponse)
         self.assertEqual(
             respuesta['Content-Type'], 'text/csv; charset=utf-8'
         )
@@ -92,7 +93,7 @@ class PruebasCaracterizacionReportes(TestCase):
             'attachment; filename="reporte_institucional.csv"',
         )
 
-        contenido = respuesta.content.decode('utf-8')
+        contenido = respuesta.getvalue().decode('utf-8')
         self.assertTrue(contenido.startswith('\ufeff'))
         lector = list(csv.reader(io.StringIO(contenido.lstrip('\ufeff'))))
         self.assertEqual(
@@ -186,8 +187,14 @@ class PruebasCaracterizacionReportes(TestCase):
             HistorialExportacion.FORMATO_PDF,
         )
         self.assertEqual(respuesta.status_code, 200)
+        self.assertIsInstance(respuesta, report_exports.FileResponse)
         self.assertEqual(respuesta['Content-Type'], 'application/pdf')
-        self.assertTrue(respuesta.content.startswith(b'%PDF'))
+        self.assertEqual(
+            respuesta['Content-Disposition'],
+            'attachment; filename="reporte_institucional.pdf"',
+        )
+        contenido = respuesta.getvalue()
+        self.assertTrue(contenido.startswith(b'%PDF'))
 
         historial = HistorialExportacion.objects.filter(
             formato=HistorialExportacion.FORMATO_PDF

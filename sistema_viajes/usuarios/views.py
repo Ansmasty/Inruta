@@ -22,6 +22,7 @@ from django.http import (
     HttpRequest,
     HttpResponse,
     HttpResponseBadRequest,
+    HttpResponseBase,
     HttpResponseForbidden,
     JsonResponse,
 )
@@ -185,7 +186,6 @@ admin_required = user_passes_test(
 )
 
 
-
 def _filtros_dashboard(query_params):
     def clean_param(name, default=None):
         val = query_params.get(name)
@@ -217,6 +217,40 @@ def _contexto_filtros(filtros):
         if values[key]:
             values[key] = values[key].isoformat()
     return values
+
+
+CACHE_TTL_SEDES = 24 * 60 * 60
+CACHE_TTL_METRICAS_DASHBOARD = 5 * 60
+
+
+def _obtener_sedes_cacheadas() -> list[str]:
+    """Obtiene sedes unicas desde cache o base de datos por 24 horas (D1)."""
+    return cache.get_or_set(
+        'catalogo_sedes_usuarios',
+        lambda: list(
+            Usuario.objects.values_list('sede', flat=True)
+            .distinct()
+            .order_by('sede')
+        ),
+        timeout=CACHE_TTL_SEDES,
+    )
+
+
+def _clave_cache_dashboard(filtros: FiltrosDashboard) -> str:
+    """Genera clave de cache determinista para metricas del panel (D1)."""
+    componentes = [
+        str(filtros.fecha_desde or ''),
+        str(filtros.fecha_hasta or ''),
+        (filtros.sede or '').strip().lower(),
+        (filtros.institucion or '').strip().lower(),
+        (filtros.rol or '').strip().lower(),
+        (filtros.estado_viaje or '').strip().lower(),
+        (filtros.zona_horaria or '').strip(),
+    ]
+    hash_filtros = hashlib.sha256(
+        '|'.join(componentes).encode('utf-8')
+    ).hexdigest()
+    return f'dashboard_metricas_{hash_filtros}'
 
 
 def _hash_token(token_plano: str) -> str:
@@ -479,6 +513,7 @@ def RegistrarViaje(request: HttpRequest) -> HttpResponse:
                 Usuario.objects.filter(is_active=True, sede=conductor.sede)
                 .exclude(id=conductor.id)
             )
+            ahora = timezone.now()
             nuevas_alertas = [
                 Alerta(
                     usuario=destinatario,
@@ -491,6 +526,12 @@ def RegistrarViaje(request: HttpRequest) -> HttpResponse:
                     viaje=viaje,
                     tipo='nuevo_viaje',
                     prioridad=PRIORIDAD_ALERTA_MEDIA,
+                    hash_deduplicacion=servicios_viaje.generar_hash_alerta(
+                        destinatario.id,
+                        'nuevo_viaje',
+                        viaje.id,
+                        momento=ahora,
+                    ),
                 )
                 for destinatario in destinatarios
             ]
@@ -1505,25 +1546,63 @@ def vista_seguimiento_pasajero(request, viaje_id):
         'patente_real': patente_original,
     })
 
+
 # Vista unificada del historial de viajes (como conductor y como pasajero)
 @login_required
-def historial_viajes(request):
+def historial_viajes(request: HttpRequest) -> HttpResponse:
+    """Vista unificada del historial de viajes con evaluacion en memoria."""
     usuario = request.user
-    
-    # 1. Viajes como conductor
-    viajes_conductor = Viaje.objects.filter(conductor=usuario).order_by('-fecha', '-creado_en')
-    
-    # 2. Reservas como pasajero
-    reservas_pasajero = ReservaViaje.objects.filter(pasajero=usuario).select_related('viaje', 'viaje__conductor').order_by('-creado_en')
-    # Clasificación por pestañas
-    activos_conductor = viajes_conductor.filter(estado__in=['iniciado', 'en_viaje'])
-    activos_pasajero = reservas_pasajero.filter(viaje__estado__in=['iniciado', 'en_viaje'], estado__in=['reservado', 'a_bordo', 'descendido'])
-    proximos_conductor = viajes_conductor.filter(estado='programado')
-    proximos_pasajero = reservas_pasajero.filter(viaje__estado='programado', estado='reservado')
-    terminados_conductor = viajes_conductor.filter(estado='terminado')
-    terminados_pasajero = reservas_pasajero.filter(viaje__estado='terminado')
-    cancelados_conductor = viajes_conductor.filter(estado='cancelado')
-    cancelados_pasajero = reservas_pasajero.filter(Q(viaje__estado='cancelado') | Q(estado='cancelado'))
+
+    viajes_conductor = list(
+        Viaje.objects.filter(conductor=usuario)
+        .order_by('-fecha', '-creado_en')
+    )
+    reservas_pasajero = list(
+        ReservaViaje.objects.filter(pasajero=usuario)
+        .select_related('viaje', 'viaje__conductor')
+        .order_by('-creado_en')
+    )
+
+    activos_conductor = [
+        v for v in viajes_conductor
+        if v.estado in (Viaje.ESTADO_INICIADO, Viaje.ESTADO_EN_VIAJE)
+    ]
+    activos_pasajero = [
+        r for r in reservas_pasajero
+        if r.viaje.estado in (Viaje.ESTADO_INICIADO, Viaje.ESTADO_EN_VIAJE)
+        and r.estado in (
+            ReservaViaje.Estado.RESERVADO,
+            ReservaViaje.Estado.A_BORDO,
+            ReservaViaje.Estado.DESCENDIDO,
+        )
+    ]
+    proximos_conductor = [
+        v for v in viajes_conductor
+        if v.estado == Viaje.ESTADO_PROGRAMADO
+    ]
+    proximos_pasajero = [
+        r for r in reservas_pasajero
+        if r.viaje.estado == Viaje.ESTADO_PROGRAMADO
+        and r.estado == ReservaViaje.Estado.RESERVADO
+    ]
+    terminados_conductor = [
+        v for v in viajes_conductor
+        if v.estado == Viaje.ESTADO_TERMINADO
+    ]
+    terminados_pasajero = [
+        r for r in reservas_pasajero
+        if r.viaje.estado == Viaje.ESTADO_TERMINADO
+    ]
+    cancelados_conductor = [
+        v for v in viajes_conductor
+        if v.estado == Viaje.ESTADO_CANCELADO
+    ]
+    cancelados_pasajero = [
+        r for r in reservas_pasajero
+        if r.viaje.estado == Viaje.ESTADO_CANCELADO
+        or r.estado == ReservaViaje.Estado.CANCELADO
+    ]
+
     return render(request, 'VistaHistorialViajes.html', {
         'activos_conductor': activos_conductor,
         'activos_pasajero': activos_pasajero,
@@ -1533,10 +1612,14 @@ def historial_viajes(request):
         'terminados_pasajero': terminados_pasajero,
         'cancelados_conductor': cancelados_conductor,
         'cancelados_pasajero': cancelados_pasajero,
-        'total_activos': activos_conductor.count() + activos_pasajero.count(),
-        'total_proximos': proximos_conductor.count() + proximos_pasajero.count(),
-        'total_terminados': terminados_conductor.count() + terminados_pasajero.count(),
-        'total_cancelados': cancelados_conductor.count() + cancelados_pasajero.count(),
+        'total_activos': len(activos_conductor) + len(activos_pasajero),
+        'total_proximos': len(proximos_conductor) + len(proximos_pasajero),
+        'total_terminados': (
+            len(terminados_conductor) + len(terminados_pasajero)
+        ),
+        'total_cancelados': (
+            len(cancelados_conductor) + len(cancelados_pasajero)
+        ),
     })
 
 @require_http_methods(['GET', 'POST'])
@@ -1587,17 +1670,22 @@ def admin_login(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-def admin_logout(request):
+def admin_logout(request: HttpRequest) -> HttpResponse:
     logout(request)
     return redirect('admin_login')
 
 
 @admin_required
 @require_GET
-def admin_dashboard(request):
+def admin_dashboard(request: HttpRequest) -> HttpResponse:
     try:
         filtros = _filtros_dashboard(request.GET)
-        dashboard = ServicioDashboard.obtener_metricas(filtros)
+        clave_cache = _clave_cache_dashboard(filtros)
+        dashboard = cache.get_or_set(
+            clave_cache,
+            lambda: ServicioDashboard.obtener_metricas(filtros),
+            timeout=CACHE_TTL_METRICAS_DASHBOARD,
+        )
     except (NotImplementedError, ValueError) as error:
         return render(request, 'admin_dashboard.html', {
             'error': str(error),
@@ -1608,16 +1696,18 @@ def admin_dashboard(request):
 
     return render(request, 'admin_dashboard.html', {
         'dashboard': dashboard,
-        'impacto_institucional': ServicioImpactoInstitucional.obtener_indicadores(filtros),
+        'impacto_institucional': (
+            ServicioImpactoInstitucional.obtener_indicadores(filtros)
+        ),
         'filtros': _contexto_filtros(filtros),
-        'sedes': Usuario.objects.values_list('sede', flat=True).distinct().order_by('sede'),
+        'sedes': _obtener_sedes_cacheadas(),
         'instituciones': [],
     })
 
 
 @admin_required
 @require_GET
-def admin_report_preview(request):
+def admin_report_preview(request: HttpRequest) -> HttpResponse:
     try:
         filtros = _filtros_dashboard(request.GET)
         preview = previsualizar_reporte(filtros, request.user)
@@ -1632,7 +1722,7 @@ def admin_report_preview(request):
     return render(request, 'report_preview.html', {
         'preview': preview,
         'filtros': _contexto_filtros(filtros),
-        'sedes': Usuario.objects.values_list('sede', flat=True).distinct().order_by('sede'),
+        'sedes': _obtener_sedes_cacheadas(),
         'instituciones': [],
         'export_url': reverse('admin_report_export'),
     })
@@ -1640,13 +1730,16 @@ def admin_report_preview(request):
 
 @admin_required
 @require_GET
-def admin_report_export(request):
+def admin_report_export(request: HttpRequest) -> HttpResponseBase:
     try:
         filtros = _filtros_dashboard(request.GET)
         formato = request.GET.get('formato', '')
         proposito = request.GET.get('proposito', '').strip()
         if not proposito or len(proposito) > 255:
-            raise ValueError('El proposito es obligatorio y debe tener hasta 255 caracteres.')
+            raise ValueError(
+                'El proposito es obligatorio y debe tener '
+                'hasta 255 caracteres.'
+            )
         return exportar_reporte(filtros, request.user, proposito, formato)
     except (NotImplementedError, ValueError) as error:
         return HttpResponseBadRequest(str(error))
@@ -1654,8 +1747,10 @@ def admin_report_export(request):
 
 @admin_required
 @require_GET
-def admin_export_history(request):
-    exportaciones = HistorialExportacion.objects.select_related('administrador').all()
+def admin_export_history(request: HttpRequest) -> HttpResponse:
+    exportaciones = (
+        HistorialExportacion.objects.select_related('administrador').all()
+    )
     return render(request, 'export_history.html', {
         'exportaciones': exportaciones,
     })
