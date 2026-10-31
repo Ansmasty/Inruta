@@ -33,12 +33,8 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
         self,
     ) -> None:
         """Verifica CO2 y que vehiculos_evitados == pasajeros_movilizados."""
-        # COMPORTAMIENTO ACTUAL (posible defecto): en obtener_impacto_ambiental
-        # (impacto_institucional.py l.81-82), vehiculos_evitados y
-        # pasajeros_movilizados usan exactamente la misma expresion
-        # Count('usuario_afectado', distinct=True), por lo que siempre
-        # coinciden.
-        # CARACTERIZACION: se optimizará en M6
+        # Regla de negocio: cada pasajero movilizado representa un vehiculo
+        # evitado en la via (D4).
         # Calculo exacto de CO2 sobre las 5 reservas de viajes terminados:
         # - viaje_terminado_1 (2 reservas): 2 * (25.00 * 0.2000) = 10.000
         # - viaje_terminado_2 (1 reserva):  1 * (25.00 * 0.2000) =  5.000
@@ -77,20 +73,15 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
         # - viaje_terminado_2 (1 reserva):  1 * (25.00 * 100) = 2500.00
         # - viaje_terminado_3 (1 reserva):  1 * (15.00 * 80)  = 1200.00
         # - viaje_terminado_temuco (1 res): 1 * (10.00 * 90)  =  900.00
-        # Total = 9600.00; eventos de reserva contados = 5.
-        # COMPORTAMIENTO ACTUAL (posible defecto): la clave se llama
-        # 'viajes_con_ahorro' pero cuenta filas de eventos de reserva
-        # (Count('id', distinct=True) sobre RegistroEventoViaje), dando 5
-        # en lugar de los 4 viajes terminados.
-        # CARACTERIZACION: se optimizará en M6
+        # Total = 9600.00; viajes unicos completados con ahorro = 4 (D3).
         economico = ServicioImpactoInstitucional.obtener_ahorro_economico()
         self.assertEqual(
             economico['ahorro_combustible'], Decimal('9600.00')
         )
-        self.assertEqual(economico['viajes_con_ahorro'], 5)
+        self.assertEqual(economico['viajes_con_ahorro'], 4)
 
     def test_top_comunas_y_join_independiente_de_fechas(self) -> None:
-        """Caracteriza top comunas y join independiente en completados."""
+        """Verifica top comunas con filtrado directo en terminado_en (D1)."""
         comunas_origen = list(
             ServicioImpactoInstitucional.obtener_top_comunas(origen=True)
         )
@@ -134,14 +125,8 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
             ],
         )
 
-        # COMPORTAMIENTO ACTUAL (posible defecto): _viajes_completados filtra
-        # por tipo_evento='termino' y luego llama a filtrar_por_fecha(...,
-        # 'eventos_trazabilidad__ocurrido_en'), lo que en Django ORM genera
-        # un segundo INNER JOIN independiente sobre eventos_trazabilidad.
-        # Por eso, viaje_terminado_2 (creado el 05-oct a las 23:59 pero
-        # terminado el 06-oct a las 00:00) aparece al filtrar solo por el
-        # dia 05-oct (coincide con su evento de creacion).
-        # CARACTERIZACION: se optimizará en M6
+        # Con filtrado por terminado_en (D1), viaje_terminado_2 (dia 2)
+        # no aparece al filtrar solo por dia 1. Solo figura viaje_terminado_1.
         filtros_dia_1_conce = FiltrosDashboard(
             fecha_desde=FECHA_DIA_1,
             fecha_hasta=FECHA_DIA_1,
@@ -157,9 +142,35 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
             [
                 {
                     'trayecto__comuna_destino': 'Coronel',
-                    'viajes': 2,
+                    'viajes': 1,
                     'pasajeros': 2,
                 }
+            ],
+        )
+
+        filtros_dia_2_conce = FiltrosDashboard(
+            fecha_desde=FECHA_DIA_2,
+            fecha_hasta=FECHA_DIA_2,
+            sede='Concepción-Talcahuano',
+        )
+        comunas_dia_2 = list(
+            ServicioImpactoInstitucional.obtener_top_comunas(
+                origen=False, filtros=filtros_dia_2_conce
+            )
+        )
+        self.assertEqual(
+            comunas_dia_2,
+            [
+                {
+                    'trayecto__comuna_destino': 'Coronel',
+                    'viajes': 1,
+                    'pasajeros': 1,
+                },
+                {
+                    'trayecto__comuna_destino': 'Talcahuano',
+                    'viajes': 1,
+                    'pasajeros': 1,
+                },
             ],
         )
 

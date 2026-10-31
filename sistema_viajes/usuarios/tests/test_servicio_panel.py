@@ -29,9 +29,7 @@ class PruebasCaracterizacionServicioPanel(TestCase):
         self,
     ) -> None:
         """Fija los valores exactos de obtener_metricas sobre el escenario."""
-        # CARACTERIZACION: se optimizará en M6
-        # CORREGIDO en cierre de A5: _ocupacion ahora filtra por
-        # reservas_detalle__estado__in=ESTADOS_RESERVA_CONFIRMADOS,
+        # _ocupacion filtra por estado__in=ESTADOS_RESERVA_CONFIRMADOS,
         # excluyendo reservas pendientes, canceladas y rechazadas.
         metricas = ServicioDashboard.obtener_metricas(
             FiltrosDashboard(
@@ -101,20 +99,10 @@ class PruebasCaracterizacionServicioPanel(TestCase):
             ],
         )
 
-    @unittest.skipUnless(
-        connection.vendor == 'mysql',
-        'El fallo de json.loads sobre float ocurre en el conector MySQL.',
-    )
-    def test_evento_retraso_con_jsonfield_lanza_typeerror_en_mysql(
+    def test_evento_retraso_con_jsonfield_calcula_promedio_sin_typeerror(
         self,
     ) -> None:
-        """Caracteriza TypeError en _calidad al promediar JSONField."""
-        # COMPORTAMIENTO ACTUAL (posible defecto): ServicioDashboard._calidad
-        # ejecuta Avg('detalles__minutos_retraso') sin FloatField()
-        # ni Cast. Cuando existe al menos un evento EVENTO_RETRASO en MySQL,
-        # el driver retorna un float y el convertidor de JSONField invoca
-        # json.loads(float), lanzando TypeError.
-        # CARACTERIZACION: se optimizará en M6
+        """Verifica que el promedio de retraso no falle por JSONField (D2)."""
         crear_evento_fijo(
             self.escenario.viaje_terminado_3,
             RegistroEventoViaje.EVENTO_RETRASO,
@@ -122,13 +110,14 @@ class PruebasCaracterizacionServicioPanel(TestCase):
             actor=self.escenario.conductor_concepcion,
             detalles={'minutos_retraso': 12},
         )
-        with self.assertRaises(TypeError):
-            ServicioDashboard.obtener_metricas(
-                FiltrosDashboard(
-                    fecha_desde=FECHA_DIA_1,
-                    fecha_hasta=FECHA_DIA_2,
-                )
+        metricas = ServicioDashboard.obtener_metricas(
+            FiltrosDashboard(
+                fecha_desde=FECHA_DIA_1,
+                fecha_hasta=FECHA_DIA_2,
             )
+        )
+        calidad = metricas['resumen']['calidad']
+        self.assertEqual(calidad['promedio_retraso_minutos'], 12.0)
 
     def test_filtros_por_sede_rol_y_estado_viaje(self) -> None:
         """Verifica las ramas de filtrado por sede, rol y estado_viaje."""

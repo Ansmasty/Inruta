@@ -24,26 +24,19 @@ class ServicioImpactoInstitucional:
 
     @staticmethod
     def _viajes_completados(filtros: Any = None) -> Any:
-        """Construye la consulta base de viajes terminados no cancelados."""
+        """Construye consulta base de viajes terminados sin JOIN a eventos."""
         viajes = (
             Viaje.objects
             .filter(
                 trayecto__isnull=False,
-                eventos_trazabilidad__tipo_evento=(
-                    RegistroEventoViaje.EVENTO_TERMINO
-                ),
-            )
-            .exclude(
-                eventos_trazabilidad__tipo_evento=(
-                    RegistroEventoViaje.EVENTO_CANCELACION_VIAJE
-                ),
+                estado=Viaje.ESTADO_TERMINADO,
             )
         )
         return aplicar_filtros_sede_y_fecha(
             viajes,
             filtros,
             'conductor__sede',
-            'eventos_trazabilidad__ocurrido_en',
+            'terminado_en',
         )
 
     @staticmethod
@@ -83,6 +76,8 @@ class ServicioImpactoInstitucional:
             * F('viaje__trayecto__factor_co2_kg_km'),
             output_field=DecimalField(max_digits=14, decimal_places=3),
         )
+        # Regla de negocio: cada pasajero movilizado representa un vehículo
+        # evitado en la vía
         return reservas.aggregate(
             co2_kg=Coalesce(Sum(co2_por_reserva), Value(Decimal('0'))),
             vehiculos_evitados=Count('usuario_afectado', distinct=True),
@@ -103,7 +98,7 @@ class ServicioImpactoInstitucional:
                 Sum(ahorro_por_reserva),
                 Value(Decimal('0')),
             ),
-            viajes_con_ahorro=Count('id', distinct=True),
+            viajes_con_ahorro=Count('viaje_id', distinct=True),
         )
 
     @staticmethod

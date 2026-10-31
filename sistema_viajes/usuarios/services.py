@@ -5,7 +5,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Avg, Count, FloatField, Q, Sum
+from django.db.models.functions import Cast, TruncDate
 
 from .filtros_eventos import aplicar_filtros_eventos
 from .models import RegistroEventoViaje, ReservaViaje, Usuario, Viaje
@@ -185,7 +186,9 @@ class ServicioDashboard:
         retrasos = eventos.filter(
             tipo_evento=RegistroEventoViaje.EVENTO_RETRASO,
         ).aggregate(
-            promedio_minutos=Avg('detalles__minutos_retraso'),
+            promedio_minutos=Avg(
+                Cast('detalles__minutos_retraso', output_field=FloatField())
+            ),
         )['promedio_minutos']
         publicados = resumen['viajes_publicados']
         return {
@@ -204,51 +207,43 @@ class ServicioDashboard:
     def _serie_temporal(
         eventos: Any, zona_horaria: str
     ) -> list[dict[str, Any]]:
-        """Agrupa los eventos por dia calendario de la zona horaria indicada.
-
-        El agrupado se hace en Python para no depender de las tablas de zonas
-        horarias del servidor MySQL.
-        """
+        """Agrupa los eventos por dia calendario en la base de datos."""
         zona = ZoneInfo(zona_horaria)
-        cancelaciones = {
-            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
-            RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
-        }
-        dias: dict[date, dict[str, Any]] = {}
-        filas = eventos.order_by('ocurrido_en', 'pk').values_list(
-            'ocurrido_en', 'tipo_evento', 'viaje_id',
+        return list(
+            eventos.annotate(
+                fecha_periodo=TruncDate('ocurrido_en', tzinfo=zona)
+            )
+            .values('fecha_periodo')
+            .annotate(
+                viajes_publicados=Count(
+                    'viaje_id',
+                    filter=Q(
+                        tipo_evento=RegistroEventoViaje.EVENTO_CREACION
+                    ),
+                    distinct=True,
+                ),
+                reservas=Count(
+                    'id',
+                    filter=Q(
+                        tipo_evento=RegistroEventoViaje.EVENTO_RESERVA
+                    ),
+                ),
+                cancelaciones=Count(
+                    'id',
+                    filter=Q(
+                        tipo_evento__in=[
+                            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+                            RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+                        ]
+                    ),
+                ),
+                finalizaciones=Count(
+                    'viaje_id',
+                    filter=Q(
+                        tipo_evento=RegistroEventoViaje.EVENTO_TERMINO
+                    ),
+                    distinct=True,
+                ),
+            )
+            .order_by('fecha_periodo')
         )
-        for ocurrido_en, tipo_evento, viaje_id in filas:
-            dia = ocurrido_en.astimezone(zona).date()
-            fila = dias.setdefault(dia, {
-                'fecha_periodo': dia,
-                'publicados': set(),
-                'reservas': 0,
-                'cancelaciones': 0,
-                'finalizados': set(),
-            })
-            if (
-                tipo_evento == RegistroEventoViaje.EVENTO_CREACION
-                and viaje_id is not None
-            ):
-                fila['publicados'].add(viaje_id)
-            elif tipo_evento == RegistroEventoViaje.EVENTO_RESERVA:
-                fila['reservas'] += 1
-            elif tipo_evento in cancelaciones:
-                fila['cancelaciones'] += 1
-            elif (
-                tipo_evento == RegistroEventoViaje.EVENTO_TERMINO
-                and viaje_id is not None
-            ):
-                fila['finalizados'].add(viaje_id)
-
-        return [
-            {
-                'fecha_periodo': fila['fecha_periodo'],
-                'viajes_publicados': len(fila['publicados']),
-                'reservas': fila['reservas'],
-                'cancelaciones': fila['cancelaciones'],
-                'finalizaciones': len(fila['finalizados']),
-            }
-            for _, fila in sorted(dias.items())
-        ]

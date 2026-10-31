@@ -4,7 +4,7 @@ from django.core import signing
 from django.db.models import Avg, Count, F, Q
 from django.utils import timezone
 
-from .models import EvaluacionUsuario, Recompensa, RegistroEventoViaje
+from .models import EvaluacionUsuario, Recompensa, Viaje
 from .referencias import crear_referencia_usuario
 
 
@@ -22,16 +22,9 @@ def construir_consulta_ranking(
         evaluador__isnull=False,
         evaluado__isnull=False,
         viaje__isnull=False,
-        viaje__eventos_trazabilidad__tipo_evento=(
-            RegistroEventoViaje.EVENTO_TERMINO
-        ),
+        viaje__estado=Viaje.ESTADO_TERMINADO,
     ).exclude(
         evaluador=F('evaluado'),
-    ).exclude(
-        viaje__eventos_trazabilidad__tipo_evento__in=[
-            RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
-            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
-        ],
     ).filter(
         Q(viaje__conductor=F('evaluador'))
         | Q(viaje__pasajeros=F('evaluador')),

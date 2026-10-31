@@ -26,11 +26,6 @@ class PruebasCaracterizacionRanking(TestCase):
 
     def test_obtener_ranking_orden_puntajes_y_referencias(self) -> None:
         """Verifica orden, reputacion, conteos y referencia anonimizada."""
-        # COMPORTAMIENTO ACTUAL (posible defecto): construir_consulta_ranking
-        # reconstruye "viaje terminado" uniendo eventos_trazabilidad con
-        # filter(tipo_evento='termino') y exclude(tipo_evento__in=[
-        # 'cancelacion_viaje', 'cancelacion_reserva']).
-        # CARACTERIZACION: se optimizará en M6
         resultado = ranking.obtener_ranking()
         self.assertEqual(len(resultado), 2)
 
@@ -91,16 +86,10 @@ class PruebasCaracterizacionRanking(TestCase):
             str(ctx_umb.exception), 'Los umbrales deben ser positivos.'
         )
 
-    def test_exclusion_de_viaje_por_cancelacion_de_reserva_ajena(
+    def test_cancelacion_de_reserva_ajena_no_excluye_viaje_terminado(
         self,
     ) -> None:
-        """Documenta que cancelacion_reserva excluye todo el viaje."""
-        # COMPORTAMIENTO ACTUAL (posible defecto): construir_consulta_ranking
-        # excluye viajes que tengan CUALQUIER evento 'cancelacion_reserva',
-        # aunque el viaje se haya terminado con otros pasajeros. Al registrar
-        # una cancelacion de reserva en viaje_terminado_3, los participantes
-        # bajan de 3 a 2 viajes_completados y desaparecen del ranking.
-        # CARACTERIZACION: se optimizará en M6
+        """Verifica que cancelar reserva no anule el viaje terminado (D1)."""
         crear_evento_fijo(
             self.escenario.viaje_terminado_3,
             RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
@@ -108,7 +97,10 @@ class PruebasCaracterizacionRanking(TestCase):
             actor=self.escenario.pasajero_2,
             afectado=self.escenario.pasajero_2,
         )
-        self.assertEqual(ranking.obtener_ranking(), [])
+        # Con filtrado por viaje__estado=ESTADO_TERMINADO (D1), el viaje
+        # terminado conserva a sus participantes en el ranking.
+        resultado = ranking.obtener_ranking()
+        self.assertEqual(len(resultado), 2)
 
     def test_obtener_usuarios_elegibles_recompensa_vigencia_y_umbrales(
         self,
