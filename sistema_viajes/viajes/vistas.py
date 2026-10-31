@@ -31,10 +31,48 @@ from trazabilidad.servicios import registrar_evento_viaje
 from usuarios import servicios_viaje
 
 from .acciones import ResultadoAccionViaje, ejecutar_accion_viaje
-from .models import ReservaViaje, Viaje
+from .models import ReservaViaje, TrayectoGeografico, Viaje
 from .validadores import validar_cupos, validar_hora_viaje
 
 registrador = logging.getLogger('usuarios.viajes')
+
+COORDENADAS_COMUNAS_RESPALDO: dict[str, list[float]] = {
+    'Concepción': [-36.8270, -73.0503],
+    'Talcahuano': [-36.7249, -73.1168],
+    'San Pedro de la Paz': [-36.8407, -73.1042],
+    'Coronel': [-37.0305, -73.1408],
+    'Lota': [-37.0944, -73.1583],
+    'Chiguayante': [-36.9157, -73.0239],
+    'Hualpén': [-36.7937, -73.0978],
+    'Penco': [-36.7378, -72.9961],
+    'Tomé': [-36.6178, -72.9567],
+}
+
+
+def obtener_catalogo_coordenadas() -> dict[str, list[float]]:
+    """Retorna catalogo de coordenadas combinando BD y respaldo."""
+    catalogo: dict[str, list[float]] = dict(COORDENADAS_COMUNAS_RESPALDO)
+    try:
+        trayectos = TrayectoGeografico.objects.filter(activo=True)
+        for trayecto in trayectos:
+            coords = trayecto.coordenadas_destino
+            if isinstance(coords, list) and len(coords) == 2:
+                catalogo[trayecto.comuna_destino] = [
+                    float(coords[0]),
+                    float(coords[1]),
+                ]
+            elif (
+                isinstance(coords, dict)
+                and 'lat' in coords
+                and 'lng' in coords
+            ):
+                catalogo[trayecto.comuna_destino] = [
+                    float(coords['lat']),
+                    float(coords['lng']),
+                ]
+    except Exception:
+        pass
+    return catalogo
 
 
 @login_required
@@ -537,6 +575,7 @@ def homePasajero(request: HttpRequest) -> HttpResponse:
             'viajes': viajes,
             'error': error,
             'nohayviajes': nohayviajes,
+            'coordenadas_comunas': obtener_catalogo_coordenadas(),
         },
     )
 
@@ -617,7 +656,6 @@ def vista_seguimiento_pasajero(
         'reserva': reserva,
         'conductor': viaje.conductor,
         'patente_ofuscada': patente_ofuscada,
-        'patente_real': patente_original,
     })
 
 
@@ -694,4 +732,3 @@ def historial_viajes(request: HttpRequest) -> HttpResponse:
             len(cancelados_conductor) + len(cancelados_pasajero)
         ),
     })
-

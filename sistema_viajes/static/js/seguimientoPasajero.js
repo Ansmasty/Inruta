@@ -31,26 +31,30 @@ document.addEventListener('DOMContentLoaded', () => {
     let revelada = false;
 
     if (btnVerPatente && badgePatente) {
-        btnVerPatente.addEventListener('click', () => {
-            revelada = !revelada;
-            if (revelada) {
-                badgePatente.textContent = PATENTE_REAL;
-                btnVerPatente.innerHTML = "<i class='bx bx-hide'></i> Ocultar";
-                btnVerPatente.classList.replace('btn-outline-secondary', 'btn-secondary');
+        if (!PATENTE_REAL) {
+            btnVerPatente.style.display = 'none';
+        } else {
+            btnVerPatente.addEventListener('click', () => {
+                revelada = !revelada;
+                if (revelada) {
+                    badgePatente.textContent = PATENTE_REAL;
+                    btnVerPatente.innerHTML = "<i class='bx bx-hide'></i> Ocultar";
+                    btnVerPatente.classList.replace('btn-outline-secondary', 'btn-secondary');
 
-                // Se vuelve a ofuscar automáticamente tras 10 segundos por privacidad
-                setTimeout(() => {
+                    // Se vuelve a ofuscar automáticamente tras 10 segundos por privacidad
+                    setTimeout(() => {
+                        badgePatente.textContent = PATENTE_OFUSCADA;
+                        btnVerPatente.innerHTML = "<i class='bx bx-show'></i> Ver patente";
+                        btnVerPatente.classList.replace('btn-secondary', 'btn-outline-secondary');
+                        revelada = false;
+                    }, 10000);
+                } else {
                     badgePatente.textContent = PATENTE_OFUSCADA;
                     btnVerPatente.innerHTML = "<i class='bx bx-show'></i> Ver patente";
                     btnVerPatente.classList.replace('btn-secondary', 'btn-outline-secondary');
-                    revelada = false;
-                }, 10000);
-            } else {
-                badgePatente.textContent = PATENTE_OFUSCADA;
-                btnVerPatente.innerHTML = "<i class='bx bx-show'></i> Ver patente";
-                btnVerPatente.classList.replace('btn-secondary', 'btn-outline-secondary');
-            }
-        });
+                }
+            });
+        }
     }
 
     // 3. Confirmar Llegada del Pasajero

@@ -5,6 +5,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const alertasBadge = document.getElementById('alertas-badge');
     const cerrarAlertas = document.getElementById('cerrar-alertas');
 
+    if (!notificacionesBtn || !alertasDropdown || !alertasBody || !alertasBadge) {
+        return;
+    }
+
     /**
      * Mapa que asocia cada tipo de alerta con su clase CSS de icono Boxicons.
      * @type {Record<string, string>}
@@ -23,7 +27,10 @@ document.addEventListener('DOMContentLoaded', function() {
      * @returns {void}
      */
     function cargarConteoAlertas() {
-        fetch('/alertas/contar/')
+        const urlContar = (
+            document.body.dataset.urlAlertasContar || '/alertas/contar/'
+        );
+        fetch(urlContar)
             .then(response => response.json())
             .then(data => {
                 if (data.no_leidas_count > 0) {
@@ -47,7 +54,8 @@ document.addEventListener('DOMContentLoaded', function() {
         elementoCargando.textContent = 'Cargando...';
         alertasBody.replaceChildren(elementoCargando);
         
-        fetch('/alertas/')
+        const urlAlertas = document.body.dataset.urlAlertas || '/alertas/';
+        fetch(urlAlertas)
             .then(response => response.json())
             .then(data => {
                 if (!data.alertas || data.alertas.length === 0) {

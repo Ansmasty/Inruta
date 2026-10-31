@@ -4,10 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <title>Perfil de Usuario</title>
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link rel="icon" href="{% static 'images/fs.png' %}">
@@ -45,7 +45,12 @@
         }
     </style>
 </head>
-<body>
+<body
+    data-url-cambiar-contrasena="{% url 'CambiarContraseña' %}"
+    data-url-eliminar-cuenta="{% url 'EliminarCuenta' %}"
+    data-url-inicio-sesion="{% url 'VistaInicioDeSesion' %}"
+    data-url-alertas="{% url 'ver_alertas' %}"
+    data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}">
  <div class="container-fluid d-flex flex-column justify-content-center align-items-center p-0">
         <!-- Header -->
     <div class="w-100 bg-dark d-flex align-items-center justify-content-between px-4 py-3">
@@ -318,245 +323,14 @@
             </div>
         </div>
     </div>
-<script>
-document.getElementById('cambiar-password').addEventListener('click', function() {
-    const boton = this;
-    boton.disabled = true;
-    fetch("{% url 'CambiarContraseña' %}", {
-        method: 'POST',
-        headers: {'X-CSRFToken': '{{ csrf_token }}'}
-    })
-    .then(respuesta => respuesta.json())
-    .then(datos => Swal.fire({
-        title: datos.success ? 'Solicitud enviada' : 'No fue posible continuar',
-        text: datos.message,
-        icon: datos.success ? 'success' : 'error',
-        confirmButtonText: 'OK'
-    }))
-    .catch(() => Swal.fire('Error', 'No se pudo enviar la solicitud.', 'error'))
-    .finally(() => { boton.disabled = false; });
-});
-</script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{% static 'js/scriptAlertas.js' %}"></script>
+    <script type="module" src="{% static 'js/navegacion/menu_desplegable.js' %}"></script>
+    <script type="module" src="{% static 'js/accesibilidad/modo_claro.js' %}"></script>
+    <script type="module" src="{% static 'js/accesibilidad/asistente_voz.js' %}"></script>
+    <script type="module" src="{% static 'js/cuentas/perfil.js' %}"></script>
 </body>
-
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
-<script src="{% static 'js/scriptAlertas.js' %}"></script>
-
-<script>
-    document.getElementById('Menu-acc').addEventListener('click', function(){
-        $('#modal-acc').modal('show');
-    });
-
-</script>
-
-<script>
-    const botonMenu = document.querySelector('.boton-menu-desplegable');
-    const menuDesplegable = document.querySelector('.menu-desplegable');
-    const wrapper = document.querySelector('.wrapper');
-    wrapper.addEventListener('wheel', function(e) {
-        const delta = e.deltaY;
-    
-        const isScrolledToTop = wrapper.scrollTop === 0 && delta < 0;
-        const isScrolledToBottom = wrapper.scrollHeight - wrapper.scrollTop === wrapper.clientHeight && delta > 0;
-    
-        if (isScrolledToTop) {
-            // Permite el scroll del documento principal si ya está en la parte superior
-            e.preventDefault();
-            window.scrollBy(0, -1000); // Scroll hacia arriba en el documento principal
-        } else if (isScrolledToBottom) {
-            // Permite el scroll del documento principal si ya está en la parte inferior
-            e.preventDefault();
-            window.scrollBy(0, 1000); // Scroll hacia abajo en el documento principal
-        }
-    });
-
-    botonMenu.addEventListener('click', () => {
-        menuDesplegable.classList.toggle('show');
-        if (menuDesplegable.classList.contains('show')) {
-            wrapper.style.display = 'none';
-        } else {
-            wrapper.style.display = 'block';
-        }
-    });
-
-    // Cambiar imagen de perfil
-    const changeAvatarBtn = document.getElementById('change-avatar');
-    const avatarUpload = document.getElementById('avatar-upload');
-    const avatarImg = document.getElementById('perfil-avatar-img');
-
-    changeAvatarBtn.addEventListener('click', () => {
-        avatarUpload.click();
-    });
-
-    avatarUpload.addEventListener('change', (event) => {
-        const file = event.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                avatarImg.src = e.target.result; // Cambia la imagen de perfil al archivo cargado
-            };
-            reader.readAsDataURL(file);
-        }
-    });
-</script>
-
-<script>
-    document.getElementById('Cerrar-sesion').addEventListener('click', function(){
-        $('#modal-cerrar-sesion').modal('show');
-    });
-</script>
-
-<script>
-    document.getElementById('Menu-configuracion').addEventListener('click', function(){
-        $('#modal-configuracion').modal('show');
-    });
-</script>
-
-<script>
-</script>
-
-<script>
-    document.getElementById('eliminar-cuenta').addEventListener('click', function(){
-        $('#modal-eliminar-cuenta').modal('show');
-    });
-</script>
-
-<script>
-    document.getElementById('modo-claro').addEventListener('change', function() {
-    const isChecked = this.checked;
-    if (isChecked) {
-        document.body.classList.add('modo-claro'); // Añade la clase para modo claro
-    } else {
-        document.body.classList.remove('modo-claro'); // Quita la clase para modo claro
-    }
-
-
-});
-
-document.getElementById('guardar-accesibilidad').addEventListener('click', function() {
-    $('#modal-acc').modal('hide');
-});
-
-
-
-</script>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const changeAvatarBtn = document.getElementById('change-avatar');
-    const avatarUpload = document.getElementById('avatar-upload');
-    const avatarImg = document.getElementById('perfil-avatar-img');
-
-    if (changeAvatarBtn && avatarUpload && avatarImg) {
-        changeAvatarBtn.addEventListener('click', () => {
-            avatarUpload.click();
-        });
-
-        avatarUpload.addEventListener('change', (event) => {
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    avatarImg.src = e.target.result;
-                    localStorage.setItem('avatarImage', e.target.result);
-                };
-                reader.readAsDataURL(file);
-            }
-        });
-
-        // Cargar la imagen desde el local storage al cargar la página
-        const savedImage = localStorage.getItem('avatarImage');
-        if (savedImage) {
-            avatarImg.src = savedImage;
-        }
-    }
-});
-</script>
-
-<script>
-</script>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const form = document.getElementById('form-eliminar-cuenta');
-
-        form.addEventListener('submit', function(event) {
-            event.preventDefault(); // Evita el envío estándar del formulario
-
-            const formData = new FormData(form);
-
-            fetch('/EliminarCuenta/', {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': '{{ csrf_token }}'
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    Swal.fire({
-                        title: 'Éxito',
-                        text: data.message + ', ahora serás redirigido a la página de inicio de sesión',
-                        icon: 'success',
-                        confirmButtonText: 'OK'
-                    }).then(() => {
-                        window.location.href = "{% url 'VistaInicioDeSesion' %}"; // Redirigir a la URL de inicio de sesión
-                    });
-                } else {
-                    Swal.fire({
-                        title: 'Error',
-                        text: data.message,
-                        icon: 'error',
-                        confirmButtonText: 'OK'
-                    });
-                }
-            })
-            .catch(error => {
-                Swal.fire({
-                    title: 'Error',
-                    text: 'Ocurrió un error al procesar la solicitud. Inténtalo nuevamente.',
-                    icon: 'error',
-                    confirmButtonText: 'OK'
-                });
-            });
-        });
-    });
-</script>
-
-
-<script>
-    // Selecciona todos los botones que se quieren leer
-    const speakButtons = document.querySelectorAll('.speak-btn');
-
-    // Selecciona el checkbox
-    const speakCheckbox = document.querySelector('#asistente-voz');
-
-    // Función para leer texto en voz alta
-    function speakText(text) {
-      if (!window.speechSynthesis) {
-        alert('Tu navegador no soporta Text-to-Speech.');
-        return;
-      }
-
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'es-ES';
-      utterance.pitch = 1;
-      utterance.rate = 1;
-
-      window.speechSynthesis.speak(utterance);
-    }
-
-    // Añadir evento a cada botón para que lea su propio texto al hacer clic
-    speakButtons.forEach(button => {
-      button.addEventListener('click', () => {
-        if (speakCheckbox.checked) {
-          speakText(button.innerText); // Lee el texto del botón
-        }
-      });
-    });
-</script>
-
 </html>

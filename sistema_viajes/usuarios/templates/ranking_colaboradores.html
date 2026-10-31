@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Ranking de colaboradores | InRuta{% endblock %}
 
@@ -71,11 +72,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
-document.getElementById('rewardModal')?.addEventListener('show.bs.modal', (event) => {
-    const reference = event.relatedTarget?.dataset.userRef || '';
-    document.getElementById('selectedUserRef').textContent = reference;
-    document.getElementById('usuarioToken').value = event.relatedTarget?.dataset.userToken || '';
-});
-</script>
+<script type="module" src="{% static 'js/administracion/ranking.js' %}"></script>
 {% endblock %}

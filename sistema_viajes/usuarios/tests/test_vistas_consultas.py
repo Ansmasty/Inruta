@@ -283,7 +283,7 @@ class PruebasVistasConsultasYContexto(TestCase):
         self.assertEqual(ctx['reserva'], self.res_reservada)
         self.assertEqual(ctx['conductor'], self.conductor)
         self.assertEqual(ctx['patente_ofuscada'], 'AB • • 12')
-        self.assertEqual(ctx['patente_real'], 'ABCD12')
+        self.assertNotIn('patente_real', ctx)
 
         # 3. Conductor del viaje tambien puede ver seguimiento; si patente < 4
         # caracteres, patente_ofuscada == patente_original
@@ -294,4 +294,4 @@ class PruebasVistasConsultasYContexto(TestCase):
         resp_corta = self.client.get(url_ajeno)
         self.assertEqual(resp_corta.status_code, 200)
         self.assertEqual(resp_corta.context['patente_ofuscada'], 'XY9')
-        self.assertEqual(resp_corta.context['patente_real'], 'XY9')
+        self.assertNotIn('patente_real', resp_corta.context)
