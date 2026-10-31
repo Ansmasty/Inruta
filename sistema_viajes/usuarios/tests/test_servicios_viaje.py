@@ -177,6 +177,12 @@ class PruebasCicloVidaReservas(TestCase):
 
         # Caso C: Cancelacion de reserva ya aceptada
         servicios_viaje.reservar_cupo(self.viaje.id, self.pasajero2)
+        self.assertEqual(
+            ReservaViaje.objects.filter(
+                viaje=self.viaje, pasajero=self.pasajero2
+            ).count(),
+            1,
+        )
         servicios_viaje.aceptar_solicitud_reserva(
             self.viaje.id, self.conductor, self.pasajero2.id
         )
@@ -825,11 +831,18 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
         self.assertEqual(reserva_prog.estado, ReservaViaje.Estado.CANCELADO)
 
         # Reserva confirmada en viaje iniciado -> CON penalizacion
-        reserva_ini = crear_reserva(
-            self.viaje,
-            self.pasajero1,
-            estado=ReservaViaje.Estado.RESERVADO,
+        # El mismo pasajero1 vuelve a reservar tras la cancelacion previa
+        reserva_ini = servicios_viaje.reservar_cupo(
+            self.viaje.id, self.pasajero1
         )
+        self.assertEqual(
+            ReservaViaje.objects.filter(
+                viaje=self.viaje, pasajero=self.pasajero1
+            ).count(),
+            1,
+        )
+        reserva_ini.estado = ReservaViaje.Estado.RESERVADO
+        reserva_ini.save()
         Viaje.objects.filter(pk=self.viaje.id).update(
             estado=Viaje.ESTADO_INICIADO
         )
@@ -858,9 +871,10 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
         self.assertFalse(penalizado_pend)
 
         # Viaje ya terminado o cancelado impide cancelar reserva activa
+        pasajero_fin = crear_usuario('pasajero_cancela_fin')
         crear_reserva(
             self.viaje,
-            self.pasajero2,
+            pasajero_fin,
             estado=ReservaViaje.Estado.RESERVADO,
         )
         Viaje.objects.filter(pk=self.viaje.id).update(
@@ -868,7 +882,7 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
         )
         with self.assertRaises(ValidationError) as ctx_fin:
             servicios_viaje.cancelar_reserva_pasajero(
-                self.viaje.id, self.pasajero2
+                self.viaje.id, pasajero_fin
             )
         self.assertIn(
             'No se puede cancelar una reserva en un viaje ya '

@@ -1,0 +1,697 @@
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.http import (
+    HttpRequest,
+    HttpResponse,
+    HttpResponseForbidden,
+    JsonResponse,
+)
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from alertas.models import Alerta
+from cuentas.models import Usuario
+from nucleo.constantes import (
+    ESTACIONAMIENTOS_POR_SEDE,
+    ESTACIONAMIENTO_POR_DEFECTO,
+    PRIORIDAD_ALERTA_MEDIA,
+)
+from nucleo.decoradores import solo_post
+from nucleo.http import es_peticion_ajax
+from trazabilidad.models import RegistroEventoViaje
+from trazabilidad.servicios import registrar_evento_viaje
+from usuarios import servicios_viaje
+
+from .acciones import ResultadoAccionViaje, ejecutar_accion_viaje
+from .models import ReservaViaje, Viaje
+from .validadores import validar_cupos, validar_hora_viaje
+
+registrador = logging.getLogger('usuarios.viajes')
+
+
+@login_required
+def RegistrarViaje(request: HttpRequest) -> HttpResponse:
+    if request.method == 'POST':
+        origen = request.POST.get('origen')
+        destino = request.POST.get('destino')
+        hora = request.POST.get('hora')
+        cupos = request.POST.get('cupos')
+
+        conductor_id = request.user.id
+
+        if not conductor_id:
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': 'Conductor no identificado'},
+            )
+
+        try:
+            conductor = Usuario.objects.get(id=conductor_id)
+        except Usuario.DoesNotExist:
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': 'Conductor no encontrado'},
+            )
+
+        try:
+            cupos_int = int(cupos)  # type: ignore[arg-type]
+            validar_cupos(cupos_int)
+        except (ValueError, TypeError):
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': 'El número de cupos debe estar entre 1 y 8.'},
+                status=400,
+            )
+        except ValidationError as error_cupos:
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': error_cupos.message},
+                status=400,
+            )
+
+        try:
+            hora_valida = validar_hora_viaje(hora)
+        except ValidationError as error_hora:
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': error_hora.message},
+                status=400,
+            )
+
+        try:
+            viaje = Viaje.objects.create(
+                origen=origen,
+                destino=destino,
+                hora=hora_valida,
+                cupos=cupos_int,
+                conductor_id=conductor.id,
+            )
+            registrar_evento_viaje(
+                viaje,
+                RegistroEventoViaje.EVENTO_CREACION,
+                actor=conductor,
+                origen=origen,
+                destino=destino,
+                cupos=cupos_int,
+            )
+
+            destinatarios = (
+                Usuario.objects.filter(is_active=True, sede=conductor.sede)
+                .exclude(id=conductor.id)
+            )
+            ahora = timezone.now()
+            nuevas_alertas = [
+                Alerta(
+                    usuario=destinatario,
+                    titulo='Nuevo viaje disponible',
+                    mensaje=(
+                        f'Un nuevo viaje desde {origen} hacia {destino} '
+                        f'a las {hora}, ha sido registrado por '
+                        f'{conductor.nombre_completo}.'
+                    ),
+                    viaje=viaje,
+                    tipo='nuevo_viaje',
+                    prioridad=PRIORIDAD_ALERTA_MEDIA,
+                    hash_deduplicacion=servicios_viaje.generar_hash_alerta(
+                        destinatario.id,
+                        'nuevo_viaje',
+                        viaje.id,
+                        momento=ahora,
+                    ),
+                )
+                for destinatario in destinatarios
+            ]
+            if nuevas_alertas:
+                Alerta.objects.bulk_create(nuevas_alertas, batch_size=500)
+
+            return redirect(vista_destinos)
+        except IntegrityError as error_bd:
+            registrador.error("Error al registrar el viaje: %s", error_bd)
+            return render(
+                request,
+                'VistaConductor.html',
+                {'error': 'Error al registrar el viaje'},
+            )
+
+    return render(request, 'VistaConductor.html')
+
+
+@login_required
+@solo_post
+def reservar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    punto_bajada = request.POST.get('punto_bajada', '').strip() or None
+
+    def _accion() -> ResultadoAccionViaje:
+        servicios_viaje.reservar_cupo(
+            viaje_id, request.user, punto_bajada=punto_bajada
+        )
+        return ('¡Cupo reservado con éxito!', {}, False)
+
+    try:
+        return ejecutar_accion_viaje(
+            request, _accion, 'homePasajero',
+            excepciones_controladas=(ValidationError,),
+        )
+    except Exception:
+        registrador.exception(
+            'Error inesperado al reservar viaje %s', viaje_id
+        )
+        mensaje_error = (
+            'Ocurrió un error al procesar la reserva. Inténtalo nuevamente.'
+        )
+        if es_peticion_ajax(request):
+            return JsonResponse(
+                {'success': False, 'message': mensaje_error}, status=500
+            )
+        messages.error(request, mensaje_error)
+        return redirect('homePasajero')
+
+
+@login_required
+@solo_post
+def cancelar_reserva(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    motivo = request.POST.get(
+        'motivo', 'Cancelación voluntaria por el pasajero'
+    ).strip()
+
+    def _accion() -> ResultadoAccionViaje:
+        _, fue_penalizado = servicios_viaje.cancelar_reserva_pasajero(
+            viaje_id, request.user, motivo=motivo
+        )
+        if fue_penalizado:
+            mensaje = (
+                'Tu reserva fue cancelada. Ten presente que aplicó '
+                'penalización por cancelación tardía.'
+            )
+        else:
+            mensaje = 'Tu reserva fue cancelada exitosamente.'
+        return (mensaje, {'penalizado': fue_penalizado}, fue_penalizado)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'homePasajero',
+        excepciones_controladas=(ValidationError,),
+    )
+
+
+@login_required
+@solo_post
+def eliminar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    """Cancela un viaje del conductor manteniendo la trazabilidad historica."""
+    motivo = request.POST.get('motivo', 'Cancelado por el conductor').strip()
+    detalles = request.POST.get('detalles', '').strip()
+
+    def _accion() -> ResultadoAccionViaje:
+        _, fue_penalizado = servicios_viaje.cancelar_viaje_conductor(
+            viaje_id, request.user, motivo=motivo, detalles=detalles
+        )
+        mensaje = (
+            'El viaje ha sido cancelado y los pasajeros han sido notificados.'
+        )
+        if fue_penalizado:
+            mensaje += (
+                ' Aplica penalización por cancelación con el viaje ya '
+                'iniciado.'
+            )
+        return (mensaje, {'penalizado': fue_penalizado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
+
+@login_required
+@solo_post
+def iniciar_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        viaje = servicios_viaje.iniciar_viaje(viaje_id, request.user)
+        mensaje = (
+            'Viaje iniciado. Se ha notificado a tus pasajeros que estás '
+            'en el punto de encuentro.'
+        )
+        return (mensaje, {'estado': viaje.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
+
+@login_required
+@solo_post
+def partir_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        viaje = servicios_viaje.partir_en_viaje(viaje_id, request.user)
+        mensaje = (
+            '¡En camino! El viaje ahora figura en ruta hacia el destino.'
+        )
+        return (mensaje, {'estado': viaje.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
+
+@login_required
+@solo_post
+def terminar_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        viaje = servicios_viaje.terminar_viaje(viaje_id, request.user)
+        mensaje = (
+            'El viaje ha finalizado con éxito. '
+            '¡Gracias por compartir tu ruta!'
+        )
+        return (mensaje, {'estado': viaje.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
+
+@login_required
+@solo_post
+def marcar_descenso_view(
+    request: HttpRequest, viaje_id: int, pasajero_id: int
+) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        reserva = servicios_viaje.marcar_pasajero_descendido(
+            viaje_id, request.user, pasajero_id
+        )
+        mensaje = (
+            f'Se registró la bajada de {reserva.pasajero.nombre_completo}.'
+        )
+        return (mensaje, {'estado_reserva': reserva.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'destinoConductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+    )
+
+
+@login_required
+@solo_post
+def aceptar_reserva_view(
+    request: HttpRequest, viaje_id: int, pasajero_id: int
+) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        reserva = servicios_viaje.aceptar_solicitud_reserva(
+            viaje_id, request.user, pasajero_id
+        )
+        mensaje = (
+            f'Has aceptado a {reserva.pasajero.nombre_completo} en tu viaje.'
+        )
+        return (mensaje, {'pasajero_id': pasajero_id}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'viaje_activo_conductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+        viaje_id=viaje_id,
+    )
+
+
+@login_required
+@solo_post
+def rechazar_reserva_view(
+    request: HttpRequest, viaje_id: int, pasajero_id: int
+) -> HttpResponse:
+    motivo = request.POST.get('motivo', 'Cupo no disponible').strip()
+
+    def _accion() -> ResultadoAccionViaje:
+        reserva = servicios_viaje.rechazar_solicitud_reserva(
+            viaje_id, request.user, pasajero_id, motivo=motivo
+        )
+        mensaje = (
+            f'Has rechazado la solicitud de '
+            f'{reserva.pasajero.nombre_completo}. El cupo ha sido liberado.'
+        )
+        return (mensaje, {'pasajero_id': pasajero_id}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'viaje_activo_conductor',
+        excepciones_controladas=(ValidationError, PermissionDenied),
+        viaje_id=viaje_id,
+    )
+
+
+@login_required
+@solo_post
+def confirmar_llegada_view(
+    request: HttpRequest, viaje_id: int
+) -> HttpResponse:
+    def _accion() -> ResultadoAccionViaje:
+        reserva = servicios_viaje.confirmar_llegada_pasajero(
+            viaje_id, request.user
+        )
+        mensaje = '¡Has confirmado tu llegada conforme!'
+        return (mensaje, {'estado_reserva': reserva.estado}, False)
+
+    return ejecutar_accion_viaje(
+        request, _accion, 'homePasajero',
+        excepciones_controladas=(ValidationError,),
+    )
+
+
+@login_required
+def modificar_viaje(
+    request: HttpRequest, viaje_id: int
+) -> HttpResponse:
+    """Permite al conductor modificar un viaje en estado programado."""
+    viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
+
+    if viaje.estado != Viaje.ESTADO_PROGRAMADO:
+        return render(
+            request,
+            'VistaModificarViaje.html',
+            {
+                'viaje': viaje,
+                'error': (
+                    'Solo se pueden modificar viajes en estado programado.'
+                ),
+            },
+            status=400,
+        )
+
+    if request.method == 'POST':
+        with transaction.atomic():
+            viaje_bloqueado = (
+                Viaje.objects.select_for_update()
+                .filter(id=viaje_id, conductor=request.user)
+                .first()
+            )
+            if not viaje_bloqueado:
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {'viaje': viaje, 'error': 'Viaje no encontrado.'},
+                    status=404,
+                )
+
+            if viaje_bloqueado.estado != Viaje.ESTADO_PROGRAMADO:
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {
+                        'viaje': viaje_bloqueado,
+                        'error': (
+                            'Solo se pueden modificar viajes en '
+                            'estado programado.'
+                        ),
+                    },
+                    status=400,
+                )
+
+            hora_raw = request.POST.get('hora')
+            try:
+                hora_valida = validar_hora_viaje(hora_raw)
+            except ValidationError as err_hora:
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {'viaje': viaje_bloqueado, 'error': err_hora.message},
+                    status=400,
+                )
+
+            cupos_raw = request.POST.get('cupos')
+            try:
+                nuevo_cupos = int(cupos_raw)  # type: ignore[arg-type]
+                if nuevo_cupos < 0:
+                    raise ValidationError(
+                        'El número de cupos debe ser mayor o igual a 0.'
+                    )
+            except (ValueError, TypeError, ValidationError):
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {
+                        'viaje': viaje_bloqueado,
+                        'error': (
+                            'El número de cupos debe ser un número entero '
+                            'mayor o igual a 0.'
+                        ),
+                    },
+                    status=400,
+                )
+
+            reservas_activas = ReservaViaje.objects.filter(
+                viaje=viaje_bloqueado,
+                estado__in=ReservaViaje.ESTADOS_ACTIVOS,
+            ).count()
+
+            try:
+                validar_cupos(nuevo_cupos + reservas_activas)
+            except ValidationError as err_cupos:
+                return render(
+                    request,
+                    'VistaModificarViaje.html',
+                    {'viaje': viaje_bloqueado, 'error': err_cupos.message},
+                    status=400,
+                )
+
+            origen = request.POST.get('origen') or viaje_bloqueado.origen
+            destino = request.POST.get('destino') or viaje_bloqueado.destino
+
+            viaje_bloqueado.origen = origen
+            viaje_bloqueado.destino = destino
+            viaje_bloqueado.hora = hora_valida
+            viaje_bloqueado.cupos = nuevo_cupos
+            viaje_bloqueado.save()
+
+            registrar_evento_viaje(
+                viaje_bloqueado,
+                RegistroEventoViaje.EVENTO_MODIFICACION,
+                actor=request.user,
+                origen=origen,
+                destino=destino,
+                cupos=nuevo_cupos,
+            )
+            return redirect('destinoConductor')
+
+    return render(request, 'VistaModificarViaje.html', {'viaje': viaje})
+
+
+@login_required
+def homeConductor(request: HttpRequest) -> HttpResponse:
+    sede_usuario = request.user.sede
+    estacionamientos = ESTACIONAMIENTOS_POR_SEDE.get(
+        sede_usuario, [ESTACIONAMIENTO_POR_DEFECTO]
+    )
+    return render(request, 'VistaConductor.html', {
+        'estacionamientos': estacionamientos,
+    })
+
+
+@login_required
+def homePasajero(request: HttpRequest) -> HttpResponse:
+    query = request.GET.get('q')
+    error = None
+    nohayviajes = None
+    if query:
+        viajes = Viaje.objects.select_related('conductor').filter(
+            Q(destino__icontains=query) | Q(origen__icontains=query),
+            activo=True,
+        )
+        if not viajes:
+            error = 'No se encontraron viajes'
+    else:
+        viajes = Viaje.objects.select_related('conductor').filter(activo=True)
+        if not viajes:
+            nohayviajes = 'Estamos a la espera de nuevos viajes'
+
+    # Mapeo de reservas activas del usuario
+    # (excluyendo canceladas y rechazadas)
+    reservas_qs = (
+        ReservaViaje.objects.filter(pasajero=request.user)
+        .exclude(
+            estado__in=[
+                ReservaViaje.Estado.CANCELADO,
+                ReservaViaje.Estado.RECHAZADO,
+            ]
+        )
+        .order_by('-creado_en')
+    )
+    reservas_usuario = {}
+    for r in reservas_qs:
+        if r.viaje_id not in reservas_usuario:
+            reservas_usuario[r.viaje_id] = r
+    for v in viajes:
+        v.mi_reserva = reservas_usuario.get(v.id)
+    return render(
+        request,
+        'VistaPasajero.html',
+        {
+            'viajes': viajes,
+            'error': error,
+            'nohayviajes': nohayviajes,
+        },
+    )
+
+
+@login_required
+def vista_destinos(request: HttpRequest) -> HttpResponse:
+    conductor = request.user
+    viajes = Viaje.objects.filter(conductor=conductor)
+    nohayviajes = None
+    if not viajes:
+        nohayviajes = 'En este momento no tienes ningún viaje registrado'
+
+    return render(
+        request,
+        'VistaDestinosConductor.html',
+        {'viajes': viajes, 'nohayviajes': nohayviajes},
+    )
+
+
+@login_required
+def vista_viaje_activo_conductor(
+    request: HttpRequest, viaje_id: int
+) -> HttpResponse:
+    viaje = get_object_or_404(
+        Viaje.objects.select_related('conductor'),
+        id=viaje_id,
+        conductor=request.user,
+    )
+    reservas = viaje.reservas_detalle.select_related('pasajero').all()
+    solicitudes_pendientes = reservas.filter(
+        estado=ReservaViaje.Estado.PENDIENTE
+    )
+    pasajeros_confirmados = reservas.filter(
+        estado__in=ReservaViaje.ESTADOS_CONFIRMADOS
+    )
+    pasajeros_count = pasajeros_confirmados.filter(
+        estado__in=[
+            ReservaViaje.Estado.RESERVADO,
+            ReservaViaje.Estado.A_BORDO,
+        ]
+    ).count()
+    return render(request, 'VistaViajeActivoConductor.html', {
+        'viaje': viaje,
+        'reservas': reservas,
+        'solicitudes_pendientes': solicitudes_pendientes,
+        'pasajeros_confirmados': pasajeros_confirmados,
+        'pasajeros_count': pasajeros_count,
+    })
+
+
+@login_required
+def vista_seguimiento_pasajero(
+    request: HttpRequest,
+    viaje_id: int,
+) -> HttpResponse:
+    viaje = get_object_or_404(
+        Viaje.objects.select_related('conductor'), id=viaje_id
+    )
+
+    # Validar que tenga reserva confirmada
+    reserva = viaje.reservas_detalle.filter(
+        pasajero=request.user,
+        estado__in=ReservaViaje.ESTADOS_CONFIRMADOS,
+    ).first()
+    if not reserva and request.user != viaje.conductor:
+        return HttpResponseForbidden(
+            'No tienes una reserva confirmada en este viaje.'
+        )
+    patente_original = viaje.conductor.patente or 'Sin Patente'
+    if len(patente_original) >= 4:
+        patente_ofuscada = (
+            f'{patente_original[:2]} • • {patente_original[-2:]}'
+        )
+    else:
+        patente_ofuscada = patente_original
+    return render(request, 'VistaSeguimientoViajePasajero.html', {
+        'viaje': viaje,
+        'reserva': reserva,
+        'conductor': viaje.conductor,
+        'patente_ofuscada': patente_ofuscada,
+        'patente_real': patente_original,
+    })
+
+
+@login_required
+def historial_viajes(request: HttpRequest) -> HttpResponse:
+    """Vista unificada del historial de viajes con evaluacion en memoria."""
+    usuario = request.user
+
+    viajes_conductor = list(
+        Viaje.objects.filter(conductor=usuario)
+        .order_by('-fecha', '-creado_en')
+    )
+    reservas_pasajero = list(
+        ReservaViaje.objects.filter(pasajero=usuario)
+        .select_related('viaje', 'viaje__conductor')
+        .order_by('-creado_en')
+    )
+
+    activos_conductor = [
+        v for v in viajes_conductor
+        if v.estado in (Viaje.ESTADO_INICIADO, Viaje.ESTADO_EN_VIAJE)
+    ]
+    activos_pasajero = [
+        r for r in reservas_pasajero
+        if r.viaje.estado in (Viaje.ESTADO_INICIADO, Viaje.ESTADO_EN_VIAJE)
+        and r.estado in (
+            ReservaViaje.Estado.RESERVADO,
+            ReservaViaje.Estado.A_BORDO,
+            ReservaViaje.Estado.DESCENDIDO,
+        )
+    ]
+    proximos_conductor = [
+        v for v in viajes_conductor
+        if v.estado == Viaje.ESTADO_PROGRAMADO
+    ]
+    proximos_pasajero = [
+        r for r in reservas_pasajero
+        if r.viaje.estado == Viaje.ESTADO_PROGRAMADO
+        and r.estado == ReservaViaje.Estado.RESERVADO
+    ]
+    terminados_conductor = [
+        v for v in viajes_conductor
+        if v.estado == Viaje.ESTADO_TERMINADO
+    ]
+    terminados_pasajero = [
+        r for r in reservas_pasajero
+        if r.viaje.estado == Viaje.ESTADO_TERMINADO
+    ]
+    cancelados_conductor = [
+        v for v in viajes_conductor
+        if v.estado == Viaje.ESTADO_CANCELADO
+    ]
+    cancelados_pasajero = [
+        r for r in reservas_pasajero
+        if r.viaje.estado == Viaje.ESTADO_CANCELADO
+        or r.estado == ReservaViaje.Estado.CANCELADO
+    ]
+
+    return render(request, 'VistaHistorialViajes.html', {
+        'activos_conductor': activos_conductor,
+        'activos_pasajero': activos_pasajero,
+        'proximos_conductor': proximos_conductor,
+        'proximos_pasajero': proximos_pasajero,
+        'terminados_conductor': terminados_conductor,
+        'terminados_pasajero': terminados_pasajero,
+        'cancelados_conductor': cancelados_conductor,
+        'cancelados_pasajero': cancelados_pasajero,
+        'total_activos': len(activos_conductor) + len(activos_pasajero),
+        'total_proximos': len(proximos_conductor) + len(proximos_pasajero),
+        'total_terminados': (
+            len(terminados_conductor) + len(terminados_pasajero)
+        ),
+        'total_cancelados': (
+            len(cancelados_conductor) + len(cancelados_pasajero)
+        ),
+    })
+

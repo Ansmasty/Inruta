@@ -416,7 +416,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         iniciar_sesion_cliente(self.client, self.conductor)
 
         with patch(
-            'usuarios.views.Viaje.objects.select_for_update',
+            'viajes.vistas.Viaje.objects.select_for_update',
             wraps=Viaje.objects.select_for_update,
         ) as mock_sfu:
             resp = self.client.post(
@@ -502,9 +502,8 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         )
 
         # 5. Error al enviar correo revierte transaccion (500 AJAX / 200 HTML)
-        with patch.object(
-            views,
-            'enviar_correo_institucional',
+        with patch(
+            'cuentas.tokens.enviar_correo_institucional',
             side_effect=RuntimeError('Fallo SMTP'),
         ):
             resp_err_ajax = self.client.post(
@@ -646,9 +645,8 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
         # Error al enviar correo en CambiarContraseña devuelve 500
-        with patch.object(
-            views,
-            'enviar_correo_institucional',
+        with patch(
+            'cuentas.tokens.enviar_correo_institucional',
             side_effect=RuntimeError('Error correo'),
         ):
             resp_err_cambio = self.client.post(url_cambiar)
@@ -1016,7 +1014,7 @@ class PruebasSeguridadAutenticacionFase1(TestCase):
         """Verifica que check_password use HASH_FICTICIO si no hay usuario."""
         url = reverse('InicioDeSesion')
         with patch(
-            'usuarios.views.check_password', wraps=check_password
+            'cuentas.vistas.check_password', wraps=check_password
         ) as mock_check:
             resp = self.client.post(
                 url,

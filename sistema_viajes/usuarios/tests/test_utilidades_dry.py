@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from django.test import RequestFactory, SimpleTestCase
 
+from nucleo.http import es_peticion_ajax
+from usuarios import constantes
 from usuarios.constantes import (
     CARRERAS_INSTITUCIONALES,
     ESTACIONAMIENTOS_POR_SEDE,
@@ -13,7 +15,6 @@ from usuarios.constantes import (
     PRIORIDAD_ALERTA_ALTA,
     PRIORIDAD_ALERTA_MEDIA,
     SEDES_INSTITUCIONALES,
-    es_peticion_ajax,
 )
 from usuarios.referencias import crear_referencia_usuario
 
@@ -68,6 +69,10 @@ class PruebasUtilidadesDry(SimpleTestCase):
             MENSAJE_METODO_NO_PERMITIDO_PUNTO, 'Método no permitido.'
         )
         self.assertEqual(MENSAJE_METODO_NO_PERMITIDO, 'Método no permitido')
+
+    def test_constantes_no_incluye_es_peticion_ajax(self) -> None:
+        """Verifica que constantes no defina ni exporte es_peticion_ajax."""
+        self.assertFalse(hasattr(constantes, 'es_peticion_ajax'))
 
     def test_es_peticion_ajax_distingue_cabecera_exacta(self) -> None:
         """Verifica que es_peticion_ajax compruebe X-Requested-With."""

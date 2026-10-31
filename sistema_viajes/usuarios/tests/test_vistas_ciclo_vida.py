@@ -767,11 +767,18 @@ class PruebasVistasCicloVidaViaje(TestCase):
             [('success', mensaje_sin_pen)],
         )
 
-        crear_reserva(
-            self.viaje,
-            self.pasajero,
-            estado=ReservaViaje.Estado.RESERVADO,
+        # El mismo pasajero vuelve a reservar tras haber cancelado
+        reserva_reiterada = servicios_viaje.reservar_cupo(
+            self.viaje.id, self.pasajero
         )
+        self.assertEqual(
+            ReservaViaje.objects.filter(
+                viaje=self.viaje, pasajero=self.pasajero
+            ).count(),
+            1,
+        )
+        reserva_reiterada.estado = ReservaViaje.Estado.RESERVADO
+        reserva_reiterada.save()
         resp_ok_ajax = self.client.post(url, **CABECERA_AJAX)
         self.assertEqual(resp_ok_ajax.status_code, 200)
         self.assertEqual(
@@ -785,12 +792,21 @@ class PruebasVistasCicloVidaViaje(TestCase):
 
         # Exito CON penalizacion (normal con messages.warning y AJAX)
         Viaje.objects.filter(pk=self.viaje.id).update(
-            estado=Viaje.ESTADO_INICIADO
+            estado=Viaje.ESTADO_PROGRAMADO
         )
-        crear_reserva(
-            self.viaje,
-            self.pasajero,
-            estado=ReservaViaje.Estado.RESERVADO,
+        reserva_pen = servicios_viaje.reservar_cupo(
+            self.viaje.id, self.pasajero
+        )
+        self.assertEqual(
+            ReservaViaje.objects.filter(
+                viaje=self.viaje, pasajero=self.pasajero
+            ).count(),
+            1,
+        )
+        reserva_pen.estado = ReservaViaje.Estado.RESERVADO
+        reserva_pen.save()
+        Viaje.objects.filter(pk=self.viaje.id).update(
+            estado=Viaje.ESTADO_INICIADO
         )
         mensaje_con_pen = (
             'Tu reserva fue cancelada. Ten presente que aplicó '
@@ -803,10 +819,22 @@ class PruebasVistasCicloVidaViaje(TestCase):
             [('warning', mensaje_con_pen)],
         )
 
-        crear_reserva(
-            self.viaje,
-            self.pasajero,
-            estado=ReservaViaje.Estado.RESERVADO,
+        Viaje.objects.filter(pk=self.viaje.id).update(
+            estado=Viaje.ESTADO_PROGRAMADO
+        )
+        reserva_pen_ajax = servicios_viaje.reservar_cupo(
+            self.viaje.id, self.pasajero
+        )
+        self.assertEqual(
+            ReservaViaje.objects.filter(
+                viaje=self.viaje, pasajero=self.pasajero
+            ).count(),
+            1,
+        )
+        reserva_pen_ajax.estado = ReservaViaje.Estado.RESERVADO
+        reserva_pen_ajax.save()
+        Viaje.objects.filter(pk=self.viaje.id).update(
+            estado=Viaje.ESTADO_INICIADO
         )
         resp_pen_ajax = self.client.post(url, **CABECERA_AJAX)
         self.assertEqual(resp_pen_ajax.status_code, 200)

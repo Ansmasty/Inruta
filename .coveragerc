@@ -1,6 +1,13 @@
 [run]
 source =
     usuarios
+    nucleo
+    cuentas
+    viajes
+    trazabilidad
+    alertas
+    reputacion
+    administracion
     sistema_viajes
 omit =
     */migrations/*
@@ -14,4 +21,3 @@ omit =
 [report]
 show_missing = True
 skip_empty = True
-

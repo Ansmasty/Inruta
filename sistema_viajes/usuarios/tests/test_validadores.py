@@ -11,7 +11,6 @@ from ..validators import (
     validar_fecha_viaje,
     validar_hora_viaje,
     validar_nombre_completo,
-    validar_rango_horario,
     validar_transicion_estado,
 )
 
@@ -139,40 +138,11 @@ class PruebasValidadoresViajeYUsuario(SimpleTestCase):
                     ctx.exception.messages,
                 )
 
-    def test_validar_rango_horario_casos_validos_e_invalidos(self) -> None:
-        """Caracteriza validar_rango_horario; hoy sin uso en ninguna vista."""
-        # COMPORTAMIENTO ACTUAL (posible defecto): validar_rango_horario no
-        # se invoca en ninguna vista ni modelo del proyecto. Ademas, cuando
-        # salida_hasta < salida_desde le suma 1 dia (+24h), por lo que nunca
-        # entra en la rama 'diferencia < 0' y lanza el error de superar
-        # max_diferencia_minutos.
-        validar_rango_horario(None, time(8, 0))
-        validar_rango_horario(time(6, 0), None)
-        validar_rango_horario(time(6, 0), time(8, 0))
-        validar_rango_horario(time(8, 0), time(9, 30), 90)
+    def test_validar_rango_horario_ha_sido_eliminada(self) -> None:
+        """Verifica que validar_rango_horario ya no exista (H2 / D9 M7)."""
+        from .. import validators
 
-        with self.assertRaises(ValidationError) as ctx_temprano:
-            validar_rango_horario(time(5, 59), time(7, 0))
-        self.assertIn(
-            'Los viajes no pueden programarse antes de las 06:00.',
-            ctx_temprano.exception.messages,
-        )
-
-        with self.assertRaises(ValidationError) as ctx_exceso:
-            validar_rango_horario(time(8, 0), time(10, 1))
-        self.assertIn(
-            'El rango de flexibilidad de salida no puede superar los '
-            '120 minutos.',
-            ctx_exceso.exception.messages,
-        )
-
-        with self.assertRaises(ValidationError) as ctx_invertido:
-            validar_rango_horario(time(10, 0), time(9, 0))
-        self.assertIn(
-            'El rango de flexibilidad de salida no puede superar los '
-            '120 minutos.',
-            ctx_invertido.exception.messages,
-        )
+        self.assertFalse(hasattr(validators, 'validar_rango_horario'))
 
     def test_validar_nombre_completo_casos_borde_y_tipos(self) -> None:
         """Verifica tipo no string, longitud exacta 100 y caracteres."""

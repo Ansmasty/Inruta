@@ -45,6 +45,13 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'nucleo',
+    'cuentas',
+    'viajes',
+    'trazabilidad',
+    'alertas',
+    'reputacion',
+    'administracion',
     'usuarios',
 ]
 
