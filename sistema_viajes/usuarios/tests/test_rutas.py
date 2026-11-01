@@ -2,8 +2,9 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from ..models import TokenUsuario, Viaje
-from ..views import generar_token_seguro
+from cuentas.models import TokenUsuario
+from cuentas.tokens import generar_token_seguro
+from viajes.models import Viaje
 
 
 # Setup the test class

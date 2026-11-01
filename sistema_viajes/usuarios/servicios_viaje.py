@@ -3,6 +3,7 @@ import logging
 
 from alertas.servicios import generar_hash_alerta
 from viajes.servicios import (
+    _calcular_tiempo_anticipacion_minutos,
     _enlace_seguimiento_pasajero,
     _enlace_viaje_activo_conductor,
     _notificar_pasajeros_viaje,
@@ -27,6 +28,7 @@ from viajes.servicios import (
 registrador = logging.getLogger('usuarios.servicios_viaje')
 
 __all__ = [
+    '_calcular_tiempo_anticipacion_minutos',
     '_enlace_seguimiento_pasajero',
     '_enlace_viaje_activo_conductor',
     '_notificar_pasajeros_viaje',

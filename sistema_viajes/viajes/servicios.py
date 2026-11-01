@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, time
 import logging
 from typing import Any
 
@@ -407,6 +408,29 @@ def terminar_viaje(viaje_id: int, conductor: Usuario) -> Viaje:
 # ============================================================================
 
 
+def _calcular_tiempo_anticipacion_minutos(viaje: Viaje) -> int:
+    """Calcula minutos de anticipacion al cancelar viaje o reserva."""
+    estados_en_curso = (Viaje.ESTADO_INICIADO, Viaje.ESTADO_EN_VIAJE)
+    if viaje.estado in estados_en_curso:
+        return 0
+
+    fecha = viaje.fecha or timezone.localdate()
+    hora = (
+        time.fromisoformat(viaje.hora)
+        if isinstance(viaje.hora, str)
+        else viaje.hora
+    )
+    salida = datetime.combine(
+        fecha,
+        hora,
+        tzinfo=timezone.get_current_timezone(),
+    )
+    delta = salida - timezone.now()
+    if delta.total_seconds() > 0:
+        return int(delta.total_seconds() / 60)
+    return 0
+
+
 def cancelar_reserva_pasajero(
     viaje_id: int,
     pasajero: Usuario,
@@ -439,6 +463,7 @@ def cancelar_reserva_pasajero(
             if era_pendiente
             else calcular_penalizacion_cancelacion(viaje.estado)
         )
+        tiempo_anticipacion = _calcular_tiempo_anticipacion_minutos(viaje)
 
         HistorialCancelacionViaje.objects.create(
             viaje=viaje,
@@ -447,6 +472,7 @@ def cancelar_reserva_pasajero(
             motivo=motivo,
             estado_anterior=viaje.estado,
             penalizacion_aplicada=aplica_penalizacion,
+            tiempo_anticipacion_minutos=tiempo_anticipacion,
         )
 
         reserva.estado = ReservaViaje.Estado.CANCELADO
@@ -502,6 +528,7 @@ def cancelar_viaje_conductor(
 
         aplica_penalizacion = calcular_penalizacion_cancelacion(viaje.estado)
         estado_previo = viaje.estado
+        tiempo_anticipacion = _calcular_tiempo_anticipacion_minutos(viaje)
 
         HistorialCancelacionViaje.objects.create(
             viaje=viaje,
@@ -511,6 +538,7 @@ def cancelar_viaje_conductor(
             detalles=detalles,
             estado_anterior=estado_previo,
             penalizacion_aplicada=aplica_penalizacion,
+            tiempo_anticipacion_minutos=tiempo_anticipacion,
         )
 
         reservas_afectadas = list(

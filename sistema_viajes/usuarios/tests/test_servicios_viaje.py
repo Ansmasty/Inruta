@@ -1,3 +1,4 @@
+from datetime import timedelta
 import threading
 import unittest
 
@@ -6,6 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connections, connection, transaction
 from django.test import TestCase, TransactionTestCase
 from django.urls import resolve, reverse
+from django.utils import timezone
 
 from .. import servicios_viaje
 from ..models import (
@@ -959,6 +961,77 @@ class PruebasCaracterizacionServiciosViaje(TestCase):
             'El viaje ya se encuentra terminado o cancelado.',
             ctx_doble.exception.messages,
         )
+
+    def test_tiempo_anticipacion_cancelacion_minutos_hu20(self) -> None:
+        """Verifica el calculo de minutos de anticipacion (HU20 / EX-02)."""
+        ahora = timezone.now()
+        zona = timezone.get_current_timezone()
+        salida_futura = ahora + timedelta(hours=2, minutes=30)
+        salida_local = salida_futura.astimezone(zona)
+
+        viaje_futuro = Viaje.objects.create(
+            origen='Campus Concepcion',
+            destino='Chiguayante',
+            fecha=salida_local.date(),
+            hora=salida_local.time(),
+            cupos=3,
+            conductor=self.conductor,
+            estado=Viaje.ESTADO_PROGRAMADO,
+        )
+        crear_reserva(
+            viaje_futuro,
+            self.pasajero1,
+            estado=ReservaViaje.Estado.RESERVADO,
+        )
+
+        servicios_viaje.cancelar_reserva_pasajero(
+            viaje_futuro.id, self.pasajero1, motivo='Cambio de planes'
+        )
+        historial_pasajero = HistorialCancelacionViaje.objects.filter(
+            viaje=viaje_futuro, actor=self.pasajero1
+        ).first()
+        self.assertIsNotNone(historial_pasajero)
+        self.assertGreaterEqual(
+            historial_pasajero.tiempo_anticipacion_minutos, 149
+        )
+        self.assertLessEqual(
+            historial_pasajero.tiempo_anticipacion_minutos, 151
+        )
+
+        servicios_viaje.cancelar_viaje_conductor(
+            viaje_futuro.id, self.conductor, motivo='Emergencia'
+        )
+        historial_conductor = HistorialCancelacionViaje.objects.filter(
+            viaje=viaje_futuro, actor=self.conductor
+        ).first()
+        self.assertIsNotNone(historial_conductor)
+        self.assertGreaterEqual(
+            historial_conductor.tiempo_anticipacion_minutos, 149
+        )
+
+        # Viaje en curso o pasado guarda 0 minutos
+        viaje_iniciado = Viaje.objects.create(
+            origen='Campus Concepcion',
+            destino='San Pedro',
+            fecha=salida_local.date(),
+            hora=salida_local.time(),
+            cupos=2,
+            conductor=self.conductor,
+            estado=Viaje.ESTADO_INICIADO,
+        )
+        crear_reserva(
+            viaje_iniciado,
+            self.pasajero2,
+            estado=ReservaViaje.Estado.PENDIENTE,
+        )
+        servicios_viaje.cancelar_reserva_pasajero(
+            viaje_iniciado.id, self.pasajero2
+        )
+        hist_ini = HistorialCancelacionViaje.objects.filter(
+            viaje=viaje_iniciado, actor=self.pasajero2
+        ).first()
+        self.assertIsNotNone(hist_ini)
+        self.assertEqual(hist_ini.tiempo_anticipacion_minutos, 0)
 
     def test_marcar_descendido_y_confirmar_llegada_errores_y_alertas(
         self,

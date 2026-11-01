@@ -250,6 +250,8 @@ class PruebasVistasConsultasYContexto(TestCase):
         self.assertEqual(ctx['pasajeros_confirmados'].count(), 2)
         # pasajeros_count cuenta solo RESERVADO y A_BORDO (1: res_reservada)
         self.assertEqual(ctx['pasajeros_count'], 1)
+        self.assertContains(resp, 'href="tel:133"')
+        self.assertContains(resp, 'Llamar a Emergencias (133)')
 
     def test_vista_seguimiento_pasajero_permisos_y_patente(self) -> None:
         """Caracteriza vista_seguimiento_pasajero y exposicion de patente."""
@@ -281,6 +283,8 @@ class PruebasVistasConsultasYContexto(TestCase):
         self.assertEqual(ctx['conductor'], self.conductor)
         self.assertEqual(ctx['patente_ofuscada'], 'AB • • 12')
         self.assertNotIn('patente_real', ctx)
+        self.assertContains(resp_ok, 'href="tel:133"')
+        self.assertContains(resp_ok, 'Llamar a Emergencias (133)')
 
         # 3. Conductor del viaje tambien puede ver seguimiento; si patente < 4
         # caracteres, patente_ofuscada == patente_original
