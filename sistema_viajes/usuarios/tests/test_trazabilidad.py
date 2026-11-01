@@ -9,11 +9,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import RegistroEventoViaje, Viaje
-from ..services import FiltrosDashboard, ServicioDashboard
+from ..services import FiltrosPanel, ServicioPanel
 from ..trazabilidad import registrar_evento_viaje
 
 
-class TestTrazabilidadFechas(TestCase):
+class PruebasTrazabilidadFechas(TestCase):
     """Los filtros por fecha del dashboard dependen de estos registros."""
 
     def setUp(self):
@@ -37,7 +37,7 @@ class TestTrazabilidadFechas(TestCase):
     def _crear_viaje(self):
         self.client.login(username='conductor', password='clave-segura-123')
         self.client.post(
-            reverse('RegistrarViaje'),
+            reverse('registrar_viaje'),
             {
                 'origen': 'Coronel',
                 'destino': 'Concepcion',
@@ -79,12 +79,12 @@ class TestTrazabilidadFechas(TestCase):
     def test_filtro_por_fecha_del_dashboard(self):
         self._crear_viaje()
         hoy = timezone.localdate()
-        con_hoy = ServicioDashboard.obtener_metricas(
-            FiltrosDashboard(fecha_desde=hoy, fecha_hasta=hoy)
+        con_hoy = ServicioPanel.obtener_metricas(
+            FiltrosPanel(fecha_desde=hoy, fecha_hasta=hoy)
         )
         assert con_hoy['resumen']['viajes_publicados'] == 1
-        futuro = ServicioDashboard.obtener_metricas(
-            FiltrosDashboard(fecha_desde=hoy + timedelta(days=1))
+        futuro = ServicioPanel.obtener_metricas(
+            FiltrosPanel(fecha_desde=hoy + timedelta(days=1))
         )
         assert futuro['resumen']['viajes_publicados'] == 0
 

@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const formData = new FormData(formCancelar);
 
             try {
-                const response = await fetch(`/eliminar_viaje/${VIAJE_ID}/`, {
+                const response = await fetch(`/eliminar-viaje/${VIAJE_ID}/`, {
                     method: 'POST',
                     headers: {
                         'X-CSRFToken': CSRF_TOKEN,

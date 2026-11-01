@@ -24,13 +24,13 @@
          data-viaje-id="{{ viaje.id }}"
          data-origen="{{ viaje.origen }}"
          data-destino="{{ viaje.destino }}"
-         data-url-destinos="{% url 'destinoConductor' %}"
+         data-url-destinos="{% url 'destinos_conductor' %}"
          style="display: none;"></div>
 
     <!-- Barra Superior -->
     <header class="w-100 bg-dark text-white px-3 px-md-4 py-3 d-flex align-items-center justify-content-between shadow-sm">
         <div class="d-flex align-items-center gap-2">
-            <a href="{% url 'destinoConductor' %}" class="btn btn-outline-light btn-sm" title="Volver a mis viajes">
+            <a href="{% url 'destinos_conductor' %}" class="btn btn-outline-light btn-sm" title="Volver a mis viajes">
                 <i class='bx bx-arrow-back'></i>
             </a>
             <div>
@@ -121,7 +121,7 @@
                     </button>
 
                 {% elif viaje.estado == 'terminado' %}
-                    <a href="{% url 'destinoConductor' %}" class="btn btn-dark fw-semibold">
+                    <a href="{% url 'destinos_conductor' %}" class="btn btn-dark fw-semibold">
                         <i class='bx bx-arrow-back me-1'></i> Volver a Mis Destinos
                     </a>
                 {% endif %}

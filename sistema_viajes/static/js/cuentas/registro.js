@@ -28,7 +28,7 @@ function configurarFormularioRegistro() {
     const urlRegistro = (
         document.body.dataset.urlRegistro
         || formRegistro.action
-        || '/RegistrarUsuario/'
+        || '/registrar-usuario/'
     );
 
     formRegistro.addEventListener('submit', async function(evento) {

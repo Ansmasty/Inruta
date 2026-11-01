@@ -28,7 +28,7 @@ function configurarCambioContrasena() {
     const urlCambio = (
         document.body.dataset.urlCambiarContrasena
         || botonCambiar.dataset.url
-        || '/CambiarContraseña/'
+        || '/cambiar-contrasena/'
     );
 
     botonCambiar.addEventListener('click', async function() {
@@ -68,7 +68,7 @@ function configurarEliminacionCuenta() {
     const urlEliminar = (
         document.body.dataset.urlEliminarCuenta
         || formEliminar.action
-        || '/EliminarCuenta/'
+        || '/eliminar-cuenta/'
     );
     const urlRedireccion = (
         document.body.dataset.urlInicioSesion

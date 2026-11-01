@@ -9,7 +9,7 @@ from django.test import TestCase
 from .. import report_exports
 from ..models import HistorialExportacion, RegistroEventoViaje
 from ..referencias import crear_referencia_usuario
-from ..services import FiltrosDashboard
+from ..services import FiltrosPanel
 from .datos_panel import (
     FECHA_DIA_1,
     FECHA_DIA_2,
@@ -29,7 +29,7 @@ class PruebasCaracterizacionReportes(TestCase):
 
     def test_previsualizar_reporte_y_conversion_json_segura(self) -> None:
         """Verifica estructura y valores de previsualizar_reporte."""
-        filtros = FiltrosDashboard(
+        filtros = FiltrosPanel(
             fecha_desde=FECHA_DIA_1,
             fecha_hasta=FECHA_DIA_2,
             sede='Temuco',
@@ -72,7 +72,7 @@ class PruebasCaracterizacionReportes(TestCase):
             afectado=None,
         )
 
-        filtros = FiltrosDashboard(
+        filtros = FiltrosPanel(
             fecha_desde=FECHA_DIA_1,
             fecha_hasta=FECHA_DIA_1,
             sede='Temuco',
@@ -174,7 +174,7 @@ class PruebasCaracterizacionReportes(TestCase):
         self,
     ) -> None:
         """Verifica que el PDF comienza con %PDF y registra exportacion."""
-        filtros = FiltrosDashboard(
+        filtros = FiltrosPanel(
             fecha_desde=FECHA_DIA_1,
             fecha_hasta=FECHA_DIA_2,
             rol='pasajero',
@@ -208,7 +208,7 @@ class PruebasCaracterizacionReportes(TestCase):
 
     def test_exportaciones_fallidas_y_filtros_no_soportados(self) -> None:
         """Verifica errores por formato invalido, institucion o sin PDF."""
-        filtros_cond = FiltrosDashboard(rol='conductor')
+        filtros_cond = FiltrosPanel(rol='conductor')
         self.assertGreater(
             report_exports.construir_consulta_reporte(filtros_cond).count(),
             0,
@@ -216,7 +216,7 @@ class PruebasCaracterizacionReportes(TestCase):
 
         with self.assertRaises(ValueError) as ctx_fmt:
             report_exports.exportar_reporte(
-                FiltrosDashboard(),
+                FiltrosPanel(),
                 self.escenario.administrador,
                 'Proposito',
                 'xlsx',
@@ -227,7 +227,7 @@ class PruebasCaracterizacionReportes(TestCase):
 
         with self.assertRaises(NotImplementedError):
             report_exports.construir_consulta_reporte(
-                FiltrosDashboard(institucion='INACAP')
+                FiltrosPanel(institucion='INACAP')
             )
 
         import_real = builtins.__import__
@@ -242,7 +242,7 @@ class PruebasCaracterizacionReportes(TestCase):
         ):
             with self.assertRaises(RuntimeError) as ctx_rl:
                 report_exports.exportar_reporte_pdf(
-                    FiltrosDashboard(),
+                    FiltrosPanel(),
                     self.escenario.administrador,
                     'Proposito',
                 )

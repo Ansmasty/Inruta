@@ -20,7 +20,7 @@ from trazabilidad.models import RegistroEventoViaje
 
 from .filtros_eventos import aplicar_filtros_eventos
 from .models import HistorialExportacion
-from .services import FiltrosDashboard, ServicioDashboard
+from .services import FiltrosPanel, ServicioPanel
 
 EVENTOS_CANCELACION = [
     RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
@@ -29,11 +29,11 @@ EVENTOS_CANCELACION = [
 
 
 def previsualizar_reporte(
-    filters: FiltrosDashboard,
+    filters: FiltrosPanel,
     administrator: Any,
 ) -> dict[str, Any]:
     """Devuelve el resumen y cantidad de filas antes de exportar."""
-    metrics = ServicioDashboard.obtener_metricas(filters)
+    metrics = ServicioPanel.obtener_metricas(filters)
     rows = construir_consulta_reporte(filters)
     serialized_filters = serializar_filtros(filters)
     resumen = _convertir_json_seguro(metrics['resumen'])
@@ -62,7 +62,7 @@ def previsualizar_reporte(
     }
 
 
-def construir_consulta_reporte(filters: FiltrosDashboard) -> Any:
+def construir_consulta_reporte(filters: FiltrosPanel) -> Any:
     """Construye el queryset filtrado de eventos exportables."""
     eventos = aplicar_filtros_eventos(
         RegistroEventoViaje.objects.select_related(
@@ -90,7 +90,7 @@ class Echo:
 
 
 def exportar_reporte_csv(
-    filters: FiltrosDashboard,
+    filters: FiltrosPanel,
     administrator: Any,
     purpose: str,
 ) -> StreamingHttpResponse:
@@ -137,7 +137,7 @@ def exportar_reporte_csv(
 
 
 def exportar_reporte(
-    filters: FiltrosDashboard,
+    filters: FiltrosPanel,
     administrator: Any,
     purpose: str,
     format_name: str,
@@ -151,7 +151,7 @@ def exportar_reporte(
 
 
 def exportar_reporte_pdf(
-    filters: FiltrosDashboard,
+    filters: FiltrosPanel,
     administrator: Any,
     purpose: str,
 ) -> FileResponse:
@@ -230,7 +230,7 @@ def exportar_reporte_pdf(
     )
 
 
-def serializar_filtros(filters: FiltrosDashboard) -> dict[str, Any]:
+def serializar_filtros(filters: FiltrosPanel) -> dict[str, Any]:
     """Convierte los filtros del dataclass a un diccionario serializable."""
     values = asdict(filters)
     for key, value in values.items():

@@ -6,7 +6,7 @@ from django.db import connection
 from django.test import TestCase
 
 from ..models import RegistroEventoViaje, ReservaViaje, Viaje
-from ..services import FiltrosDashboard, ServicioDashboard
+from ..services import FiltrosPanel, ServicioPanel
 from .datos_panel import (
     FECHA_DIA_1,
     FECHA_DIA_2,
@@ -31,8 +31,8 @@ class PruebasCaracterizacionServicioPanel(TestCase):
         """Fija los valores exactos de obtener_metricas sobre el escenario."""
         # _ocupacion filtra por estado__in=ESTADOS_RESERVA_CONFIRMADOS,
         # excluyendo reservas pendientes, canceladas y rechazadas.
-        metricas = ServicioDashboard.obtener_metricas(
-            FiltrosDashboard(
+        metricas = ServicioPanel.obtener_metricas(
+            FiltrosPanel(
                 fecha_desde=FECHA_DIA_1,
                 fecha_hasta=FECHA_DIA_2,
             )
@@ -110,8 +110,8 @@ class PruebasCaracterizacionServicioPanel(TestCase):
             actor=self.escenario.conductor_concepcion,
             detalles={'minutos_retraso': 12},
         )
-        metricas = ServicioDashboard.obtener_metricas(
-            FiltrosDashboard(
+        metricas = ServicioPanel.obtener_metricas(
+            FiltrosPanel(
                 fecha_desde=FECHA_DIA_1,
                 fecha_hasta=FECHA_DIA_2,
             )
@@ -121,29 +121,29 @@ class PruebasCaracterizacionServicioPanel(TestCase):
 
     def test_filtros_por_sede_rol_y_estado_viaje(self) -> None:
         """Verifica las ramas de filtrado por sede, rol y estado_viaje."""
-        por_temuco = ServicioDashboard.obtener_metricas(
-            FiltrosDashboard(sede='Temuco')
+        por_temuco = ServicioPanel.obtener_metricas(
+            FiltrosPanel(sede='Temuco')
         )['resumen']
         self.assertEqual(por_temuco['viajes_publicados'], 1)
         self.assertEqual(por_temuco['finalizaciones'], 1)
         self.assertEqual(por_temuco['usuarios_activos'], 2)
 
-        por_conductor = ServicioDashboard.obtener_metricas(
-            FiltrosDashboard(rol='conductor', estado_viaje='activo')
+        por_conductor = ServicioPanel.obtener_metricas(
+            FiltrosPanel(rol='conductor', estado_viaje='activo')
         )['resumen']
         self.assertEqual(por_conductor['viajes_publicados'], 2)
         self.assertEqual(por_conductor['reservas'], 2)
 
-        por_pasajero = ServicioDashboard.obtener_metricas(
-            FiltrosDashboard(rol='pasajero', estado_viaje='inactivo')
+        por_pasajero = ServicioPanel.obtener_metricas(
+            FiltrosPanel(rol='pasajero', estado_viaje='inactivo')
         )['resumen']
         self.assertEqual(por_pasajero['reservas'], 5)
 
     def test_validacion_de_filtros_errores_exactos(self) -> None:
         """Cubre todas las excepciones de _validar_filtros."""
         with self.assertRaises(ValueError) as ctx_rol:
-            ServicioDashboard.obtener_metricas(
-                FiltrosDashboard(rol='administrador')
+            ServicioPanel.obtener_metricas(
+                FiltrosPanel(rol='administrador')
             )
         self.assertEqual(
             str(ctx_rol.exception),
@@ -151,8 +151,8 @@ class PruebasCaracterizacionServicioPanel(TestCase):
         )
 
         with self.assertRaises(ValueError) as ctx_estado:
-            ServicioDashboard.obtener_metricas(
-                FiltrosDashboard(estado_viaje='pendiente')
+            ServicioPanel.obtener_metricas(
+                FiltrosPanel(estado_viaje='pendiente')
             )
         self.assertEqual(
             str(ctx_estado.exception),
@@ -160,8 +160,8 @@ class PruebasCaracterizacionServicioPanel(TestCase):
         )
 
         with self.assertRaises(ValueError) as ctx_fechas:
-            ServicioDashboard.obtener_metricas(
-                FiltrosDashboard(
+            ServicioPanel.obtener_metricas(
+                FiltrosPanel(
                     fecha_desde=FECHA_DIA_2,
                     fecha_hasta=FECHA_DIA_1,
                 )
@@ -172,8 +172,8 @@ class PruebasCaracterizacionServicioPanel(TestCase):
         )
 
         with self.assertRaises(NotImplementedError) as ctx_inst:
-            ServicioDashboard.obtener_metricas(
-                FiltrosDashboard(institucion='INACAP')
+            ServicioPanel.obtener_metricas(
+                FiltrosPanel(institucion='INACAP')
             )
         self.assertEqual(
             str(ctx_inst.exception),
@@ -182,8 +182,8 @@ class PruebasCaracterizacionServicioPanel(TestCase):
         )
 
         with self.assertRaises(ValueError) as ctx_tz:
-            ServicioDashboard.obtener_metricas(
-                FiltrosDashboard(zona_horaria='Zona/Inexistente')
+            ServicioPanel.obtener_metricas(
+                FiltrosPanel(zona_horaria='Zona/Inexistente')
             )
         self.assertEqual(
             str(ctx_tz.exception),
@@ -250,13 +250,13 @@ class PruebasCaracterizacionServicioPanel(TestCase):
             estado=ReservaViaje.Estado.RECHAZADO,
         )
 
-        filtros_chillan = FiltrosDashboard(sede='Chillán', rol='pasajero')
+        filtros_chillan = FiltrosPanel(sede='Chillán', rol='pasajero')
         viajes_filtrados = list(
-            ServicioDashboard._viajes_filtrados(filtros_chillan)
+            ServicioPanel._viajes_filtrados(filtros_chillan)
         )
         self.assertEqual(viajes_filtrados, [viaje_mixto])
 
-        ocupacion = ServicioDashboard._ocupacion(
+        ocupacion = ServicioPanel._ocupacion(
             Viaje.objects.filter(id=viaje_mixto.id).values('id')
         )
         self.assertEqual(ocupacion['pasajeros'], 1)

@@ -215,11 +215,11 @@ select.form-select {
 
 </style>
 <body
-    data-url-login="{% url 'InicioDeSesion' %}"
-    data-url-registro="{% url 'RegistrarUsuario' %}"
+    data-url-login="{% url 'login' %}"
+    data-url-registro="{% url 'registrar_usuario' %}"
     data-url-recuperacion="{% url 'solicitar_recuperacion' %}"
-    data-url-inicio-conductor="{% url 'homeConductor' %}"
-    data-url-inicio-pasajero="{% url 'homePasajero' %}">
+    data-url-inicio-conductor="{% url 'inicio_conductor' %}"
+    data-url-inicio-pasajero="{% url 'inicio_pasajero' %}">
     <div class="container-fluid min-vh-100 d-flex flex-column justify-content-center align-items-center p-0" id="panel-incio">
         <div class="row w-100 flex-grow-1 split-container position-relative" style="max-width: 900px;">
             <!-- Panel de inicio de sesión -->

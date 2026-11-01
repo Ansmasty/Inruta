@@ -111,7 +111,7 @@ class PruebasConfiguracionLogging(TestCase):
 
         with self.assertLogs('usuarios', level='WARNING') as registros:
             respuesta = self.client.post(
-                reverse('InicioDeSesion'),
+                reverse('login'),
                 {
                     'tipo_usuario': 'Pasajero',
                     'username': usuario.username,
@@ -119,7 +119,7 @@ class PruebasConfiguracionLogging(TestCase):
                 },
             )
             respuesta_admin = self.client.post(
-                reverse('admin_login'),
+                reverse('administracion_iniciar_sesion'),
                 {
                     'username': usuario.username,
                     'password': contrasena_secreta,

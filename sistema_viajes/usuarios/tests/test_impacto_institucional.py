@@ -10,7 +10,7 @@ from ..models import (
     TrayectoGeografico,
     Viaje,
 )
-from ..services import FiltrosDashboard
+from ..services import FiltrosPanel
 from .datos_panel import (
     FECHA_DIA_1,
     FECHA_DIA_2,
@@ -52,7 +52,7 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
 
         # Filtrando por sede Concepcion-Talcahuano:
         # CO2 = 10.000 + 5.000 + 2.250 = 17.250; pasajeros distintos = 2
-        filtros_conce = FiltrosDashboard(
+        filtros_conce = FiltrosPanel(
             fecha_desde=FECHA_DIA_1,
             fecha_hasta=FECHA_DIA_2,
             sede='Concepción-Talcahuano',
@@ -127,7 +127,7 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
 
         # Con filtrado por terminado_en (D1), viaje_terminado_2 (dia 2)
         # no aparece al filtrar solo por dia 1. Solo figura viaje_terminado_1.
-        filtros_dia_1_conce = FiltrosDashboard(
+        filtros_dia_1_conce = FiltrosPanel(
             fecha_desde=FECHA_DIA_1,
             fecha_hasta=FECHA_DIA_1,
             sede='Concepción-Talcahuano',
@@ -148,7 +148,7 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
             ],
         )
 
-        filtros_dia_2_conce = FiltrosDashboard(
+        filtros_dia_2_conce = FiltrosPanel(
             fecha_desde=FECHA_DIA_2,
             fecha_hasta=FECHA_DIA_2,
             sede='Concepción-Talcahuano',
@@ -178,7 +178,7 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
         self,
     ) -> None:
         """Verifica rutas_mayor_demanda, horarios_punta e indicadores."""
-        filtros = FiltrosDashboard(
+        filtros = FiltrosPanel(
             fecha_desde=FECHA_DIA_1,
             fecha_hasta=FECHA_DIA_2,
             sede='Concepción-Talcahuano',
@@ -295,7 +295,7 @@ class PruebasCaracterizacionImpactoInstitucional(TestCase):
         ):
             crear_reserva(viaje_activo, pasajero, estado=estado)
 
-        filtros_chillan = FiltrosDashboard(
+        filtros_chillan = FiltrosPanel(
             fecha_desde=FECHA_DIA_1,
             fecha_hasta=FECHA_DIA_2,
             sede='Chillán',

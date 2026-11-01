@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!confirmacion.isConfirmed) return;
 
             try {
-                const response = await fetch(`/cancelar_reserva/${VIAJE_ID}/`, {
+                const response = await fetch(`/cancelar-reserva/${VIAJE_ID}/`, {
                     method: 'POST',
                     headers: {
                         'X-CSRFToken': CSRF_TOKEN,

@@ -12,7 +12,7 @@ from usuarios.filtros_eventos import (
     aplicar_filtros_sede_y_fecha,
 )
 from usuarios.models import Alerta, RegistroEventoViaje, ReservaViaje, Viaje
-from usuarios.services import FiltrosDashboard
+from usuarios.services import FiltrosPanel
 from usuarios.tests.datos_panel import (
     FECHA_DIA_1,
     FECHA_DIA_2,
@@ -150,12 +150,12 @@ class PruebasHelpersFiltrosEventos(TestCase):
 
     def test_aplicar_filtros_eventos_combinaciones(self) -> None:
         base = RegistroEventoViaje.objects.all()
-        sin_filtros = aplicar_filtros_eventos(base, FiltrosDashboard())
+        sin_filtros = aplicar_filtros_eventos(base, FiltrosPanel())
         self.assertEqual(sin_filtros.count(), base.count())
 
         por_temuco = aplicar_filtros_eventos(
             base,
-            FiltrosDashboard(
+            FiltrosPanel(
                 fecha_desde=FECHA_DIA_1,
                 fecha_hasta=FECHA_DIA_2,
                 sede='Temuco',
@@ -165,7 +165,7 @@ class PruebasHelpersFiltrosEventos(TestCase):
 
         activos_conductor = aplicar_filtros_eventos(
             base,
-            FiltrosDashboard(estado_viaje='activo', rol='conductor'),
+            FiltrosPanel(estado_viaje='activo', rol='conductor'),
         )
         self.assertTrue(
             all(
@@ -178,7 +178,7 @@ class PruebasHelpersFiltrosEventos(TestCase):
 
         inactivos_pasajero = aplicar_filtros_eventos(
             base,
-            FiltrosDashboard(estado_viaje='inactivo', rol='pasajero'),
+            FiltrosPanel(estado_viaje='inactivo', rol='pasajero'),
         )
         self.assertTrue(
             all(
@@ -198,7 +198,7 @@ class PruebasHelpersFiltrosEventos(TestCase):
 
         con_sede = aplicar_filtros_sede_y_fecha(
             base_viajes,
-            FiltrosDashboard(
+            FiltrosPanel(
                 sede='Temuco',
                 fecha_desde=FECHA_DIA_1,
                 fecha_hasta=FECHA_DIA_2,
@@ -210,4 +210,3 @@ class PruebasHelpersFiltrosEventos(TestCase):
             list(con_sede.distinct()),
             [self.escenario.viaje_terminado_temuco],
         )
-

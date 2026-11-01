@@ -112,16 +112,16 @@ class PruebasJavaScriptModularM3(SimpleTestCase):
     def test_vista_seguimiento_no_expone_patente_real(self) -> None:
         """Verifica que la plantilla de seguimiento no exponga patente real."""
         ruta_plantilla = (
-            self.RUTA_TEMPLATES / 'VistaSeguimientoViajePasajero.html'
+            self.RUTA_TEMPLATES / 'viajes' / 'seguimiento_pasajero.html'
         )
         contenido = ruta_plantilla.read_text(encoding='utf-8')
         self.assertNotIn(
             'data-patente-real',
             contenido,
-            'VistaSeguimientoViajePasajero.html contiene data-patente-real.',
+            'seguimiento_pasajero.html contiene data-patente-real.',
         )
         self.assertNotIn(
             '{{ patente_real }}',
             contenido,
-            'VistaSeguimientoViajePasajero.html contiene {{ patente_real }}.',
+            'seguimiento_pasajero.html contiene {{ patente_real }}.',
         )

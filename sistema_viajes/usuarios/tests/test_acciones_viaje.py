@@ -71,7 +71,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
 
     def test_exito_ajax_combina_datos_extra(self) -> None:
         peticion = self.client.post(
-            reverse('homePasajero'), **CABECERA_AJAX
+            reverse('inicio_pasajero'), **CABECERA_AJAX
         ).wsgi_request
 
         def _accion() -> ResultadoAccionViaje:
@@ -80,7 +80,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
         respuesta = ejecutar_accion_viaje(
             peticion,
             _accion,
-            'homePasajero',
+            'inicio_pasajero',
             excepciones_controladas=(ValidationError,),
         )
         self.assertEqual(respuesta.status_code, 200)
@@ -99,7 +99,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
         self,
     ) -> None:
         self.client.force_login(self.pasajero)
-        peticion = self.client.post(reverse('homePasajero')).wsgi_request
+        peticion = self.client.post(reverse('inicio_pasajero')).wsgi_request
 
         def _accion_success() -> ResultadoAccionViaje:
             return ('Mensaje exito', {}, False)
@@ -125,7 +125,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
         respuesta_warn = ejecutar_accion_viaje(
             peticion,
             _accion_warning,
-            'homePasajero',
+            'inicio_pasajero',
             excepciones_controladas=(ValidationError,),
         )
         self.assertEqual(respuesta_warn.status_code, 302)
@@ -137,12 +137,12 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
 
     def test_extraccion_mensaje_error_simple_y_multiple(self) -> None:
         peticion_ajax = self.client.post(
-            reverse('homePasajero'), **CABECERA_AJAX
+            reverse('inicio_pasajero'), **CABECERA_AJAX
         ).wsgi_request
 
         error_simple = ValidationError('Error unico')
         resp_simple = responder_error_accion_viaje(
-            peticion_ajax, error_simple, 'homePasajero'
+            peticion_ajax, error_simple, 'inicio_pasajero'
         )
         self.assertEqual(resp_simple.status_code, 400)
         self.assertEqual(
@@ -152,7 +152,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
 
         error_multiple = ValidationError(['Error 1', 'Error 2'])
         resp_multiple = responder_error_accion_viaje(
-            peticion_ajax, error_multiple, 'homePasajero'
+            peticion_ajax, error_multiple, 'inicio_pasajero'
         )
         self.assertEqual(resp_multiple.status_code, 400)
         self.assertEqual(
@@ -162,7 +162,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
 
     def test_excepcion_no_controlada_se_propaga(self) -> None:
         peticion = self.client.post(
-            reverse('homePasajero'), **CABECERA_AJAX
+            reverse('inicio_pasajero'), **CABECERA_AJAX
         ).wsgi_request
 
         def _accion_prohibida() -> ResultadoAccionViaje:
@@ -172,7 +172,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
             ejecutar_accion_viaje(
                 peticion,
                 _accion_prohibida,
-                'homePasajero',
+                'inicio_pasajero',
                 excepciones_controladas=(ValidationError,),
             )
 

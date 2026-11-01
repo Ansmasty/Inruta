@@ -7,7 +7,7 @@ from ..views import generar_token_seguro
 
 
 # Setup the test class
-class TestRegistrarViaje(TestCase):
+class PruebasRegistrarViaje(TestCase):
     def setUp(self):
         # Create a test client
         self.client = Client()
@@ -26,7 +26,7 @@ class TestRegistrarViaje(TestCase):
     def test_registrar_viaje_success(self):
         # Simulate a POST request with valid data
         response = self.client.post(
-            reverse('RegistrarViaje'),
+            reverse('registrar_viaje'),
             {
                 'origen': 'Estacionamiento A',
                 'destino': 'Edificio B',
@@ -45,7 +45,7 @@ class TestRegistrarViaje(TestCase):
         # Desconectar usuario para simular falta de conductor
         self.client.logout()
         response = self.client.post(
-            reverse('RegistrarViaje'),
+            reverse('registrar_viaje'),
             {
                 'origen': 'Estacionamiento A',
                 'destino': 'Edificio B',
@@ -99,7 +99,7 @@ class PruebasEliminacionActivarViaje(TestCase):
             username=self.conductor.username,
             password='clave-segura-123',
         )
-        respuesta = self.client.get(reverse('destinoConductor'))
+        respuesta = self.client.get(reverse('destinos_conductor'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, 'input-activar-viaje')
         self.assertNotContains(
@@ -136,21 +136,22 @@ class PruebasRutasHumo(TestCase):
         self,
     ) -> None:
         """GET a /InicioDeSesion/ y /login/ responden 200 con plantilla."""
-        for nombre_ruta in ('InicioDeSesion', 'login'):
+        for nombre_ruta in ('iniciar_sesion', 'login'):
             with self.subTest(ruta=nombre_ruta):
                 respuesta = self.client.get(reverse(nombre_ruta))
                 self.assertEqual(respuesta.status_code, 200)
-                self.assertTemplateUsed(respuesta, 'VistaInicioDeSesion.html')
+                self.assertTemplateUsed(
+                    respuesta, 'cuentas/inicio_sesion.html'
+                )
 
     def test_rutas_publicas_sin_parametros_no_responden_5xx(self) -> None:
         """Las rutas publicas responden 200 o redireccion/405 y nunca 5xx."""
         rutas_publicas_get = (
-            'VistaInicioDeSesion',
-            'InicioDeSesion',
+            'iniciar_sesion',
             'login',
             'registro',
-            'RegistrarUsuario',
-            'admin_login',
+            'registrar_usuario',
+            'administracion_iniciar_sesion',
         )
         for nombre_ruta in rutas_publicas_get:
             with self.subTest(ruta=nombre_ruta):
@@ -169,17 +170,17 @@ class PruebasRutasHumo(TestCase):
     ) -> None:
         """Rutas con login_required redirigen anonimo y dan 200 autenticado."""
         rutas_protegidas = (
-            'homeConductor',
-            'homePasajero',
-            'perfilUsuarioConductor',
-            'perfilUsuarioPasajero',
-            'destinoConductor',
+            'inicio_conductor',
+            'inicio_pasajero',
+            'perfil_conductor',
+            'perfil_pasajero',
+            'destinos_conductor',
             'historial_viajes',
             'ver_alertas',
             'contar_alertas_no_leidas',
-            'RegistrarViaje',
-            'editar_usuario_conductor',
-            'editar_usuario_pasajero',
+            'registrar_viaje',
+            'editar_conductor',
+            'editar_pasajero',
         )
         for nombre_ruta in rutas_protegidas:
             with self.subTest(ruta=nombre_ruta, estado='anonimo'):
@@ -200,16 +201,16 @@ class PruebasRutasHumo(TestCase):
     ) -> None:
         """Rutas solo POST o de administracion nunca devuelven 5xx por GET."""
         rutas_adicionales = (
-            'CambiarContraseña',
-            'EliminarCuenta',
-            'CerrarSesion',
-            'admin_logout',
-            'admin_dashboard',
-            'admin_report_preview',
-            'admin_report_export',
-            'admin_export_history',
-            'admin_ranking',
-            'admin_assign_reward',
+            'cambiar_contrasena',
+            'eliminar_cuenta',
+            'cerrar_sesion',
+            'administracion_cerrar_sesion',
+            'administracion_panel',
+            'administracion_previsualizar_reporte',
+            'administracion_exportar_reporte',
+            'administracion_historial_exportaciones',
+            'administracion_ranking',
+            'administracion_asignar_recompensa',
         )
         for nombre_ruta in rutas_adicionales:
             with self.subTest(ruta=nombre_ruta, estado='anonimo'):
@@ -240,5 +241,5 @@ class PruebasRutasHumo(TestCase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertTemplateUsed(
             respuesta,
-            'VistaRecuperacionContraseña.html',
+            'cuentas/recuperacion_contrasena.html',
         )

@@ -28,13 +28,13 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
     def test_permisos_admin_required_anonimo_y_no_staff(self) -> None:
         """Usuarios anonimos o sin is_staff redirigen a admin_login."""
         rutas_get = (
-            'admin_dashboard',
-            'admin_report_preview',
-            'admin_report_export',
-            'admin_export_history',
-            'admin_ranking',
+            'administracion_panel',
+            'administracion_previsualizar_reporte',
+            'administracion_exportar_reporte',
+            'administracion_historial_exportaciones',
+            'administracion_ranking',
         )
-        url_login_admin = reverse('admin_login')
+        url_login_admin = reverse('administracion_iniciar_sesion')
 
         # 1. Anonimo
         self.client.logout()
@@ -44,7 +44,8 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
                 self.assertEqual(resp.status_code, 302)
                 self.assertIn(url_login_admin, resp.url)
 
-        resp_post_anon = self.client.post(reverse('admin_assign_reward'))
+        url_asignar = reverse('administracion_asignar_recompensa')
+        resp_post_anon = self.client.post(url_asignar)
         self.assertEqual(resp_post_anon.status_code, 302)
         self.assertIn(url_login_admin, resp_post_anon.url)
 
@@ -62,7 +63,7 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
         self,
     ) -> None:
         """Caracteriza admin_login: fallo, no staff, exito y ya logueado."""
-        url = reverse('admin_login')
+        url = reverse('administracion_iniciar_sesion')
         self.client.logout()
 
         # Credenciales invalidas -> 200 con mensaje de error
@@ -98,19 +99,19 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
             },
         )
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('admin_dashboard'))
+        self.assertEqual(resp_ok.url, reverse('administracion_panel'))
 
         # Si ya esta autenticado como staff, GET a admin_login redirige
         resp_ya_auth = self.client.get(url)
         self.assertEqual(resp_ya_auth.status_code, 302)
-        self.assertEqual(resp_ya_auth.url, reverse('admin_dashboard'))
+        self.assertEqual(resp_ya_auth.url, reverse('administracion_panel'))
 
     def test_admin_dashboard_y_preview_exito_y_errores_400(self) -> None:
         """Verifica contexto de dashboard y preview junto con errores 400."""
         iniciar_sesion_cliente(self.client, self.escenario.administrador)
 
         resp_dash = self.client.get(
-            reverse('admin_dashboard'),
+            reverse('administracion_panel'),
             {'fecha_desde': '2026-10-05', 'fecha_hasta': '2026-10-06'},
         )
         self.assertEqual(resp_dash.status_code, 200)
@@ -126,7 +127,7 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
 
         # Fecha invalida devuelve 400 con mensaje exacto
         resp_dash_400 = self.client.get(
-            reverse('admin_dashboard'), {'fecha_desde': 'fecha-mala'}
+            reverse('administracion_panel'), {'fecha_desde': 'fecha-mala'}
         )
         self.assertEqual(resp_dash_400.status_code, 400)
         self.assertEqual(
@@ -135,7 +136,7 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
 
         # admin_report_preview exitoso y con error 400
         resp_prev = self.client.get(
-            reverse('admin_report_preview'),
+            reverse('administracion_previsualizar_reporte'),
             {'fecha_desde': '2026-10-05', 'sede': 'Temuco'},
         )
         self.assertEqual(resp_prev.status_code, 200)
@@ -143,11 +144,13 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
             resp_prev.context['preview']['cantidad_registros'], 3
         )
         self.assertEqual(
-            resp_prev.context['export_url'], reverse('admin_report_export')
+            resp_prev.context['export_url'],
+            reverse('administracion_exportar_reporte')
         )
 
         resp_prev_400 = self.client.get(
-            reverse('admin_report_preview'), {'rol': 'invalido'}
+            reverse('administracion_previsualizar_reporte'),
+            {'rol': 'invalido'}
         )
         self.assertEqual(resp_prev_400.status_code, 400)
         self.assertEqual(
@@ -166,7 +169,7 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
         # 1. Sedes en cache
         self.assertIsNone(cache.get('catalogo_sedes_usuarios'))
         resp = self.client.get(
-            reverse('admin_dashboard'),
+            reverse('administracion_panel'),
             {'sede': 'Temuco'},
         )
         self.assertEqual(resp.status_code, 200)
@@ -174,12 +177,12 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
         self.assertIsNotNone(sedes_cacheadas)
         self.assertIn('Temuco', sedes_cacheadas)
 
-        # 2. Metricas en cache: segunda llamada no ejecuta ServicioDashboard
+        # 2. Metricas en cache: segunda llamada no ejecuta ServicioPanel
         with patch(
-            'usuarios.services.ServicioDashboard.obtener_metricas'
+            'usuarios.services.ServicioPanel.obtener_metricas'
         ) as mock_metricas:
             resp2 = self.client.get(
-                reverse('admin_dashboard'),
+                reverse('administracion_panel'),
                 {'sede': 'Temuco'},
             )
             self.assertEqual(resp2.status_code, 200)
@@ -188,7 +191,7 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
     def test_admin_report_export_y_history(self) -> None:
         """Verifica exportacion, validacion de proposito e historial."""
         iniciar_sesion_cliente(self.client, self.escenario.administrador)
-        url_export = reverse('admin_report_export')
+        url_export = reverse('administracion_exportar_reporte')
 
         # Sin proposito -> 400
         resp_sin_prop = self.client.get(url_export, {'formato': 'csv'})
@@ -214,19 +217,20 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
         self.assertTrue(len(resp_csv.getvalue()) > 0)
 
         # Historial de exportaciones contiene el registro recien creado
-        resp_hist = self.client.get(reverse('admin_export_history'))
+        url_hist = reverse('administracion_historial_exportaciones')
+        resp_hist = self.client.get(url_hist)
         self.assertEqual(resp_hist.status_code, 200)
         self.assertEqual(resp_hist.context['exportaciones'].count(), 1)
 
     def test_admin_ranking_y_admin_assign_reward(self) -> None:
         """Verifica admin_ranking y todas las ramas de admin_assign_reward."""
         iniciar_sesion_cliente(self.client, self.escenario.administrador)
-        resp_rank = self.client.get(reverse('admin_ranking'))
+        resp_rank = self.client.get(reverse('administracion_ranking'))
         self.assertEqual(resp_rank.status_code, 200)
         self.assertEqual(len(resp_rank.context['ranking']), 2)
         self.assertEqual(resp_rank.context['min_evaluaciones'], 3)
 
-        url_assign = reverse('admin_assign_reward')
+        url_assign = reverse('administracion_asignar_recompensa')
         token_conductor = signing.dumps(
             self.escenario.conductor_concepcion.id,
             salt='inruta-ranking-user',
@@ -291,7 +295,7 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
             },
         )
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('admin_ranking'))
+        self.assertEqual(resp_ok.url, reverse('administracion_ranking'))
         otorgamiento = OtorgamientoRecompensa.objects.get(
             recompensa=self.escenario.recompensa_activa,
             usuario=self.escenario.conductor_concepcion,

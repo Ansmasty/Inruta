@@ -117,7 +117,7 @@ class PruebasVistasConsultasYContexto(TestCase):
     def test_home_pasajero_busqueda_reservas_y_estado_vacio(self) -> None:
         """Verifica contexto de homePasajero (activos, q y mi_reserva)."""
         iniciar_sesion_cliente(self.client, self.pasajero2)
-        url = reverse('homePasajero')
+        url = reverse('inicio_pasajero')
 
         # 1. Sin filtro q: devuelve solo viajes con activo=True (4 viajes)
         resp = self.client.get(url)
@@ -162,7 +162,7 @@ class PruebasVistasConsultasYContexto(TestCase):
 
     def test_vista_destinos_con_y_sin_viajes(self) -> None:
         """Verifica contexto de vista_destinos (viajes y nohayviajes)."""
-        url = reverse('destinoConductor')
+        url = reverse('destinos_conductor')
 
         # Conductor con 4 viajes registrados
         iniciar_sesion_cliente(self.client, self.conductor)

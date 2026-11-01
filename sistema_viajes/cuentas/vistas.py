@@ -49,7 +49,7 @@ def _renderizar_vista_inicio_sesion(request: HttpRequest) -> HttpResponse:
     csrf_token = get_token(request)
     return render(
         request,
-        'VistaInicioDeSesion.html',
+        'cuentas/inicio_sesion.html',
         {
             'csrf_token': csrf_token,
             'sedes': SEDES_INSTITUCIONALES,
@@ -65,7 +65,7 @@ def _obtener_usuario_autenticado(request: HttpRequest) -> Usuario:
     return usuario
 
 
-def InicioDeSesion(request: HttpRequest) -> HttpResponse:
+def iniciar_sesion(request: HttpRequest) -> HttpResponse:
     """Autentica a un usuario verificando limites, rol y credenciales."""
     if request.method == 'POST':
         ip_cliente = obtener_ip_cliente(request)
@@ -145,7 +145,7 @@ def InicioDeSesion(request: HttpRequest) -> HttpResponse:
         return _renderizar_vista_inicio_sesion(request)
 
 
-def RegistrarUsuario(request: HttpRequest) -> HttpResponse:
+def registrar_usuario(request: HttpRequest) -> HttpResponse:
     """Registra un nuevo usuario institucional validando datos (D4)."""
     if request.method == 'POST':
         username = request.POST.get('username')
@@ -187,7 +187,7 @@ def RegistrarUsuario(request: HttpRequest) -> HttpResponse:
                 })
             return render(
                 request,
-                'VistaInicioDeSesion.html',
+                'cuentas/inicio_sesion.html',
                 {'error': mensaje_error},
             )
 
@@ -225,7 +225,7 @@ def RegistrarUsuario(request: HttpRequest) -> HttpResponse:
                 )
             return render(
                 request,
-                'VistaInicioDeSesion.html',
+                'cuentas/inicio_sesion.html',
                 {'error': mensaje_error},
             )
 
@@ -237,7 +237,7 @@ def RegistrarUsuario(request: HttpRequest) -> HttpResponse:
                     'para activar la cuenta.'
                 ),
             })
-        return redirect('VistaInicioDeSesion')
+        return redirect('iniciar_sesion')
 
     # Si no es POST, devolvemos vista con datos de formulario
     return _renderizar_vista_inicio_sesion(request)
@@ -258,7 +258,7 @@ def activar_cuenta(request: HttpRequest, token: str) -> HttpResponse:
             }, status=400)
         return render(
             request,
-            'VistaConfirmarActivacion.html',
+            'cuentas/confirmar_activacion.html',
             {'token': token, 'usuario': token_usuario.usuario},
         )
 
@@ -278,7 +278,7 @@ def activar_cuenta(request: HttpRequest, token: str) -> HttpResponse:
             request,
             'Cuenta activada correctamente. Ya puedes iniciar sesión.',
         )
-        return redirect('VistaInicioDeSesion')
+        return redirect('iniciar_sesion')
 
     return JsonResponse(
         {'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO},
@@ -338,7 +338,7 @@ def pagina_no_encontrada(
     return render(request, '404.html', status=404)
 
 
-def RestablecerContraseña(request: HttpRequest, token: str) -> HttpResponse:
+def restablecer_contrasena(request: HttpRequest, token: str) -> HttpResponse:
     token_usuario = obtener_token_valido(token, TokenUsuario.TIPO_RECUPERACION)
     if token_usuario is None:
         return JsonResponse({
@@ -349,7 +349,7 @@ def RestablecerContraseña(request: HttpRequest, token: str) -> HttpResponse:
     if request.method == 'GET':
         return render(
             request,
-            'VistaRecuperacionContraseña.html',
+            'cuentas/recuperacion_contrasena.html',
             {'token': token},
         )
 
@@ -389,15 +389,15 @@ def RestablecerContraseña(request: HttpRequest, token: str) -> HttpResponse:
 
 
 @login_required
-def CerrarSesion(request: HttpRequest) -> HttpResponse:
+def cerrar_sesion(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
         logout(request)
-        return redirect('VistaInicioDeSesion')
-    return redirect('VistaInicioDeSesion')
+        return redirect('iniciar_sesion')
+    return redirect('iniciar_sesion')
 
 
 @login_required
-def EliminarCuenta(request: HttpRequest) -> HttpResponse:
+def eliminar_cuenta(request: HttpRequest) -> HttpResponse:
     """Anonimiza y desactiva la cuenta si no posee viajes activos (D6)."""
     if request.method != 'POST':
         return JsonResponse(
@@ -565,8 +565,8 @@ def editar_usuario_conductor(request: HttpRequest) -> HttpResponse:
     return _editar_perfil_usuario(
         request,
         campos,
-        'perfilUsuarioConductor',
-        'VistaPerfilUsuarioConductor.html',
+        'perfil_conductor',
+        'cuentas/perfil_conductor.html',
     )
 
 
@@ -577,13 +577,13 @@ def editar_usuario_pasajero(request: HttpRequest) -> HttpResponse:
     return _editar_perfil_usuario(
         request,
         campos,
-        'perfilUsuarioPasajero',
-        'VistaPerfilUsuarioPasajero.html',
+        'perfil_pasajero',
+        'cuentas/perfil_pasajero.html',
     )
 
 
 @login_required
-def CambiarContraseña(request: HttpRequest) -> HttpResponse:
+def cambiar_contrasena(request: HttpRequest) -> HttpResponse:
     if request.method != 'POST':
         return JsonResponse(
             {'success': False, 'message': MENSAJE_METODO_NO_PERMITIDO},
@@ -615,10 +615,10 @@ def CambiarContraseña(request: HttpRequest) -> HttpResponse:
 
 
 def registro(request: HttpRequest) -> HttpResponse:
-    return render(request, 'VistaInicioDeSesion.html')
+    return render(request, 'cuentas/inicio_sesion.html')
 
 
-def vista_login(request: HttpRequest) -> HttpResponse:
+def vista_inicio_sesion(request: HttpRequest) -> HttpResponse:
     return _renderizar_vista_inicio_sesion(request)
 
 
@@ -627,7 +627,7 @@ def perfil_usuario_conductor(request: HttpRequest) -> HttpResponse:
     usuario = _obtener_usuario_autenticado(request)
     return render(
         request,
-        'VistaPerfilUsuarioConductor.html',
+        'cuentas/perfil_conductor.html',
         {'usuario': usuario},
     )
 
@@ -637,6 +637,18 @@ def perfil_usuario_pasajero(request: HttpRequest) -> HttpResponse:
     usuario = _obtener_usuario_autenticado(request)
     return render(
         request,
-        'VistaPerfilUsuarioPasajero.html',
+        'cuentas/perfil_pasajero.html',
         {'usuario': usuario},
     )
+
+
+# Alias retrocompatibles
+InicioDeSesion = iniciar_sesion
+RegistrarUsuario = registrar_usuario
+RestablecerContraseña = restablecer_contrasena
+RestablecerContrasea = restablecer_contrasena
+CerrarSesion = cerrar_sesion
+EliminarCuenta = eliminar_cuenta
+CambiarContraseña = cambiar_contrasena
+CambiarContrasea = cambiar_contrasena
+vista_login = vista_inicio_sesion

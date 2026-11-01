@@ -56,7 +56,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         self.assertEqual(resp_post_anon.status_code, 302)
         self.assertEqual(
             resp_post_anon.url,
-            f"{reverse('VistaInicioDeSesion')}?next={url}",
+            f"{reverse('iniciar_sesion')}?next={url}",
         )
 
         iniciar_sesion_cliente(self.client, self.conductor)
@@ -76,7 +76,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         iniciar_sesion_cliente(self.client, self.intruso)
         resp_no_aut = self.client.post(url)
         self.assertEqual(resp_no_aut.status_code, 302)
-        self.assertEqual(resp_no_aut.url, reverse('destinoConductor'))
+        self.assertEqual(resp_no_aut.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_no_aut),
             [('error', 'Solo el conductor del viaje puede iniciarlo.')],
@@ -96,7 +96,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         iniciar_sesion_cliente(self.client, self.conductor)
         resp_ok = self.client.post(url)
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('destinoConductor'))
+        self.assertEqual(resp_ok.url, reverse('destinos_conductor'))
         mensaje_esperado = (
             'Viaje iniciado. Se ha notificado a tus pasajeros que estás '
             'en el punto de encuentro.'
@@ -127,7 +127,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         )
         resp_err = self.client.post(url)
         self.assertEqual(resp_err.status_code, 302)
-        self.assertEqual(resp_err.url, reverse('destinoConductor'))
+        self.assertEqual(resp_err.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_err),
             [
@@ -165,7 +165,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         iniciar_sesion_cliente(self.client, self.intruso)
         resp_no_aut = self.client.post(url)
         self.assertEqual(resp_no_aut.status_code, 302)
-        self.assertEqual(resp_no_aut.url, reverse('destinoConductor'))
+        self.assertEqual(resp_no_aut.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_no_aut),
             [
@@ -192,7 +192,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         iniciar_sesion_cliente(self.client, self.conductor)
         resp_ok = self.client.post(url)
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('destinoConductor'))
+        self.assertEqual(resp_ok.url, reverse('destinos_conductor'))
         mensaje_esperado = (
             '¡En camino! El viaje ahora figura en ruta hacia el destino.'
         )
@@ -222,7 +222,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         )
         resp_err = self.client.post(url)
         self.assertEqual(resp_err.status_code, 302)
-        self.assertEqual(resp_err.url, reverse('destinoConductor'))
+        self.assertEqual(resp_err.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_err),
             [
@@ -260,7 +260,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         iniciar_sesion_cliente(self.client, self.intruso)
         resp_no_aut = self.client.post(url)
         self.assertEqual(resp_no_aut.status_code, 302)
-        self.assertEqual(resp_no_aut.url, reverse('destinoConductor'))
+        self.assertEqual(resp_no_aut.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_no_aut),
             [('error', 'Solo el conductor del viaje puede finalizarlo.')],
@@ -280,7 +280,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         iniciar_sesion_cliente(self.client, self.conductor)
         resp_ok = self.client.post(url)
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('destinoConductor'))
+        self.assertEqual(resp_ok.url, reverse('destinos_conductor'))
         mensaje_esperado = (
             'El viaje ha finalizado con éxito. '
             '¡Gracias por compartir tu ruta!'
@@ -311,7 +311,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         )
         resp_err = self.client.post(url)
         self.assertEqual(resp_err.status_code, 302)
-        self.assertEqual(resp_err.url, reverse('destinoConductor'))
+        self.assertEqual(resp_err.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_err),
             [
@@ -357,7 +357,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         )
         resp_no_aut = self.client.post(url)
         self.assertEqual(resp_no_aut.status_code, 302)
-        self.assertEqual(resp_no_aut.url, reverse('destinoConductor'))
+        self.assertEqual(resp_no_aut.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_no_aut),
             [('error', mensaje_perm)],
@@ -374,7 +374,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         iniciar_sesion_cliente(self.client, self.conductor)
         resp_ok = self.client.post(url)
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('destinoConductor'))
+        self.assertEqual(resp_ok.url, reverse('destinos_conductor'))
         mensaje_ok = (
             f'Se registró la bajada de {self.pasajero.nombre_completo}.'
         )
@@ -405,7 +405,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         )
         resp_err = self.client.post(url)
         self.assertEqual(resp_err.status_code, 302)
-        self.assertEqual(resp_err.url, reverse('destinoConductor'))
+        self.assertEqual(resp_err.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_err),
             [('error', mensaje_err)],
@@ -597,7 +597,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         )
         resp_no_aut = self.client.post(url)
         self.assertEqual(resp_no_aut.status_code, 302)
-        self.assertEqual(resp_no_aut.url, reverse('homePasajero'))
+        self.assertEqual(resp_no_aut.url, reverse('inicio_pasajero'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_no_aut),
             [('error', mensaje_sin_res)],
@@ -621,7 +621,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
 
         resp_ok = self.client.post(url)
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('homePasajero'))
+        self.assertEqual(resp_ok.url, reverse('inicio_pasajero'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_ok),
             [('success', mensaje_ok)],
@@ -669,7 +669,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         mensaje_propio = 'No puedes reservar un cupo en tu propio viaje.'
         resp_propio = self.client.post(url)
         self.assertEqual(resp_propio.status_code, 302)
-        self.assertEqual(resp_propio.url, reverse('homePasajero'))
+        self.assertEqual(resp_propio.url, reverse('inicio_pasajero'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_propio),
             [('error', mensaje_propio)],
@@ -687,7 +687,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         mensaje_ok = '¡Cupo reservado con éxito!'
         resp_ok = self.client.post(url, {'punto_bajada': 'Paradero 1'})
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('homePasajero'))
+        self.assertEqual(resp_ok.url, reverse('inicio_pasajero'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_ok),
             [('success', mensaje_ok)],
@@ -738,7 +738,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         )
         resp_err = self.client.post(url)
         self.assertEqual(resp_err.status_code, 302)
-        self.assertEqual(resp_err.url, reverse('homePasajero'))
+        self.assertEqual(resp_err.url, reverse('inicio_pasajero'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_err),
             [('error', mensaje_sin)],
@@ -761,7 +761,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         mensaje_sin_pen = 'Tu reserva fue cancelada exitosamente.'
         resp_ok = self.client.post(url)
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('homePasajero'))
+        self.assertEqual(resp_ok.url, reverse('inicio_pasajero'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_ok),
             [('success', mensaje_sin_pen)],
@@ -857,7 +857,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         mensaje_perm = 'Solo el conductor puede cancelar este viaje.'
         resp_no_aut = self.client.post(url)
         self.assertEqual(resp_no_aut.status_code, 302)
-        self.assertEqual(resp_no_aut.url, reverse('destinoConductor'))
+        self.assertEqual(resp_no_aut.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_no_aut),
             [('error', mensaje_perm)],
@@ -878,7 +878,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
         )
         resp_ok = self.client.post(url, {'motivo': 'Lluvia'})
         self.assertEqual(resp_ok.status_code, 302)
-        self.assertEqual(resp_ok.url, reverse('destinoConductor'))
+        self.assertEqual(resp_ok.url, reverse('destinos_conductor'))
         self.assertEqual(
             extraer_mensajes_respuesta(resp_ok),
             [('success', mensaje_base)],

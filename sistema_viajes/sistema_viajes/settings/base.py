@@ -151,7 +151,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # AUTENTICACION
 # -----------------------------------------------------------------------------
 AUTH_USER_MODEL = 'usuarios.Usuario'
-LOGIN_URL = 'VistaInicioDeSesion'
+LOGIN_URL = 'iniciar_sesion'
 
 
 # -----------------------------------------------------------------------------

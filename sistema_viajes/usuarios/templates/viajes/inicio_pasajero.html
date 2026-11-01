@@ -53,9 +53,9 @@
     </style>
 </head>
 <body
-    data-url-cambiar-contrasena="{% url 'CambiarContraseña' %}"
-    data-url-eliminar-cuenta="{% url 'EliminarCuenta' %}"
-    data-url-inicio-sesion="{% url 'VistaInicioDeSesion' %}"
+    data-url-cambiar-contrasena="{% url 'cambiar_contrasena' %}"
+    data-url-eliminar-cuenta="{% url 'eliminar_cuenta' %}"
+    data-url-inicio-sesion="{% url 'iniciar_sesion' %}"
     data-url-alertas="{% url 'ver_alertas' %}"
     data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}">
     <div class="container-fluid min-vh-100 p-0">
@@ -64,7 +64,7 @@
             <button class="btn btn-outline-light me-2" id="menu-toggle" title="Menú Usuario" data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
                 <i class='bx bx-menu'></i>
             </button>
-            <form class="d-flex align-items-center flex-grow-1 mx-3" method="GET" action="{% url 'homePasajero' %}">
+            <form class="d-flex align-items-center flex-grow-1 mx-3" method="GET" action="{% url 'inicio_pasajero' %}">
                 <input class="form-control me-2" type="text" name="q" placeholder="Buscar viajes..." id="search">
                 <button class="btn btn-outline-secondary bg-light" type="reset" id="boton-reset"><i class='bx bx-x'></i></button>
                 <button class="btn btn-primary ms-2" type="submit">Buscar</button>
@@ -85,7 +85,7 @@
                     <div class="alertas-loading">No tienes notificaciones</div>
                 </div>
             </div>
-            <a href="{% url 'perfilUsuarioPasajero' %}" class="d-inline-block ms-2" title="Ver Perfil">
+            <a href="{% url 'perfil_pasajero' %}" class="d-inline-block ms-2" title="Ver Perfil">
                 <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil"
                 class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
             </a>
@@ -99,7 +99,7 @@
             </div>
             <div class="offcanvas-body p-0">
                 <div class="list-group list-group-flush">
-                    <a class="list-group-item list-group-item-action" href="{% url 'perfilUsuarioPasajero' %}"><i class='bx bxs-user me-2'></i>Perfil</a>
+                    <a class="list-group-item list-group-item-action" href="{% url 'perfil_pasajero' %}"><i class='bx bxs-user me-2'></i>Perfil</a>
                     <a href="{% url 'historial_viajes' %}" class="list-group-item list-group-item-action"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion"><i class='bx bxs-cog me-2'></i>Configuración</a>
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-acc"><i class='bx bxs-low-vision me-2'></i>Accesibilidad</a>

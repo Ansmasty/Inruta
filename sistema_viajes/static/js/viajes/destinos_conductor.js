@@ -11,7 +11,7 @@ export function inicializarDestinosConductor() {
             const viajeId = this.getAttribute('data-viaje-id') || '';
             const urlDestino = (
                 this.dataset.urlEliminar
-                || (viajeId ? `/eliminar_viaje/${viajeId}/` : '')
+                || (viajeId ? `/eliminar-viaje/${viajeId}/` : '')
             );
 
             if (!urlDestino) {
@@ -44,7 +44,7 @@ export function inicializarDestinosConductor() {
             const viajeId = this.getAttribute('data-viaje-id') || '';
             const urlModificar = (
                 this.dataset.urlModificar
-                || (viajeId ? `/modificar_viaje/${viajeId}/` : '')
+                || (viajeId ? `/modificar-viaje/${viajeId}/` : '')
             );
             if (urlModificar) {
                 window.location.href = urlModificar;

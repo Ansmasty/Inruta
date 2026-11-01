@@ -50,7 +50,7 @@ class PruebasRendimientoConsultasA6(TestCase):
             username=self.pasajero.username,
             password='clave-segura-123',
         )
-        respuesta = self.client.get(reverse('homePasajero'))
+        respuesta = self.client.get(reverse('inicio_pasajero'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotIn('usuarios', respuesta.context)
 
@@ -84,7 +84,7 @@ class PruebasRendimientoConsultasA6(TestCase):
             )
 
         with CaptureQueriesContext(connection) as consultas_3:
-            respuesta_3 = self.client.get(reverse('homePasajero'))
+            respuesta_3 = self.client.get(reverse('inicio_pasajero'))
         self.assertEqual(respuesta_3.status_code, 200)
 
         for indice in range(3, 12):
@@ -105,7 +105,7 @@ class PruebasRendimientoConsultasA6(TestCase):
             )
 
         with CaptureQueriesContext(connection) as consultas_12:
-            respuesta_12 = self.client.get(reverse('homePasajero'))
+            respuesta_12 = self.client.get(reverse('inicio_pasajero'))
         self.assertEqual(respuesta_12.status_code, 200)
 
         self.assertEqual(len(consultas_3), len(consultas_12))
@@ -224,7 +224,7 @@ class PruebasRendimientoConsultasA6(TestCase):
             password='clave-segura-123',
         )
         respuesta = self.client.post(
-            reverse('RegistrarViaje'),
+            reverse('registrar_viaje'),
             {
                 'origen': 'Estacionamiento Principal',
                 'destino': 'Hualpen',

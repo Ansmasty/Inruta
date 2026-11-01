@@ -100,15 +100,15 @@ function configurarFormularioLogin() {
     const urlLogin = (
         document.body.dataset.urlLogin
         || formLogin.action
-        || '/InicioDeSesion/'
+        || '/iniciar-sesion/'
     );
     const urlConductor = (
         document.body.dataset.urlInicioConductor
-        || '/homeConductor/'
+        || '/inicio-conductor/'
     );
     const urlPasajero = (
         document.body.dataset.urlInicioPasajero
-        || '/homePasajero/'
+        || '/inicio-pasajero/'
     );
 
     formLogin.addEventListener('submit', async function(evento) {

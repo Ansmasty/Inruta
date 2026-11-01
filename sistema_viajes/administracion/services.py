@@ -21,8 +21,8 @@ ESTADOS_RESERVA_CONFIRMADOS: tuple[str, ...] = (
 
 
 @dataclass(frozen=True)
-class FiltrosDashboard:
-    """Criterios permitidos para consultar el dashboard administrativo."""
+class FiltrosPanel:
+    """Criterios permitidos para consultar el panel administrativo."""
 
     fecha_desde: date | None = None
     fecha_hasta: date | None = None
@@ -33,7 +33,10 @@ class FiltrosDashboard:
     zona_horaria: str = settings.TIME_ZONE
 
 
-class ServicioDashboard:
+FiltrosDashboard = FiltrosPanel
+
+
+class ServicioPanel:
     """Construye metricas administrativas con agregaciones de Django."""
 
     ROLES = {'conductor', 'pasajero'}
@@ -41,10 +44,10 @@ class ServicioDashboard:
 
     @classmethod
     def obtener_metricas(
-        cls, filtros: FiltrosDashboard | None = None
+        cls, filtros: FiltrosPanel | None = None
     ) -> dict[str, Any]:
         """Devuelve resumen y serie temporal para los filtros recibidos."""
-        filtros = filtros or FiltrosDashboard()
+        filtros = filtros or FiltrosPanel()
         cls._validar_filtros(filtros)
 
         eventos = cls._eventos_filtrados(filtros)
@@ -65,7 +68,7 @@ class ServicioDashboard:
         }
 
     @classmethod
-    def _validar_filtros(cls, filtros: FiltrosDashboard) -> None:
+    def _validar_filtros(cls, filtros: FiltrosPanel) -> None:
         if filtros.rol is not None and filtros.rol not in cls.ROLES:
             raise ValueError('El rol debe ser conductor o pasajero.')
         if (
@@ -94,13 +97,13 @@ class ServicioDashboard:
             raise ValueError('La zona horaria no es valida.') from error
 
     @classmethod
-    def _eventos_filtrados(cls, filtros: FiltrosDashboard) -> Any:
+    def _eventos_filtrados(cls, filtros: FiltrosPanel) -> Any:
         return aplicar_filtros_eventos(
             RegistroEventoViaje.objects.all(), filtros
         )
 
     @classmethod
-    def _viajes_filtrados(cls, filtros: FiltrosDashboard) -> Any:
+    def _viajes_filtrados(cls, filtros: FiltrosPanel) -> Any:
         viajes = Viaje.objects.all()
 
         if filtros.sede:
@@ -253,3 +256,6 @@ class ServicioDashboard:
             )
             .order_by('fecha_periodo')
         )
+
+
+ServicioDashboard = ServicioPanel

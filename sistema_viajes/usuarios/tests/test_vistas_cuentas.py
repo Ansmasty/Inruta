@@ -55,7 +55,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
 
     def test_inicio_de_sesion_get_y_ramas_post(self) -> None:
         """Caracteriza InicioDeSesion: enumeracion de usuarios y estados."""
-        url = reverse('InicioDeSesion')
+        url = reverse('login')
         resp_get = self.client.get(url)
         self.assertEqual(resp_get.status_code, 200)
         self.assertIn('sedes', resp_get.context)
@@ -176,7 +176,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self,
     ) -> None:
         """Verifica RegistrarViaje con cupos y hora validadas (D7/C4)."""
-        url = reverse('RegistrarViaje')
+        url = reverse('registrar_viaje')
         iniciar_sesion_cliente(self.client, self.conductor)
 
         # Cupos fuera de rango (<1 o >8) devuelve 400 con error en contexto
@@ -390,7 +390,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             },
         )
         self.assertEqual(resp_post.status_code, 302)
-        self.assertEqual(resp_post.url, reverse('destinoConductor'))
+        self.assertEqual(resp_post.url, reverse('destinos_conductor'))
         viaje.refresh_from_db()
         self.assertEqual(viaje.origen, 'Origen Modificado')
         self.assertEqual(viaje.destino, 'Destino Modificado')
@@ -433,7 +433,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
 
     def test_registrar_usuario_validaciones_correo_y_exito(self) -> None:
         """Caracteriza RegistrarUsuario (normal y AJAX) y mail.outbox."""
-        url = reverse('RegistrarUsuario')
+        url = reverse('registrar_usuario')
         datos_base = {
             'username': 'nuevo_estudiante',
             'nombre_completo': 'Nuevo Estudiante',
@@ -534,7 +534,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         mail.outbox.clear()
         resp_ok_norm = self.client.post(url, datos_base)
         self.assertEqual(resp_ok_norm.status_code, 302)
-        self.assertEqual(resp_ok_norm.url, reverse('VistaInicioDeSesion'))
+        self.assertEqual(resp_ok_norm.url, reverse('iniciar_sesion'))
         usuario_creado = Usuario.objects.get(username='nuevo_estudiante')
         self.assertFalse(usuario_creado.is_active)
         self.assertEqual(len(mail.outbox), 1)
@@ -561,7 +561,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         # 2. GET con token valido renderiza confirmacion sin activar (D5)
         resp_get = self.client.get(url)
         self.assertEqual(resp_get.status_code, 200)
-        self.assertTemplateUsed(resp_get, 'VistaConfirmarActivacion.html')
+        self.assertTemplateUsed(resp_get, 'cuentas/confirmar_activacion.html')
         self.assertEqual(resp_get.context['token'], token_plano)
         usuario_inactivo.refresh_from_db()
         self.assertFalse(usuario_inactivo.is_active)
@@ -569,7 +569,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         # 3. POST con token valido activa la cuenta y redirige con mensaje
         resp_post = self.client.post(url, follow=True)
         self.assertEqual(resp_post.status_code, 200)
-        self.assertRedirects(resp_post, reverse('VistaInicioDeSesion'))
+        self.assertRedirects(resp_post, reverse('iniciar_sesion'))
         mensajes = [m.message for m in resp_post.context['messages']]
         self.assertIn(
             'Cuenta activada correctamente. Ya puedes iniciar sesión.',
@@ -627,7 +627,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
 
         # CambiarContraseña por GET da 405; por POST envia correo
         iniciar_sesion_cliente(self.client, self.pasajero)
-        url_cambiar = reverse('CambiarContraseña')
+        url_cambiar = reverse('cambiar_contrasena')
         self.assertEqual(self.client.get(url_cambiar).status_code, 405)
 
         mail.outbox.clear()
@@ -733,7 +733,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
     ) -> None:
         """Verifica edicion de perfiles, GET con usuario y 400 por colision."""
         iniciar_sesion_cliente(self.client, self.conductor)
-        url_cond = reverse('editar_usuario_conductor')
+        url_cond = reverse('editar_conductor')
 
         # GET renderiza plantilla con usuario en contexto (D8)
         resp_get_cond = self.client.get(url_cond)
@@ -752,13 +752,13 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             },
         )
         self.assertEqual(resp_cond.status_code, 302)
-        self.assertEqual(resp_cond.url, reverse('perfilUsuarioConductor'))
+        self.assertEqual(resp_cond.url, reverse('perfil_conductor'))
         self.conductor.refresh_from_db()
         self.assertEqual(self.conductor.username, 'conductor_renombrado')
         self.assertEqual(self.conductor.patente, 'ZZZZ99')
 
         iniciar_sesion_cliente(self.client, self.pasajero)
-        url_pas = reverse('editar_usuario_pasajero')
+        url_pas = reverse('editar_pasajero')
 
         # GET renderiza plantilla de pasajero con usuario en contexto
         resp_get_pas = self.client.get(url_pas)
@@ -775,7 +775,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             },
         )
         self.assertEqual(resp_pas.status_code, 302)
-        self.assertEqual(resp_pas.url, reverse('perfilUsuarioPasajero'))
+        self.assertEqual(resp_pas.url, reverse('perfil_pasajero'))
         self.pasajero.refresh_from_db()
         self.assertEqual(self.pasajero.username, 'pasajero_renombrado')
 
@@ -836,7 +836,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
             tipo_evento=RegistroEventoViaje.EVENTO_CREACION,
         )
 
-        url = reverse('EliminarCuenta')
+        url = reverse('eliminar_cuenta')
         iniciar_sesion_cliente(self.client, conductor_borrar)
 
         # 1. GET devuelve 405
@@ -1012,7 +1012,7 @@ class PruebasSeguridadAutenticacionFase1(TestCase):
 
     def test_timing_attacks_mitigacion_hash_ficticio(self) -> None:
         """Verifica que check_password use HASH_FICTICIO si no hay usuario."""
-        url = reverse('InicioDeSesion')
+        url = reverse('login')
         with patch(
             'cuentas.vistas.check_password', wraps=check_password
         ) as mock_check:
@@ -1035,7 +1035,7 @@ class PruebasSeguridadAutenticacionFase1(TestCase):
 
     def test_limite_tasa_inicio_sesion_usuario_e_ip(self) -> None:
         """Verifica 429 al superar 5 intentos por usuario o 30 por IP."""
-        url = reverse('InicioDeSesion')
+        url = reverse('login')
 
         # 5 intentos fallidos para el mismo usuario
         for i in range(5):
@@ -1093,7 +1093,7 @@ class PruebasSeguridadAutenticacionFase1(TestCase):
 
     def test_limite_tasa_admin_login(self) -> None:
         """Verifica 429 al superar intentos fallidos en login admin."""
-        url = reverse('admin_login')
+        url = reverse('administracion_iniciar_sesion')
 
         for _ in range(5):
             resp = self.client.post(
@@ -1139,7 +1139,7 @@ class PruebasSeguridadAutenticacionFase1(TestCase):
 
     def test_tipo_usuario_tolerancia_espacios_y_capitalizacion(self) -> None:
         """Verifica normalizacion .strip().lower() preservando respuesta."""
-        url = reverse('InicioDeSesion')
+        url = reverse('login')
         casos = [
             ('conductor', 'Conductor'),
             (' Conductor ', 'Conductor'),
@@ -1163,7 +1163,7 @@ class PruebasSeguridadAutenticacionFase1(TestCase):
 
     def test_inactividad_solo_tras_contrasena_correcta(self) -> None:
         """Comprueba inactividad (403) solo si la contrasena es correcta."""
-        url = reverse('InicioDeSesion')
+        url = reverse('login')
         inactivo = crear_usuario(
             username='usuario_inactivo_d1',
             is_active=False,
@@ -1204,7 +1204,7 @@ class PruebasSeguridadAutenticacionFase1(TestCase):
 
     def test_registro_auditoria_logs_sin_texto_recibido(self) -> None:
         """Verifica que los logs incluyan usuario_existe sin texto recibido."""
-        url = reverse('InicioDeSesion')
+        url = reverse('login')
         texto_sensible = 'usuario_sensible_xyz'
 
         with self.assertLogs('usuarios', level='WARNING') as cm:
@@ -1263,7 +1263,7 @@ class PruebasSeguridadCuentasFase2(TestCase):
             viaje, self.pasajero, estado=ReservaViaje.Estado.RESERVADO
         )
         iniciar_sesion_cliente(self.client, self.pasajero)
-        url = reverse('EliminarCuenta')
+        url = reverse('eliminar_cuenta')
 
         resp = self.client.post(
             url, {'password': CLAVE_PRUEBA_POR_DEFECTO}
@@ -1282,7 +1282,7 @@ class PruebasSeguridadCuentasFase2(TestCase):
     def test_editar_usuario_render_recarga_usuario_limpio_de_bd(self) -> None:
         """Verifica que el error 400 recargue usuario limpio de BD (D8)."""
         iniciar_sesion_cliente(self.client, self.pasajero)
-        url = reverse('editar_usuario_pasajero')
+        url = reverse('editar_pasajero')
 
         resp = self.client.post(
             url,
@@ -1319,7 +1319,7 @@ class PruebasSeguridadCuentasFase2(TestCase):
     def test_editar_usuario_validador_username_invalido(self) -> None:
         """Rechaza caracteres invalidos en username con 400 (D8)."""
         iniciar_sesion_cliente(self.client, self.pasajero)
-        url = reverse('editar_usuario_pasajero')
+        url = reverse('editar_pasajero')
 
         resp = self.client.post(
             url,

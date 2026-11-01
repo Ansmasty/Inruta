@@ -6,7 +6,7 @@ from django.urls import reverse
 from ..validators import validar_nombre_completo
 
 
-class TestNavbarAdministracion(TestCase):
+class PruebasNavbarAdministracion(TestCase):
     def setUp(self):
         self.staff = get_user_model().objects.create_user(
             username='admin1',
@@ -20,25 +20,27 @@ class TestNavbarAdministracion(TestCase):
 
     def test_navbar_enlaza_todas_las_vistas_admin(self):
         self.client.login(username='admin1', password='clave-segura-123')
-        html = self.client.get(reverse('admin_dashboard')).content.decode()
+        url_panel = reverse('administracion_panel')
+        html = self.client.get(url_panel).content.decode()
         for nombre in (
-            'admin_dashboard',
-            'admin_report_preview',
-            'admin_export_history',
-            'admin_ranking',
+            'administracion_panel',
+            'administracion_previsualizar_reporte',
+            'administracion_historial_exportaciones',
+            'administracion_ranking',
         ):
             assert reverse(nombre) in html
         assert 'aria-current="page"' in html
 
     def test_navbar_no_aparece_sin_sesion_staff(self):
-        html = self.client.get(reverse('admin_login')).content.decode()
+        url_login = reverse('administracion_iniciar_sesion')
+        html = self.client.get(url_login).content.decode()
         assert 'admin-nav-list' not in html
 
     def test_logout_admin_redirige_al_login_admin(self):
         self.client.login(username='admin1', password='clave-segura-123')
-        respuesta = self.client.post(reverse('admin_logout'))
+        respuesta = self.client.post(reverse('administracion_cerrar_sesion'))
         assert respuesta.status_code == 302
-        assert respuesta.url == reverse('admin_login')
+        assert respuesta.url == reverse('administracion_iniciar_sesion')
 
 
 class PruebasValidacionNombreCompleto(TestCase):
@@ -56,7 +58,7 @@ class PruebasValidacionNombreCompleto(TestCase):
             'sede': 'Concepcion',
         }
         respuesta = self.client.post(
-            reverse('RegistrarUsuario'),
+            reverse('registrar_usuario'),
             data=datos,
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
@@ -78,7 +80,7 @@ class PruebasValidacionNombreCompleto(TestCase):
             'sede': 'Concepcion',
         }
         respuesta = self.client.post(
-            reverse('RegistrarUsuario'),
+            reverse('registrar_usuario'),
             data=datos,
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
@@ -137,9 +139,9 @@ class PruebasCerrarSesion(TestCase):
             username=self.usuario.username,
             password='clave-segura-123',
         )
-        respuesta = self.client.post(reverse('CerrarSesion'))
+        respuesta = self.client.post(reverse('cerrar_sesion'))
         self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(respuesta.url, reverse('VistaInicioDeSesion'))
+        self.assertEqual(respuesta.url, reverse('iniciar_sesion'))
         self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_get_autenticado_redirige_sin_cerrar_sesion(self) -> None:
@@ -148,9 +150,9 @@ class PruebasCerrarSesion(TestCase):
             username=self.usuario.username,
             password='clave-segura-123',
         )
-        respuesta = self.client.get(reverse('CerrarSesion'))
+        respuesta = self.client.get(reverse('cerrar_sesion'))
         self.assertEqual(respuesta.status_code, 302)
-        self.assertEqual(respuesta.url, reverse('VistaInicioDeSesion'))
+        self.assertEqual(respuesta.url, reverse('iniciar_sesion'))
         self.assertEqual(
             self.client.session.get('_auth_user_id'),
             str(self.usuario.pk),
@@ -158,7 +160,7 @@ class PruebasCerrarSesion(TestCase):
 
     def test_get_anonimo_redirige_a_login(self) -> None:
         """GET anonimo a CerrarSesion redirige a la ruta de login."""
-        respuesta = self.client.get(reverse('CerrarSesion'))
+        respuesta = self.client.get(reverse('cerrar_sesion'))
         self.assertEqual(respuesta.status_code, 302)
-        self.assertIn(reverse('VistaInicioDeSesion'), respuesta.url)
+        self.assertIn(reverse('iniciar_sesion'), respuesta.url)
         self.assertIn('next=', respuesta.url)
