@@ -14,16 +14,28 @@ import { abrirModalBootstrap } from '../navegacion/menu_desplegable.js';
 
 /**
  * Muestra alertas con SweetAlert2 si esta disponible o alert de respaldo.
- * @param {OpcionesAlerta} opciones - Parametros de visualizacion de alerta.
+ * @param {OpcionesAlerta|string} opciones - Parametros de visualizacion o icono.
+ * @param {string} [titulo] - Titulo de la alerta si se pasa posicional.
+ * @param {string} [texto] - Cuerpo textual de la alerta si se pasa posicional.
  * @returns {Promise<any>}
  */
-function mostrarAlerta(opciones) {
+function mostrarAlerta(opciones, titulo, texto) {
+    /** @type {OpcionesAlerta} */
+    const config = typeof opciones === 'string'
+        ? {
+            icon: /** @type {'success'|'error'|'warning'|'info'|'question'} */ (opciones),
+            title: titulo || '',
+            text: texto || '',
+            confirmButtonText: 'OK'
+        }
+        : opciones;
+
     // @ts-ignore
     if (window.Swal && typeof window.Swal.fire === 'function') {
         // @ts-ignore
-        return window.Swal.fire(opciones);
+        return window.Swal.fire(config);
     }
-    window.alert(opciones.text || opciones.title || '');
+    window.alert(config.text || config.title || '');
     return Promise.resolve();
 }
 
@@ -117,39 +129,46 @@ function configurarFormularioLogin() {
 
         try {
             const respuesta = await peticionPost(urlLogin, formData);
-            if (!respuesta.ok) {
-                throw new Error('Error de red en inicio de sesión');
+            /** @type {any} */
+            let datos;
+            try {
+                datos = await respuesta.json();
+            } catch (err) {
+                await mostrarAlerta(
+                    'error',
+                    'Error del servidor',
+                    'Ocurrió un error inesperado en el servidor.'
+                );
+                return;
             }
-            const datos = await respuesta.json();
 
-            if (datos.success) {
-                await mostrarAlerta({
-                    title: 'Éxito',
-                    text: 'Inicio de sesión exitoso, ahora serás redirigido a la pagina principal',
-                    icon: 'success',
-                    confirmButtonText: 'OK'
-                });
-
-                if (datos.tipo_usuario === 'Conductor') {
-                    window.location.href = urlConductor;
-                } else if (datos.tipo_usuario === 'Pasajero') {
-                    window.location.href = urlPasajero;
-                }
-            } else {
-                await mostrarAlerta({
-                    title: 'Ocurrio un Error',
-                    text: `${datos.message}, intentalo nuevamente.`,
-                    icon: 'error',
-                    confirmButtonText: 'OK'
-                });
+            if (!respuesta.ok || !datos.success) {
+                await mostrarAlerta(
+                    'error',
+                    'Error',
+                    datos.message || 'Error en la petición.'
+                );
+                return;
             }
-        } catch {
+
             await mostrarAlerta({
-                title: 'Error',
-                text: 'Ups! ocurrió un error, intentalo nuevamente.',
-                icon: 'error',
+                title: 'Éxito',
+                text: 'Inicio de sesión exitoso, ahora serás redirigido a la pagina principal',
+                icon: 'success',
                 confirmButtonText: 'OK'
             });
+
+            if (datos.tipo_usuario === 'Conductor') {
+                window.location.href = urlConductor;
+            } else if (datos.tipo_usuario === 'Pasajero') {
+                window.location.href = urlPasajero;
+            }
+        } catch {
+            await mostrarAlerta(
+                'error',
+                'Error',
+                'Ups! ocurrió un error, intentalo nuevamente.'
+            );
         }
     });
 }
@@ -187,21 +206,40 @@ function configurarRecuperacionContrasena() {
 
         try {
             const respuesta = await peticionPost(urlRecuperacion, formData);
-            const datos = await respuesta.json();
+            /** @type {any} */
+            let datos;
+            try {
+                datos = await respuesta.json();
+            } catch (err) {
+                await mostrarAlerta(
+                    'error',
+                    'Error del servidor',
+                    'Ocurrió un error inesperado en el servidor.'
+                );
+                return;
+            }
+
+            if (!respuesta.ok || !datos.success) {
+                await mostrarAlerta(
+                    'error',
+                    'No fue posible continuar',
+                    datos.message || 'Error en la petición.'
+                );
+                return;
+            }
 
             await mostrarAlerta({
-                title: datos.success ? 'Solicitud enviada' : 'No fue posible continuar',
+                title: 'Solicitud enviada',
                 text: datos.message,
-                icon: datos.success ? 'success' : 'error',
+                icon: 'success',
                 confirmButtonText: 'OK'
             });
         } catch {
-            await mostrarAlerta({
-                title: 'Error',
-                text: 'No se pudo procesar la solicitud.',
-                icon: 'error',
-                confirmButtonText: 'OK'
-            });
+            await mostrarAlerta(
+                'error',
+                'Error',
+                'No se pudo procesar la solicitud.'
+            );
         }
     });
 }

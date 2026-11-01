@@ -1062,6 +1062,11 @@ class PruebasSeguridadAutenticacionFase1(TestCase):
         )
         self.assertEqual(resp_bloqueado.status_code, 429)
         self.assertFalse(resp_bloqueado.json()['success'])
+        self.assertEqual(
+            resp_bloqueado.json()['message'],
+            'Has superado el límite de intentos. '
+            'Tu cuenta está bloqueada temporalmente por 15 minutos.',
+        )
 
         cache.clear()
 

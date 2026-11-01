@@ -92,12 +92,18 @@ def iniciar_sesion(request: HttpRequest) -> HttpResponse:
             }, status=400)
 
         if supera_limite('login', ip_cliente, username):
+            mensaje_bloqueo = (
+                'Has superado el límite de intentos. '
+                'Tu cuenta está bloqueada temporalmente por 15 minutos.'
+            )
+            if es_peticion_ajax(request):
+                return JsonResponse({
+                    'success': False,
+                    'message': mensaje_bloqueo,
+                }, status=429)
             return JsonResponse({
                 'success': False,
-                'message': (
-                    'Demasiados intentos de inicio de sesión. '
-                    'Por favor, inténtalo de nuevo más tarde.'
-                ),
+                'message': mensaje_bloqueo,
             }, status=429)
 
         usuario = Usuario.objects.filter(username=username).first()

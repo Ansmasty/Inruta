@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Controlador para el registro institucional de usuarios.
  */
@@ -44,12 +45,15 @@ function configurarFormularioRegistro() {
 
         try {
             const respuesta = await peticionPost(urlRegistro, formData);
-            if (!respuesta.ok) {
-                throw new Error(`Error HTTP ${respuesta.status}`);
+            /** @type {any} */
+            let datos = null;
+            try {
+                datos = await respuesta.json();
+            } catch {
+                datos = null;
             }
-            const datos = await respuesta.json();
 
-            if (datos.success) {
+            if (respuesta.ok && datos && datos.success) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 await mostrarAlerta({
                     title: '¡Registro exitoso!',
@@ -81,17 +85,20 @@ function configurarFormularioRegistro() {
                     }
                 }
             } else {
+                const mensaje = (datos && datos.message)
+                    ? datos.message
+                    : 'Ocurrió un error en el registro.';
                 await mostrarAlerta({
                     title: 'Error',
-                    text: datos.message || 'Ocurrió un error en el registro.',
+                    text: mensaje,
                     icon: 'error',
                     confirmButtonText: 'OK'
                 });
             }
-        } catch (error) {
+        } catch {
             await mostrarAlerta({
                 title: 'Error de conexión',
-                text: `No se pudo completar el registro. Detalles: ${error.message}`,
+                text: 'No se pudo completar el registro. Inténtalo nuevamente.',
                 icon: 'error',
                 confirmButtonText: 'OK'
             });
