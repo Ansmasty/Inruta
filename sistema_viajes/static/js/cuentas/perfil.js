@@ -1,6 +1,7 @@
+// @ts-check
 /**
- * Gestion unificada de perfil: cambio de contrasena, eliminacion de cuenta
- * y actualizacion visual de avatar.
+ * Gestion unificada de perfil: cambio de contrasena, eliminacion de cuenta,
+ * edicion de datos personales y actualizacion visual de avatar.
  */
 import { peticionPost } from '../nucleo/http.js';
 
@@ -145,12 +146,95 @@ function configurarAvatarPerfil() {
 }
 
 /**
+ * Configura la edicion del perfil institucional con envio AJAX y retroalimentacion.
+ */
+function configurarFormularioEdicionPerfil() {
+    /** @type {HTMLFormElement | null} */
+    const formPerfil = (
+        /** @type {HTMLFormElement | null} */ (
+            document.getElementById('form-editar-perfil')
+        ) ||
+        /** @type {HTMLFormElement | null} */ (
+            document.getElementById('form-registro')
+        )
+    );
+    if (!formPerfil) {
+        return;
+    }
+
+    let urlEdicion = (
+        formPerfil.getAttribute('action')
+        || document.body.dataset.urlEditar
+        || (window.location.pathname.includes('conductor')
+            ? '/editar-conductor/'
+            : '/editar-pasajero/')
+    );
+    if (urlEdicion.includes('/editar_usuario_conductor/')) {
+        urlEdicion = '/editar-conductor/';
+    } else if (urlEdicion.includes('/editar_usuario_pasajero/')) {
+        urlEdicion = '/editar-pasajero/';
+    }
+
+    formPerfil.addEventListener('submit', async function(evento) {
+        evento.preventDefault();
+        const botonGuardar = formPerfil.querySelector('button[type="submit"]');
+        if (botonGuardar) {
+            botonGuardar.setAttribute('disabled', 'true');
+        }
+
+        const formData = new FormData(formPerfil);
+        try {
+            const respuesta = await peticionPost(urlEdicion, formData);
+            /** @type {any} */
+            let datos = null;
+            try {
+                datos = await respuesta.json();
+            } catch {
+                datos = null;
+            }
+
+            if (respuesta.ok && datos && datos.success) {
+                await mostrarAlerta({
+                    title: 'Éxito',
+                    text: datos.message || 'Perfil actualizado exitosamente',
+                    icon: 'success',
+                    confirmButtonText: 'OK',
+                });
+                window.location.reload();
+            } else {
+                const mensajeError = (datos && datos.message)
+                    ? datos.message
+                    : 'No fue posible actualizar el perfil. Revisa los datos.';
+                await mostrarAlerta({
+                    title: 'Error',
+                    text: mensajeError,
+                    icon: 'error',
+                    confirmButtonText: 'OK',
+                });
+            }
+        } catch {
+            await mostrarAlerta({
+                title: 'Error',
+                text: 'Error de conexión. Inténtalo nuevamente.',
+                icon: 'error',
+                confirmButtonText: 'OK',
+            });
+        } finally {
+            if (botonGuardar) {
+                botonGuardar.removeAttribute('disabled');
+            }
+        }
+    });
+}
+
+/**
  * Inicializa todos los componentes de perfil de usuario.
  */
 export function inicializarPerfilUsuario() {
     configurarCambioContrasena();
     configurarEliminacionCuenta();
     configurarAvatarPerfil();
+    configurarFormularioEdicionPerfil();
 }
 
 if (document.readyState === 'loading') {

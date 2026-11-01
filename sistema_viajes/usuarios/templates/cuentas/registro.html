@@ -18,7 +18,7 @@
     <div class="super-wrapper">
         <div class="wrapper">
             <a href="{% url 'iniciar_sesion' %}" class='bx bx-arrow-back volver-inicio btn btn-danger d-flex justify-content-center align-items-center' id="boton-volver-reg">Volver</a>
-            <form class="user" method="post" id="form-registro" action="/RegistrarUsuario/">
+            <form class="user" method="post" id="form-registro" action="{% url 'registrar_usuario' %}">
                 <!-- CSRF token for security este token nos permite la seguridad de los usuarios en el formulario-->
                 {% csrf_token %}
                 <h1>Registro</h1>

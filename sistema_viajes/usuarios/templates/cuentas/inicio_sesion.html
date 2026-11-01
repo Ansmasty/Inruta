@@ -227,7 +227,7 @@ select.form-select {
                     <div class="w-100 px-4 py-5" style="max-width: 420px;">
                         <br>
                         <h1 class="text-center fw-bold mb-4" style="font-family: 'Montserrat', sans-serif; color: #dc3545;">Inicio de Sesion</h1>
-                        <form class="user" method="post" id="form-login" action="/InicioDeSesion/">
+                        <form class="user" method="post" id="form-login" action="{% url 'login' %}">
                             {% csrf_token %}
                             <div class="mb-3 position-relative">
                                 <input type="text" class="form-control" placeholder="Nombre de Usuario" id="idusername" name="username" required>
@@ -279,7 +279,7 @@ select.form-select {
             <!-- Panel de registro -->
             <div class="col-12 col-md-6 d-flex align-items-center justify-content-center bg-white p-0">
                 <div class="w-100 px-4 py-5" style="max-width: 420px;">
-                    <form class="user" method="post" id="form-registro" action="/RegistrarUsuario/">
+                    <form class="user" method="post" id="form-registro" action="{% url 'registrar_usuario' %}">
                         <br>
                         <h1 class="text-center fw-bold mb-4" style="font-family: 'Montserrat', sans-serif; color: #dc3545;">Registro</h1>
                         {% csrf_token %}

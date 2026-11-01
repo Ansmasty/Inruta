@@ -50,7 +50,8 @@
     data-url-eliminar-cuenta="{% url 'eliminar_cuenta' %}"
     data-url-inicio-sesion="{% url 'iniciar_sesion' %}"
     data-url-alertas="{% url 'ver_alertas' %}"
-    data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}">
+    data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}"
+    data-url-editar="{% url 'editar_conductor' %}">
  <div class="container-fluid d-flex flex-column justify-content-center align-items-center p-0">
         <!-- Header -->
     <div class="w-100 bg-dark d-flex align-items-center justify-content-between px-4 py-3">
@@ -122,12 +123,12 @@
                     <button class="btn btn-primary mt-3" id="change-avatar">Cambiar Imagen</button>
                     <input type="file" id="avatar-upload" accept="image/*" style="display: none;">
                 </div>
-                <form class="user" method="post" id="form-registro" action="/editar_usuario_conductor/">
+                <form class="user" method="post" id="form-editar-perfil" action="{% url 'editar_conductor' %}">
                     {% csrf_token %}
                     <h2 class="h5 fw-bold text-danger text-center mb-4">Editar Perfil</h2>
                     <div class="mb-3">
-                        <label for="usuario-registro" class="form-label">Nombre de usuario</label>
-                        <input type="text" class="form-control" id="usuario-registro" name="username" placeholder="{{usuario.username}}">
+                        <label for="usuario-perfil" class="form-label">Nombre de usuario</label>
+                        <input type="text" class="form-control" id="usuario-perfil" name="username" placeholder="{{usuario.username}}">
                     </div>
                     <div class="mb-3">
                         <label for="carrera" class="form-label">Carrera</label>
@@ -177,7 +178,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <form method="post" action="/CerrarSesion/">
+                    <form method="post" action="{% url 'cerrar_sesion' %}">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-danger">Cerrar Sesión</button>
                     </form>

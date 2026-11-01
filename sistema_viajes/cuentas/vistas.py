@@ -53,6 +53,7 @@ def _renderizar_vista_inicio_sesion(request: HttpRequest) -> HttpResponse:
             'csrf_token': csrf_token,
             'sedes': SEDES_INSTITUCIONALES,
             'carreras': CARRERAS_INSTITUCIONALES,
+            'error': None,
         },
     )
 
@@ -193,7 +194,12 @@ def registrar_usuario(request: HttpRequest) -> HttpResponse:
             return render(
                 request,
                 'cuentas/inicio_sesion.html',
-                {'error': mensaje_error},
+                {
+                    'csrf_token': get_token(request),
+                    'sedes': SEDES_INSTITUCIONALES,
+                    'carreras': CARRERAS_INSTITUCIONALES,
+                    'error': mensaje_error,
+                },
             )
 
         assert username is not None
@@ -231,7 +237,12 @@ def registrar_usuario(request: HttpRequest) -> HttpResponse:
             return render(
                 request,
                 'cuentas/inicio_sesion.html',
-                {'error': mensaje_error},
+                {
+                    'csrf_token': get_token(request),
+                    'sedes': SEDES_INSTITUCIONALES,
+                    'carreras': CARRERAS_INSTITUCIONALES,
+                    'error': mensaje_error,
+                },
             )
 
         if es_ajax:
@@ -489,7 +500,12 @@ def _responder_error_perfil(
     plantilla: str,
     mensaje_error: str,
 ) -> HttpResponse:
-    """Renderiza plantilla con error 400 y usuario limpio de BD (D8)."""
+    """Responde error 400 en edicion de perfil (JSON para AJAX o HTML) (D8)."""
+    if es_peticion_ajax(request):
+        return JsonResponse(
+            {'success': False, 'message': mensaje_error},
+            status=400,
+        )
     usuario = _obtener_usuario_autenticado(request)
     usuario_recargado = Usuario.objects.get(pk=usuario.pk)
     return render(
@@ -508,7 +524,11 @@ def _editar_perfil_usuario(
 ) -> HttpResponse:
     """Actualiza en el usuario autenticado los campos no vacios (D8)."""
     if request.method == 'GET':
-        return render(request, plantilla, {'usuario': request.user})
+        return render(
+            request,
+            plantilla,
+            {'usuario': request.user, 'error': None},
+        )
 
     if request.method != 'POST':
         return JsonResponse(
@@ -556,6 +576,12 @@ def _editar_perfil_usuario(
             plantilla,
             'El nombre de usuario ya está registrado',
         )
+
+    if es_peticion_ajax(request):
+        return JsonResponse({
+            'success': True,
+            'message': 'Perfil actualizado exitosamente',
+        })
 
     return redirect(ruta_redireccion)
 
@@ -624,7 +650,7 @@ def cambiar_contrasena(request: HttpRequest) -> HttpResponse:
 
 
 def registro(request: HttpRequest) -> HttpResponse:
-    return render(request, 'cuentas/inicio_sesion.html')
+    return _renderizar_vista_inicio_sesion(request)
 
 
 def vista_inicio_sesion(request: HttpRequest) -> HttpResponse:
@@ -637,7 +663,7 @@ def perfil_usuario_conductor(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         'cuentas/perfil_conductor.html',
-        {'usuario': usuario},
+        {'usuario': usuario, 'error': None},
     )
 
 
@@ -647,5 +673,5 @@ def perfil_usuario_pasajero(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         'cuentas/perfil_pasajero.html',
-        {'usuario': usuario},
+        {'usuario': usuario, 'error': None},
     )

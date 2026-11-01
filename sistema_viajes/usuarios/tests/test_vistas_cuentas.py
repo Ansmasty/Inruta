@@ -1332,3 +1332,48 @@ class PruebasSeguridadCuentasFase2(TestCase):
         )
         self.assertEqual(resp.status_code, 400)
         self.assertIn('error', resp.context)
+
+    def test_editar_usuario_ajax_exitoso_y_error_retornan_json(self) -> None:
+        """Verifica que peticiones AJAX a edicion retornen payload JSON."""
+        iniciar_sesion_cliente(self.client, self.conductor)
+        url = reverse('editar_conductor')
+
+        resp_exito = self.client.post(
+            url,
+            {
+                'username': 'conductor_ajax_nuevo',
+                'patente': 'BBBB11',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_exito.status_code, 200)
+        datos_exito = resp_exito.json()
+        self.assertTrue(datos_exito['success'])
+        self.assertEqual(
+            datos_exito['message'],
+            'Perfil actualizado exitosamente',
+        )
+
+        resp_error = self.client.post(
+            url,
+            {'username': self.pasajero.username},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp_error.status_code, 400)
+        datos_error = resp_error.json()
+        self.assertFalse(datos_error['success'])
+        self.assertEqual(
+            datos_error['message'],
+            'El nombre de usuario ya está registrado',
+        )
+
+    def test_contextos_inicio_sesion_y_registro_incluyen_error_none(
+        self,
+    ) -> None:
+        """Verifica que el contexto de sesion/registro incluya error=None."""
+        for ruta in ('iniciar_sesion', 'registro'):
+            with self.subTest(ruta=ruta):
+                resp = self.client.get(reverse(ruta))
+                self.assertEqual(resp.status_code, 200)
+                self.assertIn('error', resp.context)
+                self.assertIsNone(resp.context['error'])
