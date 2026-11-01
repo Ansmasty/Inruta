@@ -272,9 +272,6 @@ class PruebasVistasConsultasYContexto(TestCase):
                 )
 
         # 2. Pasajero con reserva confirmada recibe 200 y contexto completo
-        # COMPORTAMIENTO ACTUAL (posible defecto): la vista calcula
-        # patente_ofuscada pero tambien inyecta patente_real completa en el
-        # contexto HTML.
         iniciar_sesion_cliente(self.client, self.pasajero2)
         resp_ok = self.client.get(url_iniciado)
         self.assertEqual(resp_ok.status_code, 200)

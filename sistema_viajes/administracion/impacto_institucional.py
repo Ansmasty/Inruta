@@ -15,7 +15,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce, ExtractHour
 
 from trazabilidad.models import RegistroEventoViaje
-from usuarios.models import ReservaViaje, Viaje
+from viajes.models import ReservaViaje, Viaje
 
 from .filtros_eventos import aplicar_filtros_sede_y_fecha
 

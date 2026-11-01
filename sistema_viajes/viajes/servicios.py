@@ -8,11 +8,9 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from alertas.models import Alerta
 from alertas.servicios import (
-    enviar_alerta_focalizada,
-    generar_hash_alerta,
     _notificar_pasajeros_viaje,
+    enviar_alerta_focalizada,
 )
 from cuentas.models import Usuario
 from nucleo.constantes import (
@@ -421,11 +419,7 @@ def cancelar_reserva_pasajero(
             viaje,
             'No tienes una reserva o solicitud activa en este viaje.',
             pasajero=pasajero,
-            estado__in=[
-                ReservaViaje.Estado.PENDIENTE,
-                ReservaViaje.Estado.RESERVADO,
-                ReservaViaje.Estado.A_BORDO,
-            ],
+            estado__in=ReservaViaje.ESTADOS_ACTIVOS,
         )
 
         estados_inactivos = (
@@ -521,11 +515,7 @@ def cancelar_viaje_conductor(
 
         reservas_afectadas = list(
             viaje.reservas_detalle.select_for_update().filter(
-                estado__in=[
-                    ReservaViaje.Estado.PENDIENTE,
-                    ReservaViaje.Estado.RESERVADO,
-                    ReservaViaje.Estado.A_BORDO,
-                ]
+                estado__in=ReservaViaje.ESTADOS_ACTIVOS
             ).select_related('pasajero')
         )
         pasajeros_afectados = [r.pasajero for r in reservas_afectadas]

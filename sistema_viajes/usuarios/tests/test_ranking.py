@@ -72,9 +72,9 @@ class PruebasCaracterizacionRanking(TestCase):
         self.assertEqual(en_temuco, [])
 
         for limite_invalido in (0, 101):
-            with self.subTest(limit=limite_invalido):
+            with self.subTest(limite=limite_invalido):
                 with self.assertRaises(ValueError) as ctx_lim:
-                    ranking.obtener_ranking(limit=limite_invalido)
+                    ranking.obtener_ranking(limite=limite_invalido)
                 self.assertEqual(
                     str(ctx_lim.exception),
                     'El limite debe estar entre 1 y 100.',

@@ -5,7 +5,7 @@ from django.db.models import Avg, Count, F, Q
 from django.utils import timezone
 
 from nucleo.referencias import crear_referencia_usuario
-from usuarios.models import Viaje
+from viajes.models import Viaje
 from .models import EvaluacionUsuario, Recompensa
 
 MIN_VIAJES_POR_DEFECTO = 3
@@ -56,12 +56,12 @@ def construir_consulta_ranking(
 
 def obtener_ranking(
     sede: str | None = None,
-    limit: int = 50,
+    limite: int = 50,
     min_viajes: int = MIN_VIAJES_POR_DEFECTO,
     min_evaluaciones: int = MIN_EVALUACIONES_POR_DEFECTO,
 ) -> list[dict[str, Any]]:
     """Devuelve el ranking limitado y con identificadores anonimizados."""
-    if limit < 1 or limit > 100:
+    if limite < 1 or limite > 100:
         raise ValueError('El limite debe estar entre 1 y 100.')
     if min_viajes < 1 or min_evaluaciones < 1:
         raise ValueError('Los umbrales deben ser positivos.')
@@ -70,28 +70,28 @@ def obtener_ranking(
         sede=sede,
         min_viajes=min_viajes,
         min_evaluaciones=min_evaluaciones,
-    )[:limit]
+    )[:limite]
 
     return [
         {
-            'posicion': position,
-            'usuario_ref': crear_referencia_usuario(row['evaluado_id']),
+            'posicion': posicion,
+            'usuario_ref': crear_referencia_usuario(fila['evaluado_id']),
             'usuario_token': signing.dumps(
-                row['evaluado_id'],
+                fila['evaluado_id'],
                 salt='inruta-ranking-user',
             ),
-            'reputacion': row['reputacion'],
-            'viajes_completados': row['viajes_completados'],
-            'evaluaciones_validas': row['evaluaciones_validas'],
+            'reputacion': fila['reputacion'],
+            'viajes_completados': fila['viajes_completados'],
+            'evaluaciones_validas': fila['evaluaciones_validas'],
         }
-        for position, row in enumerate(ranking, start=1)
+        for posicion, fila in enumerate(ranking, start=1)
     ]
 
 
 def obtener_usuarios_elegibles_recompensa(
     recompensa: Recompensa,
     sede: str | None = None,
-    limit: int = 100,
+    limite: int = 100,
 ) -> list[dict[str, Any]]:
     """Devuelve usuarios que cumplen vigencia y umbrales de una recompensa."""
     if not recompensa.activa:
@@ -108,5 +108,5 @@ def obtener_usuarios_elegibles_recompensa(
         min_evaluaciones=recompensa.evaluaciones_minimas,
     ).filter(
         reputacion__gte=recompensa.reputacion_minima,
-    )[:limit]
+    )[:limite]
     return list(ranking)

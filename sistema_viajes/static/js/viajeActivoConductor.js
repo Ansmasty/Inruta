@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const ORIGEN = contenedorConfig.dataset.origen;
     const DESTINO = contenedorConfig.dataset.destino;
     const URL_DESTINOS = contenedorConfig.dataset.urlDestinos;
+    const URL_ELIMINAR_VIAJE = contenedorConfig.dataset.urlEliminarViaje;
 
     // 1. Inicialización del Mapa Leaflet
     const mapa = L.map('mapa-viaje').setView([-36.7942, -73.0645], 12);
@@ -131,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const formData = new FormData(formCancelar);
 
             try {
-                const response = await fetch(`/eliminar-viaje/${VIAJE_ID}/`, {
+                const response = await fetch(URL_ELIMINAR_VIAJE, {
                     method: 'POST',
                     headers: {
                         'X-CSRFToken': CSRF_TOKEN,

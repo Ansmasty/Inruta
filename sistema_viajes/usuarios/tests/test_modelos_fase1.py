@@ -1,10 +1,14 @@
 """Pruebas unitarias de modelos para la Fase 1 del modulo M1."""
 from __future__ import annotations
 
+import ast
+from pathlib import Path
+
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 import administracion.models as admin_models
+import administracion.services as admin_services
 import administracion.vistas as admin_vistas
 import alertas.models as alertas_models
 import alertas.vistas as alertas_vistas
@@ -17,6 +21,7 @@ import reputacion.models as reputacion_models
 import trazabilidad.models as trazabilidad_models
 import usuarios.acciones_viaje as usuarios_acciones
 import usuarios.models as usuarios_models
+import usuarios.services as usuarios_services
 import usuarios.servicios_viaje as usuarios_servicios
 import usuarios.validators as usuarios_validators
 import usuarios.views as usuarios_views
@@ -244,24 +249,24 @@ class PruebasModelosFase1(TestCase):
 
         # 4. Vistas y Utilidades
         self.assertIs(
-            usuarios_views.InicioDeSesion,
-            cuentas_vistas.InicioDeSesion,
+            usuarios_views.iniciar_sesion,
+            cuentas_vistas.iniciar_sesion,
         )
         self.assertIs(
-            usuarios_views.RegistrarUsuario,
-            cuentas_vistas.RegistrarUsuario,
+            usuarios_views.registrar_usuario,
+            cuentas_vistas.registrar_usuario,
         )
         self.assertIs(
-            usuarios_views.RegistrarViaje,
-            viajes_vistas.RegistrarViaje,
+            usuarios_views.registrar_viaje,
+            viajes_vistas.registrar_viaje,
         )
         self.assertIs(
             usuarios_views.ver_alertas,
             alertas_vistas.ver_alertas,
         )
         self.assertIs(
-            usuarios_views.admin_dashboard,
-            admin_vistas.admin_dashboard,
+            usuarios_views.administracion_panel,
+            admin_vistas.administracion_panel,
         )
         self.assertIs(
             usuarios_views.supera_limite,
@@ -271,3 +276,75 @@ class PruebasModelosFase1(TestCase):
             usuarios_views.generar_token_seguro,
             cuentas_tokens.generar_token_seguro,
         )
+        self.assertIs(
+            usuarios_services.FiltrosPanel,
+            admin_services.FiltrosPanel,
+        )
+        self.assertIs(
+            usuarios_services.ServicioPanel,
+            admin_services.ServicioPanel,
+        )
+
+    def test_alias_en_ingles_eliminados_de_fachadas(self) -> None:
+        """Verifica que no queden alias legados en ingles o CamelCase."""
+        alias_eliminados = {
+            usuarios_views: (
+                'InicioDeSesion', 'RegistrarUsuario', 'RegistrarViaje',
+                'homeConductor', 'homePasajero', 'admin_dashboard',
+                'admin_required', 'vista_login', 'iniciar_viaje_view',
+            ),
+            usuarios_services: ('FiltrosDashboard', 'ServicioDashboard'),
+        }
+        for modulo, nombres in alias_eliminados.items():
+            for nombre in nombres:
+                with self.subTest(modulo=modulo.__name__, nombre=nombre):
+                    self.assertFalse(hasattr(modulo, nombre))
+                    self.assertNotIn(
+                        nombre, getattr(modulo, '__all__', ())
+                    )
+
+
+class PruebasNoInversionDependencias(TestCase):
+    """Verifica que los paquetes de dominio no importen desde usuarios."""
+
+    PAQUETES_DOMINIO = (
+        'nucleo',
+        'cuentas',
+        'viajes',
+        'alertas',
+        'trazabilidad',
+        'reputacion',
+        'administracion',
+    )
+
+    @staticmethod
+    def _modulos_importados(arbol: ast.AST) -> list[str]:
+        """Devuelve los nombres absolutos importados por un modulo."""
+        modulos: list[str] = []
+        for nodo in ast.walk(arbol):
+            if isinstance(nodo, ast.Import):
+                modulos.extend(alias.name for alias in nodo.names)
+            elif isinstance(nodo, ast.ImportFrom) and nodo.level == 0:
+                modulos.append(nodo.module or '')
+        return modulos
+
+    def test_paquetes_de_dominio_no_importan_desde_usuarios(self) -> None:
+        """Falla si algun modulo de dominio importa de usuarios.*."""
+        raiz = Path(__file__).resolve().parents[2]
+        infracciones: list[str] = []
+        archivos_revisados = 0
+        for paquete in self.PAQUETES_DOMINIO:
+            for archivo in sorted((raiz / paquete).rglob('*.py')):
+                if 'migrations' in archivo.parts:
+                    continue
+                archivos_revisados += 1
+                arbol = ast.parse(archivo.read_text(encoding='utf-8'))
+                for modulo in self._modulos_importados(arbol):
+                    if modulo == 'usuarios' or modulo.startswith(
+                        'usuarios.'
+                    ):
+                        infracciones.append(
+                            f'{archivo.relative_to(raiz)} importa {modulo}'
+                        )
+        self.assertGreater(archivos_revisados, 0)
+        self.assertEqual(infracciones, [])

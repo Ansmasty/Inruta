@@ -26,10 +26,10 @@ from django.views.decorators.http import (
     require_POST,
 )
 
+from cuentas.models import Usuario
 from nucleo.http import obtener_ip_cliente
 from reputacion.models import OtorgamientoRecompensa, Recompensa
 from reputacion.ranking import construir_consulta_ranking, obtener_ranking
-from usuarios.models import Usuario
 
 from .impacto_institucional import ServicioImpactoInstitucional
 from .models import HistorialExportacion
@@ -43,42 +43,54 @@ def _es_administrador_modulo(usuario: Any) -> bool:
     return bool(usuario.is_authenticated and usuario.is_staff)
 
 
-admin_required = user_passes_test(
+administrador_requerido = user_passes_test(
     _es_administrador_modulo, login_url='administracion_iniciar_sesion'
 )
 
 
-def _filtros_panel(query_params: Any) -> FiltrosPanel:
-    def limpiar_parametro(name: str, default: Any = None) -> Any:
-        val = query_params.get(name)
-        return default if not val or val == 'None' else val
+def limpiar_parametro(
+    parametros: Any, nombre: str, por_defecto: Any = None
+) -> Any:
+    """Devuelve el parametro limpio o el valor por defecto si es vacio."""
+    valor = parametros.get(nombre)
+    return por_defecto if not valor or valor == 'None' else valor
 
-    def interpretar_fecha(name: str) -> date | None:
-        value = limpiar_parametro(name)
-        if not value:
-            return None
-        try:
-            return date.fromisoformat(value)
-        except ValueError as error:
-            raise ValueError(f'Fecha invalida: {name}.') from error
+
+def interpretar_fecha(parametros: Any, nombre: str) -> date | None:
+    """Interpreta un parametro ISO 8601 como fecha o lanza ValueError."""
+    valor = limpiar_parametro(parametros, nombre)
+    if not valor:
+        return None
+    try:
+        return date.fromisoformat(valor)
+    except ValueError as error:
+        raise ValueError(f'Fecha invalida: {nombre}.') from error
+
+
+def _filtros_panel(parametros_consulta: Any) -> FiltrosPanel:
+    def limpiar(nombre: str, por_defecto: Any = None) -> Any:
+        return limpiar_parametro(parametros_consulta, nombre, por_defecto)
+
+    def fecha(nombre: str) -> date | None:
+        return interpretar_fecha(parametros_consulta, nombre)
 
     return FiltrosPanel(
-        fecha_desde=interpretar_fecha('fecha_desde'),
-        fecha_hasta=interpretar_fecha('fecha_hasta'),
-        sede=limpiar_parametro('sede'),
-        institucion=limpiar_parametro('institucion'),
-        rol=limpiar_parametro('rol'),
-        estado_viaje=limpiar_parametro('estado_viaje'),
-        zona_horaria=limpiar_parametro('zona_horaria', settings.TIME_ZONE),
+        fecha_desde=fecha('fecha_desde'),
+        fecha_hasta=fecha('fecha_hasta'),
+        sede=limpiar('sede'),
+        institucion=limpiar('institucion'),
+        rol=limpiar('rol'),
+        estado_viaje=limpiar('estado_viaje'),
+        zona_horaria=limpiar('zona_horaria', settings.TIME_ZONE),
     )
 
 
 def _contexto_filtros(filtros: FiltrosPanel) -> dict[str, Any]:
-    values = asdict(filtros)
-    for key in ('fecha_desde', 'fecha_hasta'):
-        if values[key]:
-            values[key] = values[key].isoformat()
-    return values
+    valores = asdict(filtros)
+    for clave in ('fecha_desde', 'fecha_hasta'):
+        if valores[clave]:
+            valores[clave] = valores[clave].isoformat()
+    return valores
 
 
 CACHE_TTL_SEDES = 24 * 60 * 60
@@ -101,7 +113,7 @@ def _obtener_sedes_cacheadas() -> list[str]:
     )
 
 
-def _clave_cache_dashboard(filtros: FiltrosPanel) -> str:
+def _clave_cache_panel(filtros: FiltrosPanel) -> str:
     """Genera clave de cache determinista para metricas del panel (D1)."""
     componentes = [
         str(filtros.fecha_desde or ''),
@@ -134,10 +146,10 @@ def administracion_iniciar_sesion(request: HttpRequest) -> HttpResponse:
     error = None
 
     if request.method == 'POST':
-        username = (request.POST.get('username') or '').strip()
-        password = request.POST.get('password') or ''
+        nombre_usuario = (request.POST.get('username') or '').strip()
+        contrasena = request.POST.get('password') or ''
 
-        if supera_limite('admin_login', ip_cliente, username):
+        if supera_limite('admin_login', ip_cliente, nombre_usuario):
             error = (
                 'Demasiados intentos fallidos. '
                 'Por favor, intente mas tarde.'
@@ -149,24 +161,28 @@ def administracion_iniciar_sesion(request: HttpRequest) -> HttpResponse:
                 status=429,
             )
 
-        usuario = authenticate(request, username=username, password=password)
+        usuario = authenticate(
+            request, username=nombre_usuario, password=contrasena
+        )
 
         if usuario is None or not usuario.is_staff:
             usuario_existe = Usuario.objects.filter(
-                username=username
+                username=nombre_usuario
             ).exists()
             registrador.warning(
                 'Intento de inicio de sesion administrativo fallido '
                 '(usuario_existe=%s)',
                 usuario_existe,
             )
-            registrar_intento_limite('admin_login', ip_cliente, username)
+            registrar_intento_limite(
+                'admin_login', ip_cliente, nombre_usuario
+            )
             error = (
                 'Credenciales invalidas o cuenta sin permisos '
                 'administrativos.'
             )
         else:
-            limpiar_intentos_limite('admin_login', username)
+            limpiar_intentos_limite('admin_login', nombre_usuario)
             login(request, usuario)
             return redirect('administracion_panel')
 
@@ -179,12 +195,12 @@ def administracion_cerrar_sesion(request: HttpRequest) -> HttpResponse:
     return redirect('administracion_iniciar_sesion')
 
 
-@admin_required
+@administrador_requerido
 @require_GET
 def administracion_panel(request: HttpRequest) -> HttpResponse:
     try:
         filtros = _filtros_panel(request.GET)
-        clave_cache = _clave_cache_dashboard(filtros)
+        clave_cache = _clave_cache_panel(filtros)
         dashboard = cache.get_or_set(
             clave_cache,
             lambda: ServicioPanel.obtener_metricas(filtros),
@@ -209,12 +225,12 @@ def administracion_panel(request: HttpRequest) -> HttpResponse:
     })
 
 
-@admin_required
+@administrador_requerido
 @require_GET
 def administracion_previsualizar_reporte(request: HttpRequest) -> HttpResponse:
     try:
         filtros = _filtros_panel(request.GET)
-        preview = previsualizar_reporte(filtros, request.user)
+        previsualizacion = previsualizar_reporte(filtros, request.user)
     except (NotImplementedError, ValueError) as error:
         return render(request, 'report_preview.html', {
             'error': str(error),
@@ -224,7 +240,7 @@ def administracion_previsualizar_reporte(request: HttpRequest) -> HttpResponse:
         }, status=400)
 
     return render(request, 'report_preview.html', {
-        'preview': preview,
+        'preview': previsualizacion,
         'filtros': _contexto_filtros(filtros),
         'sedes': _obtener_sedes_cacheadas(),
         'instituciones': [],
@@ -232,7 +248,7 @@ def administracion_previsualizar_reporte(request: HttpRequest) -> HttpResponse:
     })
 
 
-@admin_required
+@administrador_requerido
 @require_GET
 def administracion_exportar_reporte(request: HttpRequest) -> HttpResponseBase:
     try:
@@ -249,7 +265,7 @@ def administracion_exportar_reporte(request: HttpRequest) -> HttpResponseBase:
         return HttpResponseBadRequest(str(error))
 
 
-@admin_required
+@administrador_requerido
 @require_GET
 def administracion_historial_exportaciones(
     request: HttpRequest,
@@ -262,7 +278,7 @@ def administracion_historial_exportaciones(
     })
 
 
-@admin_required
+@administrador_requerido
 @require_GET
 def administracion_ranking(request: HttpRequest) -> HttpResponse:
     try:
@@ -278,7 +294,7 @@ def administracion_ranking(request: HttpRequest) -> HttpResponse:
     })
 
 
-@admin_required
+@administrador_requerido
 @require_POST
 def administracion_asignar_recompensa(request: HttpRequest) -> HttpResponse:
     if (
@@ -290,7 +306,7 @@ def administracion_asignar_recompensa(request: HttpRequest) -> HttpResponse:
         )
 
     try:
-        user_id = signing.loads(
+        usuario_id = signing.loads(
             request.POST.get('usuario_token', ''),
             salt='inruta-ranking-user',
         )
@@ -315,7 +331,7 @@ def administracion_asignar_recompensa(request: HttpRequest) -> HttpResponse:
         min_viajes=recompensa.viajes_completados_minimos,
         min_evaluaciones=recompensa.evaluaciones_minimas,
     ).filter(
-        evaluado_id=user_id,
+        evaluado_id=usuario_id,
         reputacion__gte=recompensa.reputacion_minima,
     ).first()
     if candidato is None:
@@ -325,7 +341,7 @@ def administracion_asignar_recompensa(request: HttpRequest) -> HttpResponse:
 
     OtorgamientoRecompensa.objects.get_or_create(
         recompensa=recompensa,
-        usuario_id=user_id,
+        usuario_id=usuario_id,
         defaults={
             'puntuacion_ranking': candidato['reputacion'],
             'viajes_completados': candidato['viajes_completados'],
@@ -333,15 +349,3 @@ def administracion_asignar_recompensa(request: HttpRequest) -> HttpResponse:
         },
     )
     return redirect('administracion_ranking')
-
-
-# Alias retrocompatibles
-_filtros_dashboard = _filtros_panel
-admin_login = administracion_iniciar_sesion
-admin_logout = administracion_cerrar_sesion
-admin_dashboard = administracion_panel
-admin_report_preview = administracion_previsualizar_reporte
-admin_report_export = administracion_exportar_reporte
-admin_export_history = administracion_historial_exportaciones
-admin_ranking = administracion_ranking
-admin_assign_reward = administracion_asignar_recompensa

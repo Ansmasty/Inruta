@@ -11,7 +11,8 @@ from nucleo.constantes import PRIORIDAD_ALERTA_MEDIA
 from .models import Alerta
 
 if TYPE_CHECKING:
-    from usuarios.models import Usuario, Viaje
+    from cuentas.models import Usuario
+    from viajes.models import Viaje
 
 registrador = logging.getLogger('usuarios.servicios_viaje')
 

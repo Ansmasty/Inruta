@@ -95,4 +95,3 @@ class Carrera(models.Model):
 
     def __str__(self) -> str:
         return str(self.nombre)
-

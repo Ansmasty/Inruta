@@ -179,7 +179,7 @@ class PruebasCaracterizacionVistasAdministracion(TestCase):
 
         # 2. Metricas en cache: segunda llamada no ejecuta ServicioPanel
         with patch(
-            'usuarios.services.ServicioPanel.obtener_metricas'
+            'administracion.vistas.ServicioPanel.obtener_metricas'
         ) as mock_metricas:
             resp2 = self.client.get(
                 reverse('administracion_panel'),

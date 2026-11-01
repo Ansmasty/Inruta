@@ -1,8 +1,6 @@
 """Pruebas de caracterizacion para usuarios/services.py (3.1)."""
 from decimal import Decimal
-import unittest
 
-from django.db import connection
 from django.test import TestCase
 
 from ..models import RegistroEventoViaje, ReservaViaje, Viaje

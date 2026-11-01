@@ -10,8 +10,9 @@ from django.conf import settings
 from django.db.models import Avg, Count, FloatField, Q, Sum
 from django.db.models.functions import Cast, TruncDate
 
+from cuentas.models import Usuario
 from trazabilidad.models import RegistroEventoViaje
-from usuarios.models import ReservaViaje, Usuario, Viaje
+from viajes.models import ReservaViaje, Viaje
 
 from .filtros_eventos import aplicar_filtros_eventos
 
@@ -31,9 +32,6 @@ class FiltrosPanel:
     rol: str | None = None
     estado_viaje: str | None = None
     zona_horaria: str = settings.TIME_ZONE
-
-
-FiltrosDashboard = FiltrosPanel
 
 
 class ServicioPanel:
@@ -256,6 +254,3 @@ class ServicioPanel:
             )
             .order_by('fecha_periodo')
         )
-
-
-ServicioDashboard = ServicioPanel

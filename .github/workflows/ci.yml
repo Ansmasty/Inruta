@@ -63,8 +63,12 @@ jobs:
           docker exec $(docker ps --filter "ancestor=mysql:8.0" --format "{{.ID}}") sh -c "mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root -pci_root_password_ficticio mysql" || true
 
       - name: verificar_estilo_pep8
-        continue-on-error: true
-        run: pycodestyle --max-line-length=79 --exclude=migrations sistema_viajes
+        run: pycodestyle --max-line-length=79 --exclude="*/migrations/*" sistema_viajes/
+
+      - name: verificar_tipos_mypy
+        env:
+          PYTHONPATH: sistema_viajes
+        run: python -m mypy sistema_viajes/
 
       - name: verificar_configuracion_django
         working-directory: sistema_viajes

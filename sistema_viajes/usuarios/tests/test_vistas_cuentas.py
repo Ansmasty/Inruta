@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.contrib.auth.hashers import check_password
 from django.core import mail
 from django.core.cache import cache
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
@@ -900,7 +900,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         )
         self.assertEqual(
             conductor_borrar.email,
-            f'eliminado_{conductor_borrar.id}@inacapmail.cl',
+            f'eliminado_{conductor_borrar.id}@eliminado.invalid',
         )
         self.assertEqual(conductor_borrar.first_name, '')
         self.assertEqual(conductor_borrar.last_name, '')
@@ -1259,7 +1259,7 @@ class PruebasSeguridadCuentasFase2(TestCase):
     ) -> None:
         """Rechaza eliminar si el pasajero tiene reservas activas (D6/C7)."""
         viaje = crear_viaje(conductor=self.conductor)
-        reserva = crear_reserva(
+        crear_reserva(
             viaje, self.pasajero, estado=ReservaViaje.Estado.RESERVADO
         )
         iniciar_sesion_cliente(self.client, self.pasajero)

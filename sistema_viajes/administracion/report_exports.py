@@ -9,7 +9,6 @@ from typing import Any
 
 from django.http import (
     FileResponse,
-    HttpResponse,
     HttpResponseBase,
     StreamingHttpResponse,
 )
@@ -29,32 +28,32 @@ EVENTOS_CANCELACION = [
 
 
 def previsualizar_reporte(
-    filters: FiltrosPanel,
-    administrator: Any,
+    filtros: FiltrosPanel,
+    administrador: Any,
 ) -> dict[str, Any]:
     """Devuelve el resumen y cantidad de filas antes de exportar."""
-    metrics = ServicioPanel.obtener_metricas(filters)
-    rows = construir_consulta_reporte(filters)
-    serialized_filters = serializar_filtros(filters)
-    resumen = _convertir_json_seguro(metrics['resumen'])
+    metricas = ServicioPanel.obtener_metricas(filtros)
+    filas = construir_consulta_reporte(filtros)
+    filtros_serializados = serializar_filtros(filtros)
+    resumen = _convertir_json_seguro(metricas['resumen'])
 
     return {
         'periodo': {
             'desde': (
-                filters.fecha_desde.isoformat()
-                if filters.fecha_desde
+                filtros.fecha_desde.isoformat()
+                if filtros.fecha_desde
                 else None
             ),
             'hasta': (
-                filters.fecha_hasta.isoformat()
-                if filters.fecha_hasta
+                filtros.fecha_hasta.isoformat()
+                if filtros.fecha_hasta
                 else None
             ),
         },
-        'filtros_aplicados': serialized_filters,
-        'cantidad_registros': rows.count(),
+        'filtros_aplicados': filtros_serializados,
+        'cantidad_registros': filas.count(),
         'resumen': resumen,
-        'administrador_id': administrator.pk,
+        'administrador_id': administrador.pk,
         'formatos_disponibles': [
             HistorialExportacion.FORMATO_CSV,
             HistorialExportacion.FORMATO_PDF,
@@ -62,7 +61,7 @@ def previsualizar_reporte(
     }
 
 
-def construir_consulta_reporte(filters: FiltrosPanel) -> Any:
+def construir_consulta_reporte(filtros: FiltrosPanel) -> Any:
     """Construye el queryset filtrado de eventos exportables."""
     eventos = aplicar_filtros_eventos(
         RegistroEventoViaje.objects.select_related(
@@ -71,9 +70,9 @@ def construir_consulta_reporte(filters: FiltrosPanel) -> Any:
             'usuario_actor',
             'usuario_afectado',
         ),
-        filters,
+        filtros,
     )
-    if filters.institucion is not None:
+    if filtros.institucion is not None:
         raise NotImplementedError(
             'El filtro por institucion requiere un campo institucion '
             'en Usuario.'
@@ -82,23 +81,23 @@ def construir_consulta_reporte(filters: FiltrosPanel) -> Any:
     return eventos.order_by('ocurrido_en', 'pk')
 
 
-class Echo:
+class BufferEco:
     """Pseudo-buffer que retorna el valor escrito para streaming (D4)."""
 
-    def write(self, value: Any) -> Any:
-        return value
+    def write(self, valor: Any) -> Any:
+        return valor
 
 
 def exportar_reporte_csv(
-    filters: FiltrosPanel,
-    administrator: Any,
-    purpose: str,
+    filtros: FiltrosPanel,
+    administrador: Any,
+    proposito: str,
 ) -> StreamingHttpResponse:
     """Genera un CSV anonimizado por streaming y registra la exportacion."""
-    rows = construir_consulta_reporte(filters)
-    serialized_filters = serializar_filtros(filters)
-    echo_buffer = Echo()
-    writer = csv.writer(echo_buffer)
+    filas = construir_consulta_reporte(filtros)
+    filtros_serializados = serializar_filtros(filtros)
+    buffer_eco = BufferEco()
+    escritor = csv.writer(buffer_eco)
 
     def generador_csv():
         yield '\ufeff'
@@ -110,50 +109,50 @@ def exportar_reporte_csv(
             'usuario_actor_ref',
             'usuario_afectado_ref',
         ]
-        yield writer.writerow(cabeceras)
+        yield escritor.writerow(cabeceras)
 
-        count = 0
-        for row in rows.iterator(chunk_size=1000):
-            yield writer.writerow(_crear_fila_csv(row))
-            count += 1
+        cantidad = 0
+        for fila in filas.iterator(chunk_size=1000):
+            yield escritor.writerow(_crear_fila_csv(fila))
+            cantidad += 1
 
         _registrar_exportacion(
-            administrator=administrator,
-            filters=serialized_filters,
-            purpose=purpose,
-            format_name=HistorialExportacion.FORMATO_CSV,
-            count=count,
-            filename='reporte_institucional.csv',
+            administrador=administrador,
+            filtros=filtros_serializados,
+            proposito=proposito,
+            formato=HistorialExportacion.FORMATO_CSV,
+            cantidad=cantidad,
+            nombre_archivo='reporte_institucional.csv',
         )
 
-    response = StreamingHttpResponse(
+    respuesta = StreamingHttpResponse(
         generador_csv(),
         content_type='text/csv; charset=utf-8',
     )
-    response['Content-Disposition'] = (
+    respuesta['Content-Disposition'] = (
         'attachment; filename="reporte_institucional.csv"'
     )
-    return response
+    return respuesta
 
 
 def exportar_reporte(
-    filters: FiltrosPanel,
-    administrator: Any,
-    purpose: str,
-    format_name: str,
+    filtros: FiltrosPanel,
+    administrador: Any,
+    proposito: str,
+    formato: str,
 ) -> HttpResponseBase:
     """Selecciona el generador de archivo segun el formato solicitado."""
-    if format_name == HistorialExportacion.FORMATO_CSV:
-        return exportar_reporte_csv(filters, administrator, purpose)
-    if format_name == HistorialExportacion.FORMATO_PDF:
-        return exportar_reporte_pdf(filters, administrator, purpose)
+    if formato == HistorialExportacion.FORMATO_CSV:
+        return exportar_reporte_csv(filtros, administrador, proposito)
+    if formato == HistorialExportacion.FORMATO_PDF:
+        return exportar_reporte_pdf(filtros, administrador, proposito)
     raise ValueError('El formato debe ser csv o pdf.')
 
 
 def exportar_reporte_pdf(
-    filters: FiltrosPanel,
-    administrator: Any,
-    purpose: str,
+    filtros: FiltrosPanel,
+    administrador: Any,
+    proposito: str,
 ) -> FileResponse:
     """Genera un PDF anonimizado en streaming mediante FileResponse (D2)."""
     try:
@@ -172,19 +171,19 @@ def exportar_reporte_pdf(
             'La exportacion PDF requiere instalar reportlab.'
         ) from error
 
-    rows = construir_consulta_reporte(filters)
-    serialized_filters = serializar_filtros(filters)
-    buffer = io.BytesIO()
-    document = SimpleDocTemplate(
-        buffer,
+    filas = construir_consulta_reporte(filtros)
+    filtros_serializados = serializar_filtros(filtros)
+    bufer = io.BytesIO()
+    documento = SimpleDocTemplate(
+        bufer,
         pagesize=landscape(A4),
         rightMargin=1.2 * cm,
         leftMargin=1.2 * cm,
         topMargin=1.2 * cm,
         bottomMargin=1.2 * cm,
     )
-    styles = getSampleStyleSheet()
-    data = [
+    estilos = getSampleStyleSheet()
+    datos = [
         [
             'Fecha',
             'Evento',
@@ -194,104 +193,105 @@ def exportar_reporte_pdf(
             'Usuario afectado',
         ],
     ]
-    count = 0
-    for row in rows.iterator(chunk_size=1000):
-        data.append(_crear_fila_csv(row))
-        count += 1
+    cantidad = 0
+    for fila in filas.iterator(chunk_size=1000):
+        datos.append(_crear_fila_csv(fila))
+        cantidad += 1
 
-    table = Table(data, repeatRows=1)
-    table.setStyle(TableStyle([
+    tabla = Table(datos, repeatRows=1)
+    tabla.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1f4e79')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
         ('GRID', (0, 0), (-1, -1), 0.25, colors.grey),
         ('FONTSIZE', (0, 0), (-1, -1), 8),
         ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
     ]))
-    document.build([
-        Paragraph('Reporte institucional de trazabilidad', styles['Title']),
-        table,
+    documento.build([
+        Paragraph('Reporte institucional de trazabilidad', estilos['Title']),
+        tabla,
     ])
 
-    filename = 'reporte_institucional.pdf'
+    nombre_archivo = 'reporte_institucional.pdf'
     _registrar_exportacion(
-        administrator=administrator,
-        filters=serialized_filters,
-        purpose=purpose,
-        format_name=HistorialExportacion.FORMATO_PDF,
-        count=count,
-        filename=filename,
+        administrador=administrador,
+        filtros=filtros_serializados,
+        proposito=proposito,
+        formato=HistorialExportacion.FORMATO_PDF,
+        cantidad=cantidad,
+        nombre_archivo=nombre_archivo,
     )
-    buffer.seek(0)
+    bufer.seek(0)
     return FileResponse(
-        buffer,
+        bufer,
         as_attachment=True,
-        filename=filename,
+        filename=nombre_archivo,
         content_type='application/pdf',
     )
 
 
-def serializar_filtros(filters: FiltrosPanel) -> dict[str, Any]:
+def serializar_filtros(filtros: FiltrosPanel) -> dict[str, Any]:
     """Convierte los filtros del dataclass a un diccionario serializable."""
-    values = asdict(filters)
-    for key, value in values.items():
-        if isinstance(value, date):
-            values[key] = value.isoformat()
-    return values
+    valores = asdict(filtros)
+    for clave, valor in valores.items():
+        if isinstance(valor, date):
+            valores[clave] = valor.isoformat()
+    return valores
 
 
-def _crear_fila_csv(row: Any) -> list[str]:
+def _crear_fila_csv(fila: Any) -> list[str]:
     return [
-        _formatear_fecha_hora(row.ocurrido_en),
-        row.get_tipo_evento_display(),
-        row.viaje.conductor.sede if row.viaje else '',
-        _crear_ruta(row),
-        crear_referencia_usuario(row.usuario_actor_id),
-        crear_referencia_usuario(row.usuario_afectado_id),
+        _formatear_fecha_hora(fila.ocurrido_en),
+        fila.get_tipo_evento_display(),
+        fila.viaje.conductor.sede if fila.viaje else '',
+        _crear_ruta(fila),
+        crear_referencia_usuario(fila.usuario_actor_id),
+        crear_referencia_usuario(fila.usuario_afectado_id),
     ]
 
 
-def _crear_ruta(row: Any) -> str:
-    if not row.viaje:
+def _crear_ruta(fila: Any) -> str:
+    if not fila.viaje:
         return ''
-    return f'{row.viaje.origen} -> {row.viaje.destino}'
+    return f'{fila.viaje.origen} -> {fila.viaje.destino}'
 
 
-def _formatear_fecha_hora(value: Any) -> str:
-    return timezone.localtime(value).isoformat()
+def _formatear_fecha_hora(valor: Any) -> str:
+    return timezone.localtime(valor).isoformat()
 
 
 def _registrar_exportacion(
-    administrator: Any,
-    filters: dict[str, Any],
-    purpose: str,
-    format_name: str,
-    count: int,
-    filename: str,
+    administrador: Any,
+    filtros: dict[str, Any],
+    proposito: str,
+    formato: str,
+    cantidad: int,
+    nombre_archivo: str,
 ) -> HistorialExportacion:
     return HistorialExportacion.objects.create(
-        administrador=administrator,
-        periodo_desde=_fecha_desde_filtro(filters.get('fecha_desde')),
-        periodo_hasta=_fecha_desde_filtro(filters.get('fecha_hasta')),
-        filtros=filters,
-        formato=format_name,
-        proposito=purpose,
-        cantidad_registros=count,
-        nombre_archivo=filename,
+        administrador=administrador,
+        periodo_desde=_fecha_desde_filtro(filtros.get('fecha_desde')),
+        periodo_hasta=_fecha_desde_filtro(filtros.get('fecha_hasta')),
+        filtros=filtros,
+        formato=formato,
+        proposito=proposito,
+        cantidad_registros=cantidad,
+        nombre_archivo=nombre_archivo,
         estado=HistorialExportacion.ESTADO_COMPLETADA,
     )
 
 
-def _fecha_desde_filtro(value: str | None) -> date | None:
-    return date.fromisoformat(value) if value else None
+def _fecha_desde_filtro(valor: str | None) -> date | None:
+    return date.fromisoformat(valor) if valor else None
 
 
-def _convertir_json_seguro(value: Any) -> Any:
-    if isinstance(value, dict):
+def _convertir_json_seguro(valor: Any) -> Any:
+    if isinstance(valor, dict):
         return {
-            key: _convertir_json_seguro(item) for key, item in value.items()
+            clave: _convertir_json_seguro(elemento)
+            for clave, elemento in valor.items()
         }
-    if isinstance(value, list):
-        return [_convertir_json_seguro(item) for item in value]
-    if isinstance(value, (date, Decimal)):
-        return str(value)
-    return value
+    if isinstance(valor, list):
+        return [_convertir_json_seguro(elemento) for elemento in valor]
+    if isinstance(valor, (date, Decimal)):
+        return str(valor)
+    return valor

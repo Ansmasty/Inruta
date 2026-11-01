@@ -4,7 +4,6 @@ from datetime import timedelta
 import hashlib
 import html
 import secrets
-from typing import Any
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -109,4 +108,3 @@ def _enviar_enlace_token_institucional(
         reverse(nombre_ruta, args=[token_plano])
     )
     enviar_correo_institucional(usuario, asunto, mensaje, url_enlace)
-

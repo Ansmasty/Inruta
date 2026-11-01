@@ -120,11 +120,7 @@ class PruebasValidadoresViajeYUsuario(SimpleTestCase):
         )
 
     def test_validar_cupos_limites_validos_e_invalidos(self) -> None:
-        """Caracteriza validar_cupos (1..8); hoy sin uso directo en vistas."""
-        # COMPORTAMIENTO ACTUAL (posible defecto): validar_cupos esta
-        # definida en validators.py y asociada a Viaje.cupos, pero las vistas
-        # RegistrarViaje y modificar_viaje no invocan full_clean() ni usan
-        # esta funcion directamente.
+        """Caracteriza validar_cupos (rango valido de 1 a 8 cupos)."""
         for cupo_valido in range(1, 9):
             with self.subTest(cupo=cupo_valido):
                 validar_cupos(cupo_valido)

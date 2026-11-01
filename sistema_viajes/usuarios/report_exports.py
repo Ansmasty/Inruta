@@ -1,7 +1,7 @@
 """Módulo de compatibilidad retrocompatible para exportación de reportes."""
 from administracion.report_exports import (
     EVENTOS_CANCELACION,
-    Echo,
+    BufferEco,
     FileResponse,
     StreamingHttpResponse,
     _convertir_json_seguro,
@@ -20,7 +20,7 @@ from administracion.report_exports import (
 
 __all__ = [
     'EVENTOS_CANCELACION',
-    'Echo',
+    'BufferEco',
     'FileResponse',
     'StreamingHttpResponse',
     '_convertir_json_seguro',

@@ -3,12 +3,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!config) return;
 
     const CSRF_TOKEN = config.dataset.csrf;
-    const VIAJE_ID = config.dataset.viajeId;
     const ORIGEN = config.dataset.origen;
     const DESTINO = config.dataset.destino;
     const PATENTE_REAL = config.dataset.patenteReal;
     const PATENTE_OFUSCADA = config.dataset.patenteOfuscada;
     const URL_HOME = config.dataset.urlHome;
+    const URL_CONFIRMAR_LLEGADA = config.dataset.urlConfirmarLlegada;
+    const URL_CANCELAR_RESERVA = config.dataset.urlCancelarReserva;
 
     // 1. Mapa Leaflet (OpenStreetMap Mirror sin 403)
     const mapa = L.map('mapa-seguimiento').setView([-36.7942, -73.0645], 12);
@@ -75,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!confirmacion.isConfirmed) return;
 
             try {
-                const response = await fetch(`/viaje/${VIAJE_ID}/confirmar-llegada/`, {
+                const response = await fetch(URL_CONFIRMAR_LLEGADA, {
                     method: 'POST',
                     headers: {
                         'X-CSRFToken': CSRF_TOKEN,
@@ -164,7 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!confirmacion.isConfirmed) return;
 
             try {
-                const response = await fetch(`/cancelar-reserva/${VIAJE_ID}/`, {
+                const response = await fetch(URL_CANCELAR_RESERVA, {
                     method: 'POST',
                     headers: {
                         'X-CSRFToken': CSRF_TOKEN,

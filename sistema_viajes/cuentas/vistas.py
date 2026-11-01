@@ -5,7 +5,7 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
@@ -15,7 +15,6 @@ from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
-from django.urls import reverse
 
 from nucleo.constantes import (
     CARRERAS_INSTITUCIONALES,
@@ -71,9 +70,9 @@ def iniciar_sesion(request: HttpRequest) -> HttpResponse:
         ip_cliente = obtener_ip_cliente(request)
         tipo_usuario_crudo = request.POST.get('tipo_usuario') or ''
         username = (request.POST.get('username') or '').strip()
-        password = request.POST.get('password') or ''
+        contrasena = request.POST.get('password') or ''
 
-        if not username or not password:
+        if not username or not contrasena:
             return JsonResponse({
                 'success': False,
                 'message': 'Debes ingresar usuario y contraseña.',
@@ -104,13 +103,13 @@ def iniciar_sesion(request: HttpRequest) -> HttpResponse:
         usuario = Usuario.objects.filter(username=username).first()
         if usuario is not None:
             usuario_existe = True
-            password_correcta = usuario.check_password(password)
+            contrasena_correcta = usuario.check_password(contrasena)
         else:
             usuario_existe = False
-            check_password(password, HASH_FICTICIO)
-            password_correcta = False
+            check_password(contrasena, HASH_FICTICIO)
+            contrasena_correcta = False
 
-        if not password_correcta:
+        if not contrasena_correcta:
             registrar_intento_limite('login', ip_cliente, username)
             registrador.warning(
                 'Intento de inicio de sesion fallido (usuario_existe=%s)',
@@ -153,8 +152,8 @@ def registrar_usuario(request: HttpRequest) -> HttpResponse:
         email = (request.POST.get('email') or '').strip().lower()
         carrera = request.POST.get('carrera')
         sede = request.POST.get('sede')
-        password = request.POST.get('password')
-        confirmar_password = request.POST.get('password2')
+        contrasena = request.POST.get('password')
+        confirmar_contrasena = request.POST.get('password2')
 
         es_ajax = es_peticion_ajax(request)
 
@@ -166,7 +165,7 @@ def registrar_usuario(request: HttpRequest) -> HttpResponse:
             )
         elif Usuario.objects.filter(email=email).exists():
             mensaje_error = 'El correo electrónico ya está registrado'
-        elif password != confirmar_password:
+        elif contrasena != confirmar_contrasena:
             mensaje_error = 'Las contraseñas no coinciden'
         elif Usuario.objects.filter(username=username).exists():
             mensaje_error = 'El nombre de usuario ya está registrado'
@@ -198,7 +197,7 @@ def registrar_usuario(request: HttpRequest) -> HttpResponse:
                     username=username,
                     nombre_completo=nombre_completo,
                     email=email,
-                    password=password,
+                    password=contrasena,
                     carrera=carrera,
                     sede=sede,
                     is_active=False,
@@ -405,16 +404,16 @@ def eliminar_cuenta(request: HttpRequest) -> HttpResponse:
             status=405,
         )
 
-    user = _obtener_usuario_autenticado(request)
-    password = request.POST.get('password')
+    usuario = _obtener_usuario_autenticado(request)
+    contrasena = request.POST.get('password')
 
-    if not password:
+    if not contrasena:
         return JsonResponse({
             'success': False,
             'message': 'Debes ingresar tu contraseña para eliminar la cuenta.',
         }, status=400)
 
-    if not check_password(password, user.password):
+    if not check_password(contrasena, usuario.password):
         return JsonResponse({
             'success': False,
             'message': 'Contraseña incorrecta',
@@ -422,8 +421,12 @@ def eliminar_cuenta(request: HttpRequest) -> HttpResponse:
 
     # Rechazar si tiene viajes como conductor activos o programados (D6/C7)
     if Viaje.objects.filter(
-        conductor=user,
-        estado__in=['programado', 'iniciado', 'en_viaje'],
+        conductor=usuario,
+        estado__in=[
+            Viaje.ESTADO_PROGRAMADO,
+            Viaje.ESTADO_INICIADO,
+            Viaje.ESTADO_EN_VIAJE,
+        ],
     ).exists():
         return JsonResponse({
             'success': False,
@@ -435,7 +438,7 @@ def eliminar_cuenta(request: HttpRequest) -> HttpResponse:
 
     # Rechazar si tiene reservas como pasajero activas (D6/C7)
     if ReservaViaje.objects.filter(
-        pasajero=user,
+        pasajero=usuario,
         estado__in=ReservaViaje.ESTADOS_ACTIVOS,
     ).exists():
         return JsonResponse({
@@ -447,24 +450,24 @@ def eliminar_cuenta(request: HttpRequest) -> HttpResponse:
         })
 
     with transaction.atomic():
-        user.is_active = False
-        user.first_name = ''
-        user.last_name = ''
-        user.nombre_completo = ''
-        user.carrera = ''
-        user.telefono = ''
-        user.vehiculo = ''
-        user.patente = ''
-        user.es_conductor = False
-        user.username = f'eliminado_{user.id}'
-        user.email = f'eliminado_{user.id}@inacapmail.cl'
-        user.set_unusable_password()
+        usuario.is_active = False
+        usuario.first_name = ''
+        usuario.last_name = ''
+        usuario.nombre_completo = ''
+        usuario.carrera = ''
+        usuario.telefono = ''
+        usuario.vehiculo = ''
+        usuario.patente = ''
+        usuario.es_conductor = False
+        usuario.username = f'eliminado_{usuario.id}'
+        usuario.email = f'eliminado_{usuario.id}@eliminado.invalid'
+        usuario.set_unusable_password()
         # Se conserva estrictamente el campo sede (D6)
-        user.save()
+        usuario.save()
 
         # Marcar como usados sus TokenUsuario pendientes
         TokenUsuario.objects.filter(
-            usuario=user,
+            usuario=usuario,
             usado=False,
         ).update(usado=True)
 
@@ -507,8 +510,8 @@ def _editar_perfil_usuario(
             status=405,
         )
 
-    user = _obtener_usuario_autenticado(request)
-    username_original = user.username
+    usuario = _obtener_usuario_autenticado(request)
+    username_original = usuario.username
     nuevo_username = (request.POST.get('username') or '').strip()
 
     if nuevo_username:
@@ -525,12 +528,12 @@ def _editar_perfil_usuario(
     for campo in campos_actualizables:
         valor = (request.POST.get(campo) or '').strip()
         if valor:
-            setattr(user, campo, valor)
+            setattr(usuario, campo, valor)
 
     if nuevo_username and nuevo_username != username_original:
         if (
             Usuario.objects.filter(username__iexact=nuevo_username)
-            .exclude(id=user.id)
+            .exclude(id=usuario.id)
             .exists()
         ):
             return _responder_error_perfil(
@@ -540,7 +543,7 @@ def _editar_perfil_usuario(
             )
 
     try:
-        user.save()
+        usuario.save()
     except IntegrityError:
         return _responder_error_perfil(
             request,
@@ -640,15 +643,3 @@ def perfil_usuario_pasajero(request: HttpRequest) -> HttpResponse:
         'cuentas/perfil_pasajero.html',
         {'usuario': usuario},
     )
-
-
-# Alias retrocompatibles
-InicioDeSesion = iniciar_sesion
-RegistrarUsuario = registrar_usuario
-RestablecerContraseña = restablecer_contrasena
-RestablecerContrasea = restablecer_contrasena
-CerrarSesion = cerrar_sesion
-EliminarCuenta = eliminar_cuenta
-CambiarContraseña = cambiar_contrasena
-CambiarContrasea = cambiar_contrasena
-vista_login = vista_inicio_sesion

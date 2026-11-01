@@ -251,4 +251,3 @@ class ReservaViaje(models.Model):
                 name='reserva_viaje_pasajero_unica',
             ),
         ]
-

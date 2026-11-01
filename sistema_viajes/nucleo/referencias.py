@@ -7,13 +7,13 @@ import hmac
 from django.conf import settings
 
 
-def crear_referencia_usuario(user_id: int | None) -> str:
+def crear_referencia_usuario(usuario_id: int | None) -> str:
     """Genera una referencia estable que no revela el ID interno."""
-    if user_id is None:
+    if usuario_id is None:
         return ''
-    digest = hmac.new(
+    resumen_hash = hmac.new(
         settings.SECRET_KEY.encode('utf-8'),
-        str(user_id).encode('utf-8'),
+        str(usuario_id).encode('utf-8'),
         hashlib.sha256,
     ).hexdigest()[:12].upper()
-    return f'USR-{digest}'
+    return f'USR-{resumen_hash}'

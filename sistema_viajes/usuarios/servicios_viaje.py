@@ -1,6 +1,7 @@
 """Fachada de compatibilidad para servicios de viaje y reservas."""
 import logging
 
+from alertas.servicios import generar_hash_alerta
 from viajes.servicios import (
     _enlace_seguimiento_pasajero,
     _enlace_viaje_activo_conductor,
@@ -15,7 +16,6 @@ from viajes.servicios import (
     cancelar_viaje_conductor,
     confirmar_llegada_pasajero,
     enviar_alerta_focalizada,
-    generar_hash_alerta,
     iniciar_viaje,
     marcar_pasajero_descendido,
     partir_en_viaje,

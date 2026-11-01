@@ -707,9 +707,8 @@ class PruebasVistasCicloVidaViaje(TestCase):
             'Ocurrió un error al procesar la reserva. '
             'Inténtalo nuevamente.'
         )
-        with patch.object(
-            servicios_viaje,
-            'reservar_cupo',
+        with patch(
+            'viajes.servicios.reservar_cupo',
             side_effect=RuntimeError('Fallo inesperado'),
         ):
             resp_500 = self.client.post(url)

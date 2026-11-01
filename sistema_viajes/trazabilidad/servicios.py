@@ -8,7 +8,8 @@ from django.db import transaction
 from .models import RegistroEventoViaje
 
 if TYPE_CHECKING:
-    from usuarios.models import Usuario, Viaje
+    from cuentas.models import Usuario
+    from viajes.models import Viaje
 
 registrador = logging.getLogger('usuarios.trazabilidad')
 

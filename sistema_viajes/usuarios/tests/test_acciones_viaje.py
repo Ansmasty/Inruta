@@ -183,7 +183,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
         argumentos = {'viaje_id': self.viaje.id}
 
         with patch(
-            'usuarios.servicios_viaje.confirmar_llegada_pasajero',
+            'viajes.servicios.confirmar_llegada_pasajero',
             side_effect=PermissionDenied('Denegado en confirmar_llegada'),
         ):
             url_confirmar = reverse('confirmar_llegada', kwargs=argumentos)
@@ -193,7 +193,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
             self.assertEqual(respuesta_confirmar.status_code, 403)
 
         with patch(
-            'usuarios.servicios_viaje.cancelar_reserva_pasajero',
+            'viajes.servicios.cancelar_reserva_pasajero',
             side_effect=PermissionDenied('Denegado en cancelar_reserva'),
         ):
             url_cancelar = reverse('cancelar_reserva', kwargs=argumentos)
@@ -203,7 +203,7 @@ class PruebasEjecutarAccionViajeUnitarias(TestCase):
             self.assertEqual(respuesta_cancelar.status_code, 403)
 
         with patch(
-            'usuarios.servicios_viaje.reservar_cupo',
+            'viajes.servicios.reservar_cupo',
             side_effect=PermissionDenied('Denegado en reservar_viaje'),
         ):
             url_reservar = reverse('reservar_viaje', kwargs=argumentos)

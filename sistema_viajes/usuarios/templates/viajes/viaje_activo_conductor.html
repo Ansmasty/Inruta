@@ -25,6 +25,9 @@
          data-origen="{{ viaje.origen }}"
          data-destino="{{ viaje.destino }}"
          data-url-destinos="{% url 'destinos_conductor' %}"
+         data-url-confirmar-llegada="{% url 'confirmar_llegada' viaje.id %}"
+         data-url-cancelar-reserva="{% url 'cancelar_reserva' viaje.id %}"
+         data-url-eliminar-viaje="{% url 'eliminar_viaje' viaje.id %}"
          style="display: none;"></div>
 
     <!-- Barra Superior -->

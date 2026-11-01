@@ -6,7 +6,7 @@ from django.urls import reverse
 from ..validators import validar_nombre_completo
 
 
-class PruebasNavbarAdministracion(TestCase):
+class PruebasBarraNavegacionAdministracion(TestCase):
     def setUp(self):
         self.staff = get_user_model().objects.create_user(
             username='admin1',

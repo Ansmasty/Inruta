@@ -18,6 +18,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from alertas.models import Alerta
+from alertas.servicios import generar_hash_alerta
 from cuentas.models import Usuario
 from nucleo.constantes import (
     ESTACIONAMIENTOS_POR_SEDE,
@@ -28,8 +29,8 @@ from nucleo.decoradores import solo_post
 from nucleo.http import es_peticion_ajax
 from trazabilidad.models import RegistroEventoViaje
 from trazabilidad.servicios import registrar_evento_viaje
-from usuarios import servicios_viaje
 
+from . import servicios as servicios_viaje
 from .acciones import ResultadoAccionViaje, ejecutar_accion_viaje
 from .models import ReservaViaje, TrayectoGeografico, Viaje
 from .validadores import validar_cupos, validar_hora_viaje
@@ -82,6 +83,27 @@ def _obtener_usuario_autenticado(request: HttpRequest) -> Usuario:
     return usuario
 
 
+def _renderizar_inicio_conductor(
+    request: HttpRequest,
+    error: str | None = None,
+    status: int = 200,
+) -> HttpResponse:
+    """Renderiza el inicio del conductor siempre con estacionamientos."""
+    usuario = _obtener_usuario_autenticado(request)
+    estacionamientos = ESTACIONAMIENTOS_POR_SEDE.get(
+        usuario.sede, [ESTACIONAMIENTO_POR_DEFECTO]
+    )
+    contexto: dict[str, Any] = {'estacionamientos': estacionamientos}
+    if error is not None:
+        contexto['error'] = error
+    return render(
+        request,
+        'viajes/inicio_conductor.html',
+        contexto,
+        status=status,
+    )
+
+
 @login_required
 def registrar_viaje(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
@@ -93,47 +115,36 @@ def registrar_viaje(request: HttpRequest) -> HttpResponse:
         conductor_id = request.user.id
 
         if not conductor_id:
-            return render(
-                request,
-                'viajes/inicio_conductor.html',
-                {'error': 'Conductor no identificado'},
+            return _renderizar_inicio_conductor(
+                request, 'Conductor no identificado'
             )
 
         try:
             conductor = Usuario.objects.get(id=conductor_id)
         except Usuario.DoesNotExist:
-            return render(
-                request,
-                'viajes/inicio_conductor.html',
-                {'error': 'Conductor no encontrado'},
+            return _renderizar_inicio_conductor(
+                request, 'Conductor no encontrado'
             )
 
         try:
             cupos_int = int(cupos)  # type: ignore[arg-type]
             validar_cupos(cupos_int)
         except (ValueError, TypeError):
-            return render(
+            return _renderizar_inicio_conductor(
                 request,
-                'viajes/inicio_conductor.html',
-                {'error': 'El número de cupos debe estar entre 1 y 8.'},
+                'El número de cupos debe estar entre 1 y 8.',
                 status=400,
             )
         except ValidationError as error_cupos:
-            return render(
-                request,
-                'viajes/inicio_conductor.html',
-                {'error': error_cupos.message},
-                status=400,
+            return _renderizar_inicio_conductor(
+                request, str(error_cupos.message), status=400
             )
 
         try:
             hora_valida = validar_hora_viaje(hora)
         except ValidationError as error_hora:
-            return render(
-                request,
-                'viajes/inicio_conductor.html',
-                {'error': error_hora.message},
-                status=400,
+            return _renderizar_inicio_conductor(
+                request, str(error_hora.message), status=400
             )
 
         try:
@@ -170,7 +181,7 @@ def registrar_viaje(request: HttpRequest) -> HttpResponse:
                     viaje=viaje,
                     tipo='nuevo_viaje',
                     prioridad=PRIORIDAD_ALERTA_MEDIA,
-                    hash_deduplicacion=servicios_viaje.generar_hash_alerta(
+                    hash_deduplicacion=generar_hash_alerta(
                         destinatario.id,
                         'nuevo_viaje',
                         viaje.id,
@@ -185,13 +196,11 @@ def registrar_viaje(request: HttpRequest) -> HttpResponse:
             return redirect('destinos_conductor')
         except IntegrityError as error_bd:
             registrador.error("Error al registrar el viaje: %s", error_bd)
-            return render(
-                request,
-                'viajes/inicio_conductor.html',
-                {'error': 'Error al registrar el viaje'},
+            return _renderizar_inicio_conductor(
+                request, 'Error al registrar el viaje'
             )
 
-    return render(request, 'viajes/inicio_conductor.html')
+    return _renderizar_inicio_conductor(request)
 
 
 @login_required
@@ -561,12 +570,13 @@ def inicio_conductor(request: HttpRequest) -> HttpResponse:
 @login_required
 def inicio_pasajero(request: HttpRequest) -> HttpResponse:
     usuario = _obtener_usuario_autenticado(request)
-    query = request.GET.get('q')
+    consulta = request.GET.get('q')
     error = None
     nohayviajes = None
-    if query:
+    if consulta:
         viajes = Viaje.objects.select_related('conductor').filter(
-            Q(destino__icontains=query) | Q(origen__icontains=query),
+            Q(destino__icontains=consulta)
+            | Q(origen__icontains=consulta),
             activo=True,
         )
         if not viajes:
@@ -760,16 +770,3 @@ def historial_viajes(request: HttpRequest) -> HttpResponse:
             len(cancelados_conductor) + len(cancelados_pasajero)
         ),
     })
-
-
-# Alias retrocompatibles
-RegistrarViaje = registrar_viaje
-homeConductor = inicio_conductor
-homePasajero = inicio_pasajero
-iniciar_viaje_view = accion_iniciar_viaje
-partir_viaje_view = accion_partir_viaje
-terminar_viaje_view = accion_terminar_viaje
-marcar_descenso_view = accion_marcar_descenso
-aceptar_reserva_view = accion_aceptar_reserva
-rechazar_reserva_view = accion_rechazar_reserva
-confirmar_llegada_view = accion_confirmar_llegada
