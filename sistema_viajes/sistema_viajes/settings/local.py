@@ -3,6 +3,7 @@
 Hereda de base.py y sobreescribe parametros especificos de depuracion.
 """
 import copy
+from typing import Any
 
 from decouple import Csv, config
 
@@ -18,7 +19,7 @@ LOG_LEVEL = (
     .strip()
     .upper()
 )
-LOGGING = copy.deepcopy(_BASE_LOGGING)
+LOGGING: dict[str, Any] = copy.deepcopy(_BASE_LOGGING)
 LOGGING['root']['level'] = LOG_LEVEL
 for _cfg_logger in LOGGING['loggers'].values():
     _cfg_logger['level'] = LOG_LEVEL

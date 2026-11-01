@@ -75,11 +75,18 @@ def obtener_catalogo_coordenadas() -> dict[str, list[float]]:
     return catalogo
 
 
+def _obtener_usuario_autenticado(request: HttpRequest) -> Usuario:
+    """Retorna el usuario autenticado validando su tipo para mypy."""
+    usuario = request.user
+    assert isinstance(usuario, Usuario)
+    return usuario
+
+
 @login_required
 def RegistrarViaje(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
-        origen = request.POST.get('origen')
-        destino = request.POST.get('destino')
+        origen = request.POST.get('origen') or ''
+        destino = request.POST.get('destino') or ''
         hora = request.POST.get('hora')
         cupos = request.POST.get('cupos')
 
@@ -191,10 +198,11 @@ def RegistrarViaje(request: HttpRequest) -> HttpResponse:
 @solo_post
 def reservar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
     punto_bajada = request.POST.get('punto_bajada', '').strip() or None
+    usuario = _obtener_usuario_autenticado(request)
 
     def _accion() -> ResultadoAccionViaje:
         servicios_viaje.reservar_cupo(
-            viaje_id, request.user, punto_bajada=punto_bajada
+            viaje_id, usuario, punto_bajada=punto_bajada
         )
         return ('¡Cupo reservado con éxito!', {}, False)
 
@@ -224,10 +232,11 @@ def cancelar_reserva(request: HttpRequest, viaje_id: int) -> HttpResponse:
     motivo = request.POST.get(
         'motivo', 'Cancelación voluntaria por el pasajero'
     ).strip()
+    usuario = _obtener_usuario_autenticado(request)
 
     def _accion() -> ResultadoAccionViaje:
         _, fue_penalizado = servicios_viaje.cancelar_reserva_pasajero(
-            viaje_id, request.user, motivo=motivo
+            viaje_id, usuario, motivo=motivo
         )
         if fue_penalizado:
             mensaje = (
@@ -250,10 +259,11 @@ def eliminar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
     """Cancela un viaje del conductor manteniendo la trazabilidad historica."""
     motivo = request.POST.get('motivo', 'Cancelado por el conductor').strip()
     detalles = request.POST.get('detalles', '').strip()
+    usuario = _obtener_usuario_autenticado(request)
 
     def _accion() -> ResultadoAccionViaje:
         _, fue_penalizado = servicios_viaje.cancelar_viaje_conductor(
-            viaje_id, request.user, motivo=motivo, detalles=detalles
+            viaje_id, usuario, motivo=motivo, detalles=detalles
         )
         mensaje = (
             'El viaje ha sido cancelado y los pasajeros han sido notificados.'
@@ -274,8 +284,10 @@ def eliminar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
 @login_required
 @solo_post
 def iniciar_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
+
     def _accion() -> ResultadoAccionViaje:
-        viaje = servicios_viaje.iniciar_viaje(viaje_id, request.user)
+        viaje = servicios_viaje.iniciar_viaje(viaje_id, usuario)
         mensaje = (
             'Viaje iniciado. Se ha notificado a tus pasajeros que estás '
             'en el punto de encuentro.'
@@ -291,8 +303,10 @@ def iniciar_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
 @login_required
 @solo_post
 def partir_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
+
     def _accion() -> ResultadoAccionViaje:
-        viaje = servicios_viaje.partir_en_viaje(viaje_id, request.user)
+        viaje = servicios_viaje.partir_en_viaje(viaje_id, usuario)
         mensaje = (
             '¡En camino! El viaje ahora figura en ruta hacia el destino.'
         )
@@ -307,8 +321,10 @@ def partir_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
 @login_required
 @solo_post
 def terminar_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
+
     def _accion() -> ResultadoAccionViaje:
-        viaje = servicios_viaje.terminar_viaje(viaje_id, request.user)
+        viaje = servicios_viaje.terminar_viaje(viaje_id, usuario)
         mensaje = (
             'El viaje ha finalizado con éxito. '
             '¡Gracias por compartir tu ruta!'
@@ -326,9 +342,11 @@ def terminar_viaje_view(request: HttpRequest, viaje_id: int) -> HttpResponse:
 def marcar_descenso_view(
     request: HttpRequest, viaje_id: int, pasajero_id: int
 ) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
+
     def _accion() -> ResultadoAccionViaje:
         reserva = servicios_viaje.marcar_pasajero_descendido(
-            viaje_id, request.user, pasajero_id
+            viaje_id, usuario, pasajero_id
         )
         mensaje = (
             f'Se registró la bajada de {reserva.pasajero.nombre_completo}.'
@@ -346,9 +364,11 @@ def marcar_descenso_view(
 def aceptar_reserva_view(
     request: HttpRequest, viaje_id: int, pasajero_id: int
 ) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
+
     def _accion() -> ResultadoAccionViaje:
         reserva = servicios_viaje.aceptar_solicitud_reserva(
-            viaje_id, request.user, pasajero_id
+            viaje_id, usuario, pasajero_id
         )
         mensaje = (
             f'Has aceptado a {reserva.pasajero.nombre_completo} en tu viaje.'
@@ -368,10 +388,11 @@ def rechazar_reserva_view(
     request: HttpRequest, viaje_id: int, pasajero_id: int
 ) -> HttpResponse:
     motivo = request.POST.get('motivo', 'Cupo no disponible').strip()
+    usuario = _obtener_usuario_autenticado(request)
 
     def _accion() -> ResultadoAccionViaje:
         reserva = servicios_viaje.rechazar_solicitud_reserva(
-            viaje_id, request.user, pasajero_id, motivo=motivo
+            viaje_id, usuario, pasajero_id, motivo=motivo
         )
         mensaje = (
             f'Has rechazado la solicitud de '
@@ -391,9 +412,11 @@ def rechazar_reserva_view(
 def confirmar_llegada_view(
     request: HttpRequest, viaje_id: int
 ) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
+
     def _accion() -> ResultadoAccionViaje:
         reserva = servicios_viaje.confirmar_llegada_pasajero(
-            viaje_id, request.user
+            viaje_id, usuario
         )
         mensaje = '¡Has confirmado tu llegada conforme!'
         return (mensaje, {'estado_reserva': reserva.estado}, False)
@@ -409,7 +432,8 @@ def modificar_viaje(
     request: HttpRequest, viaje_id: int
 ) -> HttpResponse:
     """Permite al conductor modificar un viaje en estado programado."""
-    viaje = get_object_or_404(Viaje, id=viaje_id, conductor=request.user)
+    usuario = _obtener_usuario_autenticado(request)
+    viaje = get_object_or_404(Viaje, id=viaje_id, conductor=usuario)
 
     if viaje.estado != Viaje.ESTADO_PROGRAMADO:
         return render(
@@ -428,7 +452,7 @@ def modificar_viaje(
         with transaction.atomic():
             viaje_bloqueado = (
                 Viaje.objects.select_for_update()
-                .filter(id=viaje_id, conductor=request.user)
+                .filter(id=viaje_id, conductor=usuario)
                 .first()
             )
             if not viaje_bloqueado:
@@ -512,7 +536,7 @@ def modificar_viaje(
             registrar_evento_viaje(
                 viaje_bloqueado,
                 RegistroEventoViaje.EVENTO_MODIFICACION,
-                actor=request.user,
+                actor=usuario,
                 origen=origen,
                 destino=destino,
                 cupos=nuevo_cupos,
@@ -524,7 +548,8 @@ def modificar_viaje(
 
 @login_required
 def homeConductor(request: HttpRequest) -> HttpResponse:
-    sede_usuario = request.user.sede
+    usuario = _obtener_usuario_autenticado(request)
+    sede_usuario = usuario.sede
     estacionamientos = ESTACIONAMIENTOS_POR_SEDE.get(
         sede_usuario, [ESTACIONAMIENTO_POR_DEFECTO]
     )
@@ -535,6 +560,7 @@ def homeConductor(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def homePasajero(request: HttpRequest) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
     query = request.GET.get('q')
     error = None
     nohayviajes = None
@@ -553,7 +579,7 @@ def homePasajero(request: HttpRequest) -> HttpResponse:
     # Mapeo de reservas activas del usuario
     # (excluyendo canceladas y rechazadas)
     reservas_qs = (
-        ReservaViaje.objects.filter(pasajero=request.user)
+        ReservaViaje.objects.filter(pasajero=usuario)
         .exclude(
             estado__in=[
                 ReservaViaje.Estado.CANCELADO,
@@ -567,7 +593,7 @@ def homePasajero(request: HttpRequest) -> HttpResponse:
         if r.viaje_id not in reservas_usuario:
             reservas_usuario[r.viaje_id] = r
     for v in viajes:
-        v.mi_reserva = reservas_usuario.get(v.id)
+        setattr(v, 'mi_reserva', reservas_usuario.get(v.id))
     return render(
         request,
         'VistaPasajero.html',
@@ -582,7 +608,7 @@ def homePasajero(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def vista_destinos(request: HttpRequest) -> HttpResponse:
-    conductor = request.user
+    conductor = _obtener_usuario_autenticado(request)
     viajes = Viaje.objects.filter(conductor=conductor)
     nohayviajes = None
     if not viajes:
@@ -599,10 +625,11 @@ def vista_destinos(request: HttpRequest) -> HttpResponse:
 def vista_viaje_activo_conductor(
     request: HttpRequest, viaje_id: int
 ) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
     viaje = get_object_or_404(
         Viaje.objects.select_related('conductor'),
         id=viaje_id,
-        conductor=request.user,
+        conductor=usuario,
     )
     reservas = viaje.reservas_detalle.select_related('pasajero').all()
     solicitudes_pendientes = reservas.filter(
@@ -631,16 +658,17 @@ def vista_seguimiento_pasajero(
     request: HttpRequest,
     viaje_id: int,
 ) -> HttpResponse:
+    usuario = _obtener_usuario_autenticado(request)
     viaje = get_object_or_404(
         Viaje.objects.select_related('conductor'), id=viaje_id
     )
 
     # Validar que tenga reserva confirmada
     reserva = viaje.reservas_detalle.filter(
-        pasajero=request.user,
+        pasajero=usuario,
         estado__in=ReservaViaje.ESTADOS_CONFIRMADOS,
     ).first()
-    if not reserva and request.user != viaje.conductor:
+    if not reserva and usuario != viaje.conductor:
         return HttpResponseForbidden(
             'No tienes una reserva confirmada en este viaje.'
         )
@@ -662,7 +690,7 @@ def vista_seguimiento_pasajero(
 @login_required
 def historial_viajes(request: HttpRequest) -> HttpResponse:
     """Vista unificada del historial de viajes con evaluacion en memoria."""
-    usuario = request.user
+    usuario = _obtener_usuario_autenticado(request)
 
     viajes_conductor = list(
         Viaje.objects.filter(conductor=usuario)

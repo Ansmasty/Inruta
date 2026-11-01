@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -28,7 +28,9 @@ def responder_error_accion_viaje(
             {'success': False, 'message': mensaje_error}, status=400
         )
     messages.error(request, mensaje_error)
-    return redirect(destino_redireccion, **kwargs_redireccion)
+    return cast(
+        HttpResponse, redirect(destino_redireccion, **kwargs_redireccion)
+    )
 
 
 def ejecutar_accion_viaje(
@@ -53,5 +55,6 @@ def ejecutar_accion_viaje(
         return responder_error_accion_viaje(
             request, error, destino_redireccion, **kwargs_redireccion
         )
-    return redirect(destino_redireccion, **kwargs_redireccion)
-
+    return cast(
+        HttpResponse, redirect(destino_redireccion, **kwargs_redireccion)
+    )

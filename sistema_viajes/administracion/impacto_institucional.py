@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 from django.db.models import (
     Count,
@@ -66,10 +66,13 @@ class ServicioImpactoInstitucional:
         )
         # Regla de negocio: cada pasajero movilizado representa un vehiculo
         # evitado en la via
-        return reservas.aggregate(
-            co2_kg=Coalesce(Sum(co2_por_reserva), Value(Decimal('0'))),
-            vehiculos_evitados=Count('usuario_afectado', distinct=True),
-            pasajeros_movilizados=Count('usuario_afectado', distinct=True),
+        return cast(
+            dict[str, Any],
+            reservas.aggregate(
+                co2_kg=Coalesce(Sum(co2_por_reserva), Value(Decimal('0'))),
+                vehiculos_evitados=Count('usuario_afectado', distinct=True),
+                pasajeros_movilizados=Count('usuario_afectado', distinct=True),
+            ),
         )
 
     @classmethod
@@ -81,12 +84,15 @@ class ServicioImpactoInstitucional:
             * F('viaje__trayecto__costo_combustible_km'),
             output_field=DecimalField(max_digits=14, decimal_places=2),
         )
-        return reservas.aggregate(
-            ahorro_combustible=Coalesce(
-                Sum(ahorro_por_reserva),
-                Value(Decimal('0')),
+        return cast(
+            dict[str, Any],
+            reservas.aggregate(
+                ahorro_combustible=Coalesce(
+                    Sum(ahorro_por_reserva),
+                    Value(Decimal('0')),
+                ),
+                viajes_con_ahorro=Count('viaje_id', distinct=True),
             ),
-            viajes_con_ahorro=Count('viaje_id', distinct=True),
         )
 
     @staticmethod

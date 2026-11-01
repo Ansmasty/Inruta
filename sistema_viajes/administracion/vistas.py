@@ -4,7 +4,7 @@ from dataclasses import asdict
 from datetime import date
 import hashlib
 import logging
-from typing import Any
+from typing import Any, cast
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
@@ -87,14 +87,17 @@ CACHE_TTL_METRICAS_DASHBOARD = 5 * 60
 
 def _obtener_sedes_cacheadas() -> list[str]:
     """Obtiene sedes unicas desde cache o base de datos por 24 horas (D1)."""
-    return cache.get_or_set(
-        'catalogo_sedes_usuarios',
-        lambda: list(
-            Usuario.objects.values_list('sede', flat=True)
-            .distinct()
-            .order_by('sede')
+    return cast(
+        list[str],
+        cache.get_or_set(
+            'catalogo_sedes_usuarios',
+            lambda: list(
+                Usuario.objects.values_list('sede', flat=True)
+                .distinct()
+                .order_by('sede')
+            ),
+            timeout=CACHE_TTL_SEDES,
         ),
-        timeout=CACHE_TTL_SEDES,
     )
 
 
@@ -289,8 +292,11 @@ def admin_assign_reward(request: HttpRequest) -> HttpResponse:
             request.POST.get('usuario_token', ''),
             salt='inruta-ranking-user',
         )
+        recompensa_id = request.POST.get('recompensa_id')
+        if not recompensa_id:
+            raise ValueError('Recompensa requerida')
         recompensa = Recompensa.objects.get(
-            pk=request.POST.get('recompensa_id'),
+            pk=int(recompensa_id),
             activa=True,
         )
     except (

@@ -1,16 +1,26 @@
+// @ts-check
 /**
  * Controlador de la vista de inicio de sesion, alternancia de paneles,
  * modales legales y recuperacion de contrasena.
+ *
+ * @typedef {object} OpcionesAlerta
+ * @property {string} [title] - Titulo de la alerta modal.
+ * @property {string} [text] - Cuerpo textual descriptivo del mensaje.
+ * @property {'success'|'error'|'warning'|'info'|'question'} [icon] - Icono visual.
+ * @property {string} [confirmButtonText] - Texto del boton de confirmacion.
  */
 import { peticionPost } from '../nucleo/http.js';
 import { abrirModalBootstrap } from '../navegacion/menu_desplegable.js';
 
 /**
  * Muestra alertas con SweetAlert2 si esta disponible o alert de respaldo.
- * @param {object} opciones
+ * @param {OpcionesAlerta} opciones - Parametros de visualizacion de alerta.
+ * @returns {Promise<any>}
  */
 function mostrarAlerta(opciones) {
+    // @ts-ignore
     if (window.Swal && typeof window.Swal.fire === 'function') {
+        // @ts-ignore
         return window.Swal.fire(opciones);
     }
     window.alert(opciones.text || opciones.title || '');
@@ -42,13 +52,13 @@ function configurarOverlay() {
     }
 
     function mostrarOverlayIzquierda() {
-        overlay.classList.add('left');
+        overlay?.classList.add('left');
         if (overlayContentRegistro) overlayContentRegistro.style.display = 'none';
         if (overlayContentLogin) overlayContentLogin.style.display = 'flex';
     }
 
     function mostrarOverlayDerecha() {
-        overlay.classList.remove('left');
+        overlay?.classList.remove('left');
         if (overlayContentRegistro) overlayContentRegistro.style.display = 'flex';
         if (overlayContentLogin) overlayContentLogin.style.display = 'none';
     }
@@ -79,7 +89,10 @@ function configurarOverlay() {
  * Configura el envio AJAX del formulario de inicio de sesion.
  */
 function configurarFormularioLogin() {
-    const formLogin = document.getElementById('form-login');
+    /** @type {HTMLFormElement|null} */
+    const formLogin = /** @type {HTMLFormElement|null} */ (
+        document.getElementById('form-login')
+    );
     if (!formLogin) {
         return;
     }
@@ -145,8 +158,9 @@ function configurarFormularioLogin() {
  * Configura la solicitud de recuperacion de contrasena institucional.
  */
 function configurarRecuperacionContrasena() {
-    const formRecuperar = document.getElementById(
-        'form-recuperar-contrasena'
+    /** @type {HTMLFormElement|null} */
+    const formRecuperar = /** @type {HTMLFormElement|null} */ (
+        document.getElementById('form-recuperar-contrasena')
     );
     const enlaceOlvido = document.getElementById('form-olv-link');
 
@@ -217,8 +231,14 @@ function configurarModalesLegales() {
  * Configura la dependencia entre la seleccion de Sede y Carrera.
  */
 function configurarSedeCarrera() {
-    const sedeSelect = document.getElementById('sede-registro');
-    const carreraSelect = document.getElementById('carrera-registro');
+    /** @type {HTMLSelectElement|null} */
+    const sedeSelect = /** @type {HTMLSelectElement|null} */ (
+        document.getElementById('sede-registro')
+    );
+    /** @type {HTMLSelectElement|null} */
+    const carreraSelect = /** @type {HTMLSelectElement|null} */ (
+        document.getElementById('carrera-registro')
+    );
 
     if (sedeSelect && carreraSelect) {
         carreraSelect.disabled = !sedeSelect.value;
@@ -249,4 +269,3 @@ if (document.readyState === 'loading') {
 } else {
     inicializarInicioSesion();
 }
-

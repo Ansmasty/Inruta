@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -122,29 +122,32 @@ class ServicioDashboard:
 
     @staticmethod
     def _resumen(eventos: Any, viajes_ids: Any) -> dict[str, Any]:
-        return eventos.aggregate(
-            viajes_publicados=Count(
-                'viaje',
-                filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_CREACION),
-                distinct=True,
-            ),
-            reservas=Count(
-                'id',
-                filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_RESERVA),
-            ),
-            cancelaciones=Count(
-                'id',
-                filter=Q(
-                    tipo_evento__in=[
-                        RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
-                        RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
-                    ]
+        return cast(
+            dict[str, Any],
+            eventos.aggregate(
+                viajes_publicados=Count(
+                    'viaje',
+                    filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_CREACION),
+                    distinct=True,
                 ),
-            ),
-            finalizaciones=Count(
-                'viaje',
-                filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_TERMINO),
-                distinct=True,
+                reservas=Count(
+                    'id',
+                    filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_RESERVA),
+                ),
+                cancelaciones=Count(
+                    'id',
+                    filter=Q(
+                        tipo_evento__in=[
+                            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+                            RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+                        ]
+                    ),
+                ),
+                finalizaciones=Count(
+                    'viaje',
+                    filter=Q(tipo_evento=RegistroEventoViaje.EVENTO_TERMINO),
+                    distinct=True,
+                ),
             ),
         )
 

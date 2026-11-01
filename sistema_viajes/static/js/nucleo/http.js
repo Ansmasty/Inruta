@@ -1,13 +1,20 @@
+// @ts-check
 /**
  * Cliente HTTP unificado con soporte automatico para CSRF y AJAX.
+ *
+ * @typedef {object} RespuestaJsonEstandar
+ * @property {boolean} success - Indica si la operacion concluyo con exito.
+ * @property {string} message - Mensaje explicativo o de error.
+ * @property {string} [tipo_usuario] - Tipo de rol asignado si aplica.
+ * @property {string} [estado] - Estado asignado a la entidad tras la accion.
  */
 import { obtenerTokenCsrf } from './csrf.js';
 
 /**
  * Ejecuta una peticion HTTP agregando encabezados de seguridad y AJAX.
- * @param {string} url
- * @param {RequestInit} [opciones={}]
- * @returns {Promise<Response>}
+ * @param {string} url - Ruta relativa o absoluta del endpoint de destino.
+ * @param {RequestInit} [opciones={}] - Opciones nativas de configuracion fetch.
+ * @returns {Promise<Response>} Promesa con la respuesta HTTP obtenida.
  */
 export async function peticionHttp(url, opciones = {}) {
     const cabeceras = new Headers(opciones.headers || {});
@@ -31,12 +38,13 @@ export async function peticionHttp(url, opciones = {}) {
 
 /**
  * Envia una solicitud POST procesando FormData u objetos serializables.
- * @param {string} url
- * @param {FormData|object|string|null} cuerpo
- * @param {RequestInit} [opcionesAdicionales={}]
- * @returns {Promise<Response>}
+ * @param {string} url - Ruta de destino de la peticion POST.
+ * @param {FormData|object|string|null} cuerpo - Datos enviados en el cuerpo.
+ * @param {RequestInit} [opcionesAdicionales={}] - Configuraciones adicionales.
+ * @returns {Promise<Response>} Promesa con la respuesta del servidor.
  */
 export async function peticionPost(url, cuerpo, opcionesAdicionales = {}) {
+    /** @type {RequestInit} */
     const opciones = {
         method: 'POST',
         ...opcionesAdicionales
@@ -57,10 +65,10 @@ export async function peticionPost(url, cuerpo, opcionesAdicionales = {}) {
 }
 
 /**
- * Envia una solicitud GET con encabezados AJAX.
- * @param {string} url
- * @param {RequestInit} [opcionesAdicionales={}]
- * @returns {Promise<Response>}
+ * Envia una solicitud GET con encabezados AJAX preconfigurados.
+ * @param {string} url - Endpoint GET que se consultara.
+ * @param {RequestInit} [opcionesAdicionales={}] - Opciones fetch adicionales.
+ * @returns {Promise<Response>} Promesa con la respuesta del servidor.
  */
 export async function peticionGet(url, opcionesAdicionales = {}) {
     return peticionHttp(url, {
@@ -68,4 +76,3 @@ export async function peticionGet(url, opcionesAdicionales = {}) {
         ...opcionesAdicionales
     });
 }
-

@@ -58,6 +58,13 @@ def _renderizar_vista_inicio_sesion(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _obtener_usuario_autenticado(request: HttpRequest) -> Usuario:
+    """Retorna el usuario autenticado validando su tipo para mypy."""
+    usuario = request.user
+    assert isinstance(usuario, Usuario)
+    return usuario
+
+
 def InicioDeSesion(request: HttpRequest) -> HttpResponse:
     """Autentica a un usuario verificando limites, rol y credenciales."""
     if request.method == 'POST':
@@ -114,7 +121,7 @@ def InicioDeSesion(request: HttpRequest) -> HttpResponse:
                 'message': 'Usuario o contraseña incorrectos.',
             }, status=401)
 
-        if not usuario.is_active:
+        if usuario is None or not usuario.is_active:
             registrador.warning(
                 'Intento de inicio de sesion en cuenta inactiva '
                 '(usuario_existe=%s)',
@@ -151,7 +158,9 @@ def RegistrarUsuario(request: HttpRequest) -> HttpResponse:
 
         es_ajax = es_peticion_ajax(request)
 
-        if not email.endswith('@inacapmail.cl'):
+        if not username:
+            mensaje_error = 'El nombre de usuario es requerido'
+        elif not email.endswith('@inacapmail.cl'):
             mensaje_error = (
                 'El correo electrónico debe terminar en @inacapmail.cl'
             )
@@ -166,7 +175,9 @@ def RegistrarUsuario(request: HttpRequest) -> HttpResponse:
                 validar_nombre_completo(nombre_completo or '')
                 mensaje_error = None
             except ValidationError as exc:
-                mensaje_error = exc.message
+                mensaje_error = str(
+                    exc.message if hasattr(exc, 'message') else exc
+                )
 
         if mensaje_error:
             if es_ajax:
@@ -180,6 +191,7 @@ def RegistrarUsuario(request: HttpRequest) -> HttpResponse:
                 {'error': mensaje_error},
             )
 
+        assert username is not None
         try:
             with transaction.atomic():
                 usuario = Usuario.objects.create_user(
@@ -393,7 +405,7 @@ def EliminarCuenta(request: HttpRequest) -> HttpResponse:
             status=405,
         )
 
-    user = request.user
+    user = _obtener_usuario_autenticado(request)
     password = request.POST.get('password')
 
     if not password:
@@ -469,7 +481,8 @@ def _responder_error_perfil(
     mensaje_error: str,
 ) -> HttpResponse:
     """Renderiza plantilla con error 400 y usuario limpio de BD (D8)."""
-    usuario_recargado = Usuario.objects.get(pk=request.user.pk)
+    usuario = _obtener_usuario_autenticado(request)
+    usuario_recargado = Usuario.objects.get(pk=usuario.pk)
     return render(
         request,
         plantilla,
@@ -494,7 +507,7 @@ def _editar_perfil_usuario(
             status=405,
         )
 
-    user = request.user
+    user = _obtener_usuario_autenticado(request)
     username_original = user.username
     nuevo_username = (request.POST.get('username') or '').strip()
 
@@ -577,7 +590,7 @@ def CambiarContraseña(request: HttpRequest) -> HttpResponse:
             status=405,
         )
 
-    usuario = request.user
+    usuario = _obtener_usuario_autenticado(request)
     try:
         _enviar_enlace_token_institucional(
             request,
@@ -611,7 +624,7 @@ def vista_login(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def perfil_usuario_conductor(request: HttpRequest) -> HttpResponse:
-    usuario = request.user
+    usuario = _obtener_usuario_autenticado(request)
     return render(
         request,
         'VistaPerfilUsuarioConductor.html',
@@ -621,10 +634,9 @@ def perfil_usuario_conductor(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def perfil_usuario_pasajero(request: HttpRequest) -> HttpResponse:
-    usuario = request.user
+    usuario = _obtener_usuario_autenticado(request)
     return render(
         request,
         'VistaPerfilUsuarioPasajero.html',
         {'usuario': usuario},
     )
-
