@@ -138,3 +138,46 @@ document.addEventListener('DOMContentLoaded', function() {
     // Refrescar el conteo de alertas cada minuto
     setInterval(cargarConteoAlertas, 60000);
 });
+
+/**
+ * Detecta y despliega alertas de validacion del servidor pasadas mediante data-error.
+ * @returns {void}
+ */
+function inicializarAlertasServidor() {
+    const elementoConError = (
+        (document.body && document.body.dataset && document.body.dataset.error)
+            ? document.body
+            : document.querySelector('[data-error]')
+    );
+    if (!elementoConError) {
+        return;
+    }
+
+    const errorMensaje = (
+        elementoConError.getAttribute('data-error')
+        || (elementoConError instanceof HTMLElement ? elementoConError.dataset.error : '')
+    );
+    if (!errorMensaje) {
+        return;
+    }
+
+    if (window.Swal && typeof window.Swal.fire === 'function') {
+        window.Swal.fire({
+            icon: 'error',
+            title: 'Error de validación',
+            text: errorMensaje,
+            confirmButtonColor: '#d33',
+        });
+    } else if (typeof window.mostrarAlerta === 'function') {
+        window.mostrarAlerta('error', 'Error de validación', errorMensaje);
+    } else {
+        window.alert(errorMensaje);
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', inicializarAlertasServidor);
+} else {
+    inicializarAlertasServidor();
+}
+

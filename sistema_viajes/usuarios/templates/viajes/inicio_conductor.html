@@ -78,7 +78,8 @@
     data-url-eliminar-cuenta="{% url 'eliminar_cuenta' %}"
     data-url-inicio-sesion="{% url 'iniciar_sesion' %}"
     data-url-alertas="{% url 'ver_alertas' %}"
-    data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}">
+    data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}"
+    {% if error %}data-error="{{ error }}"{% endif %}>
 <div class="container-fluid d-flex flex-column justify-content-center align-items-center p-0">
     <!-- Header -->
     <div class="w-100 bg-black d-flex align-items-center px-4 py-3 shadow-card">
@@ -182,11 +183,6 @@
                     <div class="d-grid">
                         <button class="btn btn-red fw-semibold" type="submit">Guardar</button>
                     </div>
-                    {% if error %}
-                    <div class="alert alert-danger mt-3" id="error-message" role="alert">
-                        {{ error }}
-                    </div>
-                    {% endif %}
                 </form>
                 <div class="d-grid mt-3">
                     <a class="btn btn-red fw-semibold" href="{% url 'destinos_conductor' %}">Mis Destinos</a>
@@ -279,11 +275,6 @@
                         <label for="password-actual" class="form-label">Contraseña actual:</label>
                         <input type="password" id="password-actual" class="form-control" name="password" required>
                     </div>
-                    {% if error %}
-                    <div class="alert alert-danger mt-3" id="error-message" role="alert">
-                        {{ error }}
-                    </div>
-                    {% endif %}
                     <div class="modal-footer bg-light rounded-bottom-4">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                         <button type="submit" class="btn btn-danger">Eliminar cuenta</button>
