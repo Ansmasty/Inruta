@@ -644,7 +644,7 @@ def inicio_pasajero(request: HttpRequest) -> HttpResponse:
 @login_required
 def vista_destinos(request: HttpRequest) -> HttpResponse:
     conductor = _obtener_usuario_autenticado(request)
-    viajes = Viaje.objects.filter(conductor=conductor)
+    viajes = Viaje.objects.filter(conductor=conductor, activo=True)
     nohayviajes = None
     if not viajes:
         nohayviajes = 'En este momento no tienes ningún viaje registrado'
@@ -704,9 +704,15 @@ def vista_seguimiento_pasajero(
         estado__in=ReservaViaje.ESTADOS_CONFIRMADOS,
     ).first()
     if not reserva and usuario != viaje.conductor:
-        return HttpResponseForbidden(
-            'No tienes una reserva confirmada en este viaje.'
+        mensaje_error = (
+            'No tienes una reserva activa para seguir este viaje.'
         )
+        if es_peticion_ajax(request):
+            return JsonResponse(
+                {'success': False, 'message': mensaje_error}, status=403
+            )
+        messages.error(request, mensaje_error)
+        return redirect('inicio_pasajero')
     patente_original = viaje.conductor.patente or 'Sin Patente'
     if len(patente_original) >= 4:
         patente_ofuscada = (

@@ -4,10 +4,12 @@ from django.urls import reverse
 
 from ..models import ReservaViaje, Viaje
 from .utilidades import (
+    CABECERA_AJAX,
     crear_conductor,
     crear_reserva,
     crear_usuario,
     crear_viaje,
+    extraer_mensajes_respuesta,
     iniciar_sesion_cliente,
 )
 
@@ -164,11 +166,11 @@ class PruebasVistasConsultasYContexto(TestCase):
         """Verifica contexto de vista_destinos (viajes y nohayviajes)."""
         url = reverse('destinos_conductor')
 
-        # Conductor con 4 viajes registrados
+        # Conductor con 4 viajes creados (2 activos: programado e iniciado)
         iniciar_sesion_cliente(self.client, self.conductor)
         resp_con = self.client.get(url)
         self.assertEqual(resp_con.status_code, 200)
-        self.assertEqual(resp_con.context['viajes'].count(), 4)
+        self.assertEqual(resp_con.context['viajes'].count(), 2)
         self.assertIsNone(resp_con.context['nohayviajes'])
 
         # Usuario sin viajes conducidos
@@ -180,6 +182,16 @@ class PruebasVistasConsultasYContexto(TestCase):
             resp_sin.context['nohayviajes'],
             'En este momento no tienes ningún viaje registrado',
         )
+
+    def test_vista_destinos_excluye_viajes_inactivos(self) -> None:
+        """Verifica que vista_destinos excluya viajes con activo=False."""
+        url = reverse('destinos_conductor')
+        iniciar_sesion_cliente(self.client, self.conductor)
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        ids_esperados = {self.viaje_prog.id, self.viaje_iniciado.id}
+        ids_obtenidos = {v.id for v in resp.context['viajes']}
+        self.assertEqual(ids_obtenidos, ids_esperados)
 
     def test_historial_viajes_conteos_y_clasificacion_por_estado(
         self,
@@ -259,18 +271,40 @@ class PruebasVistasConsultasYContexto(TestCase):
             'seguimiento_pasajero', args=[self.viaje_iniciado.id]
         )
 
-        # 1. Pasajero sin reserva confirmada (o en PENDIENTE) recibe 403
+        # 1. Pasajero sin reserva confirmada (o en PENDIENTE) es redirigido
+        # con mensaje o recibe 403 estructurado en AJAX
         for usuario_no_autorizado in (
             self.pasajero_sin_reserva,
             self.pasajero1,
         ):
             with self.subTest(usuario=usuario_no_autorizado.username):
                 iniciar_sesion_cliente(self.client, usuario_no_autorizado)
-                resp_403 = self.client.get(url_iniciado)
-                self.assertEqual(resp_403.status_code, 403)
+                # Peticion normal GET redirige con mensaje amigable
+                resp_redireccion = self.client.get(url_iniciado)
+                self.assertEqual(resp_redireccion.status_code, 302)
                 self.assertEqual(
-                    resp_403.content.decode('utf-8'),
-                    'No tienes una reserva confirmada en este viaje.',
+                    resp_redireccion.url, reverse('inicio_pasajero')
+                )
+                self.assertEqual(
+                    extraer_mensajes_respuesta(resp_redireccion),
+                    [(
+                        'error',
+                        'No tienes una reserva activa para seguir este viaje.',
+                    )],
+                )
+
+                # Peticion AJAX GET retorna 403 con JSON estructurado
+                resp_ajax = self.client.get(url_iniciado, **CABECERA_AJAX)
+                self.assertEqual(resp_ajax.status_code, 403)
+                self.assertEqual(
+                    resp_ajax.json(),
+                    {
+                        'success': False,
+                        'message': (
+                            'No tienes una reserva activa para seguir este '
+                            'viaje.'
+                        ),
+                    },
                 )
 
         # 2. Pasajero con reserva confirmada recibe 200 y contexto completo
