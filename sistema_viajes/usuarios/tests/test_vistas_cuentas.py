@@ -270,11 +270,13 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         resp_get = self.client.get(url)
         self.assertEqual(resp_get.status_code, 200)
         self.assertEqual(resp_get.context['viaje'], viaje)
+        self.assertIn('estacionamientos', resp_get.context)
 
         # Viaje iniciado: GET y POST devuelven 400 (D7)
         Viaje.objects.filter(pk=viaje.id).update(estado=Viaje.ESTADO_INICIADO)
         resp_get_iniciado = self.client.get(url)
         self.assertEqual(resp_get_iniciado.status_code, 400)
+        self.assertIn('estacionamientos', resp_get_iniciado.context)
         self.assertIn(
             'Solo se pueden modificar viajes en estado programado.',
             resp_get_iniciado.context['error'],

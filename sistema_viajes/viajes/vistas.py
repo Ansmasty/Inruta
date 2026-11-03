@@ -442,6 +442,9 @@ def modificar_viaje(
 ) -> HttpResponse:
     """Permite al conductor modificar un viaje en estado programado."""
     usuario = _obtener_usuario_autenticado(request)
+    estacionamientos = ESTACIONAMIENTOS_POR_SEDE.get(
+        usuario.sede, [ESTACIONAMIENTO_POR_DEFECTO]
+    )
     viaje = get_object_or_404(Viaje, id=viaje_id, conductor=usuario)
 
     if viaje.estado != Viaje.ESTADO_PROGRAMADO:
@@ -450,6 +453,7 @@ def modificar_viaje(
             'viajes/modificar_viaje.html',
             {
                 'viaje': viaje,
+                'estacionamientos': estacionamientos,
                 'error': (
                     'Solo se pueden modificar viajes en estado programado.'
                 ),
@@ -468,7 +472,11 @@ def modificar_viaje(
                 return render(
                     request,
                     'viajes/modificar_viaje.html',
-                    {'viaje': viaje, 'error': 'Viaje no encontrado.'},
+                    {
+                        'viaje': viaje,
+                        'estacionamientos': estacionamientos,
+                        'error': 'Viaje no encontrado.',
+                    },
                     status=404,
                 )
 
@@ -478,6 +486,7 @@ def modificar_viaje(
                     'viajes/modificar_viaje.html',
                     {
                         'viaje': viaje_bloqueado,
+                        'estacionamientos': estacionamientos,
                         'error': (
                             'Solo se pueden modificar viajes en '
                             'estado programado.'
@@ -493,7 +502,11 @@ def modificar_viaje(
                 return render(
                     request,
                     'viajes/modificar_viaje.html',
-                    {'viaje': viaje_bloqueado, 'error': err_hora.message},
+                    {
+                        'viaje': viaje_bloqueado,
+                        'estacionamientos': estacionamientos,
+                        'error': err_hora.message,
+                    },
                     status=400,
                 )
 
@@ -510,6 +523,7 @@ def modificar_viaje(
                     'viajes/modificar_viaje.html',
                     {
                         'viaje': viaje_bloqueado,
+                        'estacionamientos': estacionamientos,
                         'error': (
                             'El número de cupos debe ser un número entero '
                             'mayor o igual a 0.'
@@ -529,7 +543,11 @@ def modificar_viaje(
                 return render(
                     request,
                     'viajes/modificar_viaje.html',
-                    {'viaje': viaje_bloqueado, 'error': err_cupos.message},
+                    {
+                        'viaje': viaje_bloqueado,
+                        'estacionamientos': estacionamientos,
+                        'error': err_cupos.message,
+                    },
                     status=400,
                 )
 
@@ -552,7 +570,14 @@ def modificar_viaje(
             )
             return redirect('destinos_conductor')
 
-    return render(request, 'viajes/modificar_viaje.html', {'viaje': viaje})
+    return render(
+        request,
+        'viajes/modificar_viaje.html',
+        {
+            'viaje': viaje,
+            'estacionamientos': estacionamientos,
+        },
+    )
 
 
 @login_required
