@@ -1379,3 +1379,28 @@ class PruebasSeguridadCuentasFase2(TestCase):
                 self.assertEqual(resp.status_code, 200)
                 self.assertIn('error', resp.context)
                 self.assertIsNone(resp.context['error'])
+
+    def test_inicio_sesion_renderiza_solo_ultimo_mensaje_acumulado(
+        self,
+    ) -> None:
+        """Verifica que solo se renderice el ultimo mensaje acumulado."""
+        from django.contrib.messages.storage.base import Message
+        from django.template.loader import render_to_string
+
+        mensajes = [
+            Message(20, 'Mensaje previo 1'),
+            Message(30, 'Mensaje previo 2'),
+            Message(25, 'Ultimo mensaje recibido'),
+        ]
+        html = render_to_string(
+            'cuentas/inicio_sesion.html',
+            {
+                'messages': mensajes,
+                'csrf_token': 'dummy_csrf',
+                'error': None,
+            },
+        )
+        self.assertNotIn('Mensaje previo 1', html)
+        self.assertNotIn('Mensaje previo 2', html)
+        self.assertIn('Ultimo mensaje recibido', html)
+        self.assertIn('btn-close', html)

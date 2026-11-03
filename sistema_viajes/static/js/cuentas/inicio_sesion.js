@@ -33,6 +33,11 @@ function mostrarAlerta(opciones, titulo, texto) {
     // @ts-ignore
     if (window.Swal && typeof window.Swal.fire === 'function') {
         // @ts-ignore
+        if (typeof window.Swal.isVisible === 'function' && window.Swal.isVisible()) {
+            // @ts-ignore
+            window.Swal.close();
+        }
+        // @ts-ignore
         return window.Swal.fire(config);
     }
     window.alert(config.text || config.title || '');
@@ -292,6 +297,32 @@ function configurarSedeCarrera() {
 }
 
 /**
+ * Configura el descarte y temporizador de alertas de sesion en el DOM.
+ * Evita la acumulacion visual y descarta automaticamente tras unos segundos.
+ */
+function configurarAlertasSesion() {
+    const contenedorAlertas = document.querySelectorAll('.alert');
+    if (contenedorAlertas.length > 1) {
+        // En caso de coexistir multiples alertas, conservar unicamente la ultima
+        contenedorAlertas.forEach((alerta, indice) => {
+            if (indice < contenedorAlertas.length - 1) {
+                alerta.remove();
+            }
+        });
+    }
+
+    const alertasActivas = document.querySelectorAll('.alert');
+    alertasActivas.forEach((alerta) => {
+        setTimeout(() => {
+            alerta.classList.remove('show');
+            setTimeout(() => {
+                alerta.remove();
+            }, 300);
+        }, 6000);
+    });
+}
+
+/**
  * Inicializa todos los componentes de la vista de inicio de sesion.
  */
 export function inicializarInicioSesion() {
@@ -300,6 +331,7 @@ export function inicializarInicioSesion() {
     configurarRecuperacionContrasena();
     configurarModalesLegales();
     configurarSedeCarrera();
+    configurarAlertasSesion();
 }
 
 if (document.readyState === 'loading') {
