@@ -134,7 +134,7 @@
         <!-- Main Card -->
         <div class="card shadow-card mt-4" style="max-width: 900px; width: 100%;">
             <div class="card-body">
-                <form method="post" id="form-viaje" action="/registrarViaje/">
+                <form method="post" id="form-viaje" action="{% url 'registrar_viaje' %}">
                     {% csrf_token %}
                     <input type="hidden" name="conductor_id" value="{{ request.user.id }}">
                     <div class="mb-3">
@@ -209,7 +209,7 @@
             </div>
             <div class="modal-footer bg-light rounded-bottom-4">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <form method="post" action="/CerrarSesion/">
+                <form method="post" action="{% url 'cerrar_sesion' %}">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">Cerrar Sesión</button>
                 </form>

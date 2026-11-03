@@ -264,7 +264,7 @@
             </div>
             <div class="modal-footer bg-light rounded-bottom-4">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <form method="post" action="/CerrarSesion/">
+                <form method="post" action="{% url 'cerrar_sesion' %}">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">Cerrar Sesión</button>
                 </form>
