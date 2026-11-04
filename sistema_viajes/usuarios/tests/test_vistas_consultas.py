@@ -330,3 +330,29 @@ class PruebasVistasConsultasYContexto(TestCase):
         self.assertEqual(resp_corta.status_code, 200)
         self.assertEqual(resp_corta.context['patente_ofuscada'], 'XY9')
         self.assertNotIn('patente_real', resp_corta.context)
+
+    def test_vista_seguimiento_pasajero_boton_llegada_en_viaje_y_terminado(
+        self,
+    ) -> None:
+        """Verifica boton de llegada en estados en_viaje y terminado."""
+        reserva_viaje = crear_reserva(
+            self.viaje_ajeno_en_viaje,
+            self.pasajero1,
+            estado=ReservaViaje.Estado.A_BORDO,
+        )
+        iniciar_sesion_cliente(self.client, self.pasajero1)
+        url_en_viaje = reverse(
+            'seguimiento_pasajero', args=[self.viaje_ajeno_en_viaje.id]
+        )
+        resp = self.client.get(url_en_viaje)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="btn-confirmar-llegada"')
+        self.assertContains(resp, '¡Llegué a mi destino!')
+
+        # Al confirmar la reserva, desaparece el boton y se muestra alerta
+        reserva_viaje.estado = ReservaViaje.Estado.CONFIRMADO
+        reserva_viaje.save(update_fields=['estado'])
+        resp_confirmado = self.client.get(url_en_viaje)
+        self.assertEqual(resp_confirmado.status_code, 200)
+        self.assertNotContains(resp_confirmado, 'id="btn-confirmar-llegada"')
+        self.assertContains(resp_confirmado, 'Llegada confirmada:')

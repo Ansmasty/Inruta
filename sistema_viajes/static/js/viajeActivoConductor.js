@@ -159,13 +159,17 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-// Aceptar Solicitud de Pasajero
-document.querySelectorAll('.btn-aceptar-solicitud').forEach(btn => {
+    // Aceptar Solicitud de Pasajero
+    document.querySelectorAll('.btn-aceptar-solicitud').forEach(btn => {
         btn.addEventListener('click', () => {
             const pasajeroId = btn.dataset.pasajeroId;
-            const nombre = btn.dataset.nombre;
+            const nombre = btn.dataset.nombre || 'el pasajero';
+            const urlAceptar = (
+                btn.dataset.urlAceptar
+                || `/viaje/${VIAJE_ID}/solicitud/${pasajeroId}/aceptar/`
+            );
             ejecutarAccion(
-                `/viaje/${VIAJE_ID}/solicitud/${pasajeroId}/aceptar/`,
+                urlAceptar,
                 `¿Aceptar a ${nombre}?`,
                 'El pasajero será añadido al viaje y se habilitarán los datos de contacto.',
                 'question'
@@ -175,15 +179,66 @@ document.querySelectorAll('.btn-aceptar-solicitud').forEach(btn => {
 
     // Rechazar Solicitud de Pasajero
     document.querySelectorAll('.btn-rechazar-solicitud').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async (e) => {
+            e.preventDefault();
             const pasajeroId = btn.dataset.pasajeroId;
-            const nombre = btn.dataset.nombre;
-            ejecutarAccion(
-                `/viaje/${VIAJE_ID}/solicitud/${pasajeroId}/rechazar/`,
-                `¿Rechazar solicitud de ${nombre}?`,
-                'Se liberará el cupo y se notificará respetuosamente al pasajero.',
-                'warning'
+            const nombre = btn.dataset.nombre || 'el pasajero';
+            const urlRechazar = (
+                btn.dataset.urlRechazar
+                || `/viaje/${VIAJE_ID}/solicitud/${pasajeroId}/rechazar/`
             );
+
+            const confirmacion = await Swal.fire({
+                title: `¿Rechazar solicitud de ${nombre}?`,
+                text: 'Indica o confirma el motivo del rechazo para notificar al estudiante:',
+                input: 'text',
+                inputValue: 'Cupo no disponible',
+                inputPlaceholder: 'Motivo del rechazo',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, rechazar solicitud',
+                cancelButtonText: 'Cancelar',
+                inputValidator: (value) => {
+                    if (!value || !value.trim()) {
+                        return 'Debes ingresar un motivo para el rechazo.';
+                    }
+                    return null;
+                }
+            });
+
+            if (!confirmacion.isConfirmed) return;
+
+            const motivo = (confirmacion.value || 'Cupo no disponible').trim();
+            const formData = new FormData();
+            formData.append('motivo', motivo);
+
+            try {
+                const response = await fetch(urlRechazar, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': CSRF_TOKEN,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    await Swal.fire({
+                        title: '¡Solicitud Rechazada!',
+                        text: data.message || `Has rechazado la solicitud de ${nombre}.`,
+                        icon: 'success',
+                        confirmButtonColor: '#198754'
+                    });
+                    window.location.reload();
+                } else {
+                    Swal.fire('Error', data.message || 'No fue posible rechazar la solicitud.', 'error');
+                }
+            } catch (err) {
+                Swal.fire('Error de Conexión', 'Hubo un problema de comunicación con el servidor.', 'error');
+            }
         });
     });
 });

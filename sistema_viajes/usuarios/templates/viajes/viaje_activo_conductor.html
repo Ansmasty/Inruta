@@ -175,12 +175,14 @@
                     <div class="d-flex gap-2 mt-1">
                         <button type="button" class="btn btn-success btn-sm flex-fill fw-semibold btn-aceptar-solicitud"
                                 data-pasajero-id="{{ sol.pasajero.id }}"
-                                data-nombre="{{ sol.pasajero.nombre_completo }}">
+                                data-nombre="{{ sol.pasajero.nombre_completo }}"
+                                data-url-aceptar="{% url 'aceptar_reserva' viaje.id sol.pasajero.id %}">
                             <i class='bx bx-check me-1'></i> Aceptar
                         </button>
                         <button type="button" class="btn btn-outline-danger btn-sm flex-fill fw-semibold btn-rechazar-solicitud"
                                 data-pasajero-id="{{ sol.pasajero.id }}"
-                                data-nombre="{{ sol.pasajero.nombre_completo }}">
+                                data-nombre="{{ sol.pasajero.nombre_completo }}"
+                                data-url-rechazar="{% url 'rechazar_reserva' viaje.id sol.pasajero.id %}">
                             <i class='bx bx-x me-1'></i> Rechazar
                         </button>
                     </div>

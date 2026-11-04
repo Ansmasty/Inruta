@@ -396,7 +396,7 @@ def accion_aceptar_reserva(
 def accion_rechazar_reserva(
     request: HttpRequest, viaje_id: int, pasajero_id: int
 ) -> HttpResponse:
-    motivo = request.POST.get('motivo', 'Cupo no disponible').strip()
+    motivo = request.POST.get('motivo', '').strip() or 'Cupo no disponible'
     usuario = _obtener_usuario_autenticado(request)
 
     def _accion() -> ResultadoAccionViaje:

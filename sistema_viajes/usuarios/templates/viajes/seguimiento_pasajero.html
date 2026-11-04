@@ -91,28 +91,31 @@
             </div>
         </div>
 
-        <!-- TARJETA DESTACADA: CONFIRMACIÓN DE BAJADA -->
-        {% if reserva.estado == 'descendido' %}
-        <div class="card shadow-card border-success border-2 p-4 mb-4 bg-white text-center animate__animated animate__fadeIn">
+        <!-- TARJETA DESTACADA: CONFIRMACIÓN DE LLEGADA / BAJADA -->
+        {% if reserva.estado == 'confirmado' %}
+        <div class="alert alert-success d-flex align-items-center mb-4 rounded-4 p-3 shadow-sm" role="alert" id="alerta-llegada-confirmada">
+            <i class='bx bxs-check-circle fs-3 me-2'></i>
+            <div>
+                <strong>Llegada confirmada:</strong> Has registrado tu descenso exitoso en este viaje.
+            </div>
+        </div>
+        {% elif viaje.estado == 'en_viaje' or viaje.estado == 'terminado' or reserva.estado == 'descendido' %}
+        <div class="card shadow-card border-success border-2 p-4 mb-4 bg-white text-center animate__animated animate__fadeIn" id="contenedor-confirmar-llegada">
             <div class="mb-2">
                 <i class='bx bx-map-pin text-success display-4'></i>
             </div>
             <h4 class="fw-bold text-dark mb-1">¿Llegaste a tu destino?</h4>
             <p class="text-secondary mb-3">
-                El conductor indicó que ya te bajaste en <strong>{{ reserva.punto_bajada|default:viaje.destino }}</strong>. 
-                Por favor, confirma tu llegada conforme.
+                {% if reserva.estado == 'descendido' %}
+                    El conductor indicó que ya te bajaste en <strong>{{ reserva.punto_bajada|default:viaje.destino }}</strong>. Por favor, confirma tu llegada conforme.
+                {% else %}
+                    Si ya te encuentras en tu destino o finalizaste el trayecto en <strong>{{ reserva.punto_bajada|default:viaje.destino }}</strong>, autoconfirma tu llegada.
+                {% endif %}
             </p>
-            <div class="d-flex justify-content-center gap-2">
-                <button class="btn btn-success fw-bold px-4 py-2" id="btn-confirmar-llegada">
-                    <i class='bx bx-check-circle me-1'></i> Confirmar que llegué bien
+            <div class="d-flex justify-content-center">
+                <button class="btn btn-success btn-lg fw-bold px-4 py-3 shadow-sm w-100" id="btn-confirmar-llegada" style="max-width: 420px;">
+                    <i class='bx bx-check-circle me-2 fs-4 align-middle'></i> ¡Llegué a mi destino!
                 </button>
-            </div>
-        </div>
-        {% elif reserva.estado == 'confirmado' %}
-        <div class="alert alert-success d-flex align-items-center mb-4 rounded-4 p-3 shadow-sm" role="alert">
-            <i class='bx bxs-check-circle fs-3 me-2'></i>
-            <div>
-                <strong>Llegada confirmada:</strong> Has registrado tu descenso exitoso en este viaje.
             </div>
         </div>
         {% endif %}

@@ -94,9 +94,35 @@ document.addEventListener('DOMContentLoaded', () => {
                         confirmButtonText: 'Evaluar Conductor'
                     });
 
+                    // Actualizar la UI para reflejar el estado finalizado
+                    const contenedorLlegada = document.getElementById('contenedor-confirmar-llegada');
+                    if (contenedorLlegada) {
+                        const alertaExito = document.createElement('div');
+                        alertaExito.className = 'alert alert-success d-flex align-items-center mb-4 rounded-4 p-3 shadow-sm';
+                        alertaExito.role = 'alert';
+                        alertaExito.id = 'alerta-llegada-confirmada';
+                        alertaExito.innerHTML = `
+                            <i class='bx bxs-check-circle fs-3 me-2'></i>
+                            <div>
+                                <strong>Llegada confirmada:</strong> Has registrado tu descenso exitoso en este viaje.
+                            </div>
+                        `;
+                        contenedorLlegada.replaceWith(alertaExito);
+                    }
+
+                    // Actualizar etapa de llegada en el stepper
+                    const stepItems = document.querySelectorAll('.stepper-container .step-item');
+                    if (stepItems.length >= 4) {
+                        stepItems.forEach(item => item.classList.remove('active'));
+                        stepItems[3].classList.add('completed', 'active');
+                    }
+
                     // Abrir modal de evaluación rápida tipo Discord
-                    const modalEval = new bootstrap.Modal(document.getElementById('modalEvaluacion'));
-                    modalEval.show();
+                    const modalEl = document.getElementById('modalEvaluacion');
+                    if (modalEl && window.bootstrap && typeof window.bootstrap.Modal === 'function') {
+                        const modalEval = new window.bootstrap.Modal(modalEl);
+                        modalEval.show();
+                    }
                 } else {
                     Swal.fire('Atención', data.message || 'No fue posible registrar la confirmación.', 'warning');
                 }
