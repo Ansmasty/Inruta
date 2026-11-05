@@ -416,7 +416,7 @@ def _calcular_tiempo_anticipacion_minutos(viaje: Viaje) -> int:
 
     fecha = viaje.fecha or timezone.localdate()
     hora = (
-        time.fromisoformat(viaje.hora)
+        time.fromisoformat(str(viaje.hora))
         if isinstance(viaje.hora, str)
         else viaje.hora
     )
