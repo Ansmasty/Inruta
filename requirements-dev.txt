@@ -1,0 +1,6 @@
+-r requirements.txt
+coverage==7.6.4
+pycodestyle==2.12.1
+mypy==1.14.1
+django-stubs[compatible-mypy]==6.1.2
+

@@ -1,0 +1,123 @@
+body {
+    background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.shadow-card {
+    box-shadow: 0 8px 32px 0 rgba(60,60,60,0.12);
+    border-radius: 16px;
+}
+
+/* Stepper de 4 Etapas */
+.stepper-container {
+    display: flex;
+    justify-content: space-between;
+    position: relative;
+    margin: 1.5rem 0;
+}
+
+.stepper-container::before {
+    content: '';
+    position: absolute;
+    top: 20px;
+    left: 40px;
+    right: 40px;
+    height: 4px;
+    background-color: #dee2e6;
+    z-index: 1;
+}
+
+.step-item {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    flex: 1;
+}
+
+.step-circle {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background-color: #fff;
+    border: 3px solid #dee2e6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 8px;
+    font-size: 1.2rem;
+    color: #6c757d;
+    transition: all 0.3s ease;
+}
+
+.step-item.active .step-circle {
+    border-color: #198754;
+    background-color: #198754;
+    color: #fff;
+    box-shadow: 0 0 0 4px rgba(25, 135, 84, 0.2);
+}
+
+.step-item.completed .step-circle {
+    border-color: #198754;
+    background-color: #e8f5e9;
+    color: #198754;
+}
+
+.step-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #6c757d;
+}
+
+.step-item.active .step-label {
+    color: #198754;
+}
+
+/* Mapa */
+#mapa-seguimiento {
+    height: 380px;
+    width: 100%;
+    border-radius: 14px;
+    z-index: 1;
+}
+
+/* Patente y Seguridad */
+.patente-badge {
+    font-family: monospace;
+    font-size: 1rem;
+    letter-spacing: 2px;
+    background: #212529;
+    color: #f8f9fa;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid #495057;
+}
+
+/* Estrellas de evaluación */
+.rating-stars {
+    font-size: 2rem;
+    color: #dee2e6;
+    cursor: pointer;
+}
+
+.rating-stars .star.selected,
+.rating-stars .star:hover,
+.rating-stars .star:hover ~ .star {
+    color: #ffc107;
+}
+
+.badge-tag-eval {
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.2s;
+    border: 1px solid #ced4da;
+    background: #fff;
+    color: #495057;
+}
+
+.badge-tag-eval.active {
+    background: #198754;
+    color: #fff;
+    border-color: #198754;
+}

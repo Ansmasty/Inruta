@@ -1,0 +1,23 @@
+[run]
+source =
+    usuarios
+    nucleo
+    cuentas
+    viajes
+    trazabilidad
+    alertas
+    reputacion
+    administracion
+    sistema_viajes
+omit =
+    */migrations/*
+    */tests/*
+    */tests.py
+    */wsgi.py
+    */asgi.py
+    */manage.py
+    manage.py
+
+[report]
+show_missing = True
+skip_empty = True

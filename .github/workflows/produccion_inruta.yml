@@ -6,40 +6,73 @@ on:
       - produccion
   workflow_dispatch:
 
+concurrency:
+  group: despliegue_produccion_inruta
+  cancel-in-progress: false
+
 jobs:
+  verificacion_ci:
+    name: verificacion_ci
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
   build:
     runs-on: ubuntu-latest
+    needs: verificacion_ci
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - name: descargar_repositorio
+        uses: actions/checkout@v4
 
-      - name: Set up Python version
+      - name: instalar_dependencias_sistema_mysql
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmysqlclient-dev pkg-config build-essential
+
+      - name: configurar_python
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+          cache: 'pip'
+          cache-dependency-path: requirements.txt
 
-      - name: Create and start virtual environment
-        run: |
-          python -m venv venv
-          source venv/bin/activate
-      
-      - name: Install dependencies
+      - name: instalar_dependencias_produccion
         run: pip install -r requirements.txt
-        
-      # Optional: Add step to run tests here (PyTest, Django test suites, etc.)
 
-      - name: Zip artifact for deployment
-        run: zip release.zip ./* -r
+      - name: recopilar_archivos_estaticos
+        working-directory: sistema_viajes
+        env:
+          DJANGO_SETTINGS_MODULE: sistema_viajes.settings.produccion
+          SECRET_KEY: clave_ficticia_build_collectstatic_inruta_2026
+          DB_NAME: build_db
+          DB_USER: build_user
+          DB_PASSWORD: build_password
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          ALLOWED_HOSTS: localhost
+          CSRF_TRUSTED_ORIGINS: https://localhost
+          CLAVE_API_BREVO: clave_brevo_ficticia_build
+        run: python manage.py collectstatic --noinput
 
-      - name: Upload artifact for deployment jobs
+      - name: empaquetar_artefacto_despliegue
+        run: |
+          chmod +x startup.sh
+          zip -r release.zip . \
+            -x ".git/*" \
+            -x ".github/*" \
+            -x "venv/*" \
+            -x "*__pycache__/*" \
+            -x ".env*" \
+            -x "requirements-dev.txt"
+
+      - name: subir_artefacto_despliegue
         uses: actions/upload-artifact@v4
         with:
           name: python-app
-          path: |
-            release.zip
-            !venv/
+          path: release.zip
 
   deploy:
     runs-on: ubuntu-latest
@@ -48,19 +81,18 @@ jobs:
       name: 'Production'
       url: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
     permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
+      id-token: write
+      contents: read
 
     steps:
-      - name: Download artifact from build job
+      - name: descargar_artefacto_build
         uses: actions/download-artifact@v4
         with:
           name: python-app
 
-      - name: Unzip artifact for deployment
+      - name: descomprimir_artefacto_despliegue
         run: unzip release.zip
 
-      
       - name: Login to Azure
         uses: azure/login@v2
         with:

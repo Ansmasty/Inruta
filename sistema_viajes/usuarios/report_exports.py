@@ -1,0 +1,38 @@
+"""Módulo de compatibilidad retrocompatible para exportación de reportes."""
+from administracion.report_exports import (
+    EVENTOS_CANCELACION,
+    BufferEco,
+    FileResponse,
+    StreamingHttpResponse,
+    _convertir_json_seguro,
+    _crear_fila_csv,
+    _crear_ruta,
+    _fecha_desde_filtro,
+    _formatear_fecha_hora,
+    _registrar_exportacion,
+    construir_consulta_reporte,
+    exportar_reporte,
+    exportar_reporte_csv,
+    exportar_reporte_pdf,
+    previsualizar_reporte,
+    serializar_filtros,
+)
+
+__all__ = [
+    'EVENTOS_CANCELACION',
+    'BufferEco',
+    'FileResponse',
+    'StreamingHttpResponse',
+    '_convertir_json_seguro',
+    '_crear_fila_csv',
+    '_crear_ruta',
+    '_fecha_desde_filtro',
+    '_formatear_fecha_hora',
+    '_registrar_exportacion',
+    'construir_consulta_reporte',
+    'exportar_reporte',
+    'exportar_reporte_csv',
+    'exportar_reporte_pdf',
+    'previsualizar_reporte',
+    'serializar_filtros',
+]

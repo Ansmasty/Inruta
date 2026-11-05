@@ -1,0 +1,347 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>Home Conductor</title>
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="icon" href="{% static 'images/fs.png' %}">
+    <link rel="stylesheet" href="{% static 'css/styleAlertas.css' %}">
+    <style>
+        html, body {
+            height: 100%;
+            min-height: 100vh;
+        }
+        body {
+            background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+            height: 100%;
+            margin-top: 0 !important;
+            min-height: 100vh;
+        }
+
+        .bg-red {
+            background-color: #dc3545 !important;
+        }
+        .btn-black {
+            background: #222;
+            color: #fff;
+        }
+        .btn-black:hover {
+            background: #000;
+            color: #fff;
+        }
+        .btn-red {
+            background: #dc3545;
+            color: #fff;
+            border: none;
+            transition: background 0.2s;
+        }
+        .btn-red:hover, .btn-red:focus {
+            background: #b52a37;
+            color: #fff;
+        }
+        .shadow-card {
+            box-shadow: 0 8px 32px 0 rgba(60,60,60,0.12);
+        }
+        .menu-desplegable {
+            min-width: 200px;
+        }
+        .menu-desplegable .list-group-item {
+            cursor: pointer;
+        }
+
+        #alertas-dropdown {
+        box-shadow: 0 8px 32px 0 rgba(60,60,60,0.18);
+        border-radius: 16px;
+        border: 1px solid #e9ecef;
+        z-index: 1055;
+        }
+        #alertas-dropdown .dropdown-header {
+        font-size: 1.1rem;
+        }
+        #alertas-dropdown .btn-close, #cerrar-alertas {
+        opacity: 0.7;
+        transition: opacity 0.2s;
+        }
+        #alertas-dropdown .btn-close:hover, #cerrar-alertas:hover {
+        opacity: 1;
+        }
+    </style>
+</head>
+<body
+    data-url-cambiar-contrasena="{% url 'cambiar_contrasena' %}"
+    data-url-eliminar-cuenta="{% url 'eliminar_cuenta' %}"
+    data-url-inicio-sesion="{% url 'iniciar_sesion' %}"
+    data-url-alertas="{% url 'ver_alertas' %}"
+    data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}"
+    {% if error %}data-error="{{ error }}"{% endif %}>
+<div class="container-fluid d-flex flex-column justify-content-center align-items-center p-0">
+    <!-- Header -->
+    <div class="w-100 bg-black d-flex align-items-center px-4 py-3 shadow-card">
+        <button class="btn btn-outline-light me-2" id="menu-toggle" title="Menú Usuario"
+            data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
+            <i class='bx bx-menu'></i>
+        </button>
+        <h1 class="h4 m-0 fw-bold text-light flex-grow-1 text-center">Registrar mi Destino</h1>
+        <div class="d-flex align-items-center gap-2 ms-auto position-relative">
+            <!-- Notificaciones -->
+            <button class="btn btn-light position-relative text-warning" id="notificaciones-btn" title="Notificaciones">
+                <i class='bx bx-bell'></i>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
+            </button>
+            <!-- Panel de notificaciones -->
+            <div class="dropdown-menu p-0 border-0 shadow" id="alertas-dropdown" style="min-width: 280px; border-radius: 16px; top: 48px; right: 0; position: absolute; display: none;">
+                <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
+                    <h5 class="dropdown-header p-0 m-0 fw-semibold text-dark">Notificaciones</h5>
+                    <button class="btn btn-sm btn-light border-0" id="cerrar-alertas" style="font-size: 1.2rem;">
+                        <i class="bx bx-x"></i>
+                    </button>
+                </div>
+                <div class="alertas-body text-center text-secondary py-4" id="alertas-body" style="font-size: 1rem;">
+                    <div class="alertas-loading">No tienes notificaciones</div>
+                </div>
+            </div>
+            <!-- Perfil -->
+            <a href="{% url 'perfil_conductor' %}" class="d-inline-block ms-2" title="Ver Perfil">
+                <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil" class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
+            </a>
+        </div>
+    </div>
+
+
+        <!-- Menú lateral Bootstrap -->
+        <div class="offcanvas offcanvas-start" tabindex="-1" id="menuLateral" aria-labelledby="menuLateralLabel">
+            <div class="offcanvas-header">
+                <h5 class="offcanvas-title" id="menuLateralLabel">Menú</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+            </div>
+            <div class="offcanvas-body p-0">
+                <div class="list-group list-group-flush">
+                    <a class="list-group-item list-group-item-action" href="{% url 'perfil_conductor' %}"><i class='bx bxs-user me-2'></i>Perfil</a>
+                    <a class="list-group-item list-group-item-action" href="{% url 'destinos_conductor' %}"><i class='bx bxs-map me-2'></i>Mis Destinos</a>
+                    <a class="list-group-item list-group-item-action" href="{% url 'historial_viajes' %}"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
+                    <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion"><i class='bx bxs-cog me-2'></i>Configuración</a>
+                    <a class="list-group-item list-group-item-action" href="#" id="Menu-acc"><i class='bx bxs-low-vision me-2'></i>Accesibilidad</a>
+                    <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion"><i class='bx bx-log-out me-2'></i>Cerrar Sesión</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Card -->
+        <div class="card shadow-card mt-4" style="max-width: 900px; width: 100%;">
+            <div class="card-body">
+                <form method="post" id="form-viaje" action="{% url 'registrar_viaje' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="conductor_id" value="{{ request.user.id }}">
+                    <div class="mb-3">
+                        <label for="destino-form" class="form-label fw-semibold">Comuna destino</label>
+                        <select class="form-select" id="destino-form" name="destino" required>
+                            <option value="" disabled selected>Seleccione comuna destino</option>
+                            <option value="Arauco">Arauco</option>
+                            <option value="Cañete">Cañete</option>
+                            <option value="Chiguayante">Chiguayante</option>
+                            <option value="Concepción">Concepción</option>
+                            <option value="Contulmo">Contulmo</option>
+                            <option value="Coronel">Coronel</option>
+                            <option value="Curanilahue">Curanilahue</option>
+                            <option value="Florida">Florida</option>
+                            <option value="Hualpén">Hualpén</option>
+                            <option value="Hualqui">Hualqui</option>
+                            <option value="Lebu">Lebu</option>
+                            <option value="Los Álamos">Los Álamos</option>
+                            <option value="Lota">Lota</option>
+                            <option value="Penco">Penco</option>
+                            <option value="San Pedro de la Paz">San Pedro de la Paz</option>
+                            <option value="Santa Juana">Santa Juana</option>
+                            <option value="Talcahuano">Talcahuano</option>
+                            <option value="Tomé">Tomé</option>
+                            <option value="Tirúa">Tirúa</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="cupos-form" class="form-label fw-semibold">Cupos</label>
+                        <input type="number" class="form-control" id="cupos-form" name="cupos" placeholder="Ingrese cupos disponibles" maxlength="1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="lugar-salida-form" class="form-label fw-semibold">Estacionamiento de salida</label>
+                        <select class="form-select" id="lugar-salida-form" name="origen" required>
+                            <option value="" disabled selected>Seleccione un estacionamiento</option>
+                            {% for estacionamiento in estacionamientos %}
+                                <option value="{{ estacionamiento }}">{{ estacionamiento }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="hora-salida-form" class="form-label fw-semibold">Hora viaje</label>
+                        <input type="time" class="form-control" id="hora-salida-form" name="hora">
+                    </div>
+                    <div class="d-grid">
+                        <button class="btn btn-red fw-semibold" type="submit">Guardar</button>
+                    </div>
+                </form>
+                <div class="d-grid mt-3">
+                    <a class="btn btn-red fw-semibold" href="{% url 'destinos_conductor' %}">Mis Destinos</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--Modal Cerrar Sesión-->
+<div class="modal fade" id="modal-cerrar-sesion" tabindex="-1" aria-labelledby="cerrarSesionLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-danger" id="cerrarSesionLabel">Cerrar Sesión</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body text-center py-4">
+                <p class="mb-0 fs-5 text-secondary">¿Desea cerrar sesión?</p>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form method="post" action="{% url 'cerrar_sesion' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Cerrar Sesión</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--Modal Configuración-->
+<div class="modal fade" id="modal-configuracion" tabindex="-1" aria-labelledby="configuracionLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-dark" id="configuracionLabel">Configuración</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body py-4 px-4">
+                <p class="mb-3">Configuración de la aplicación</p>
+                <div class="mb-3">
+                    <label for="select-idioma" class="form-label">Idioma:</label>
+                    <select id="select-idioma" class="form-select">
+                        <option value="es">Español (Predeterminado)</option>
+                        <option value="en">Inglés (En Construcción)</option>
+                        <option value="pt">Portugués (En Construcción)</option>
+                    </select>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="notificaciones" checked>
+                    <label class="form-check-label" for="notificaciones">
+                        Activar notificaciones (En Construcción)
+                    </label>
+                </div>
+                <div class="mb-3">
+                    <button class="btn btn-primary" type="button" id="cambiar-password">
+                        Cambiar contraseña
+                    </button>
+                </div>
+                <div class="mb-3">
+                    <button class="btn btn-danger" type="button" id="eliminar-cuenta">
+                        Eliminar cuenta 
+                    </button>
+                </div>
+                <div class="mb-3">
+                    <p>Versión de la aplicación: 1.0.0</p>
+                </div>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-primary">Guardar cambios</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--Modal Eliminar Cuenta-->
+<div class="modal fade" id="modal-eliminar-cuenta" tabindex="-1" aria-labelledby="eliminarCuentaLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-danger" id="eliminarCuentaLabel">Eliminar Cuenta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body py-4 px-4">
+                <form class="user" method="post" id="form-eliminar-cuenta">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="password-actual" class="form-label">Contraseña actual:</label>
+                        <input type="password" id="password-actual" class="form-control" name="password" required>
+                    </div>
+                    <div class="modal-footer bg-light rounded-bottom-4">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-danger">Eliminar cuenta</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--Modal Accesibilidad-->
+<div class="modal fade" id="modal-acc" tabindex="-1" aria-labelledby="accesibilidadLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4">
+            <div class="modal-header bg-light rounded-top-4">
+                <h5 class="modal-title fw-bold text-dark" id="accesibilidadLabel">Accesibilidad (En construcción)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body py-4 px-4">
+                <p class="mb-3">Opciones de accesibilidad (En Construcción)</p>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="modo-claro">
+                    <label class="form-check-label" for="modo-claro">
+                        Modo Claro
+                    </label>
+                </div>
+                <div class="mb-3">
+                    <label for="select-daltonismo" class="form-label">Modo Daltonismo:</label>
+                    <select id="select-daltonismo" class="form-select">
+                        <option value="ninguno" selected>Ninguno</option>
+                        <option value="protanopia">Protanopia</option>
+                        <option value="deuteranopia">Deuteranopia</option>
+                        <option value="tritanopia">Tritanopia</option>
+                    </select>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input speak-btn" type="checkbox" id="asistente-voz">
+                    <label class="form-check-label" for="asistente-voz">
+                        Habilitar Asistente de Voz (Solo testeo)
+                    </label>
+                    <button class="btn btn-info speak-btn ms-2">Prueba de voz</button>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input speak-btn" type="checkbox" id="aumentar-fuente">
+                    <label class="form-check-label" for="aumentar-fuente">
+                        Aumentar Tamaño de Fuente (En Construcción)
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-outline-secondary speak-btn" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-success speak-btn" id="guardar-accesibilidad">Guardar cambios</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+    
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
+    <script src="{% static 'js/script.js'%}"></script>
+    <script src="{% static 'js/scriptAlertas.js' %}"></script>
+    <script type="module" src="{% static 'js/navegacion/menu_desplegable.js' %}"></script>
+    <script type="module" src="{% static 'js/accesibilidad/modo_claro.js' %}"></script>
+    <script type="module" src="{% static 'js/accesibilidad/asistente_voz.js' %}"></script>
+    <script type="module" src="{% static 'js/cuentas/perfil.js' %}"></script>
+</body>
+</html>
