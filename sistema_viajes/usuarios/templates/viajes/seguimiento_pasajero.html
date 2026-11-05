@@ -159,7 +159,11 @@
         <!-- ZONA INFERIOR / CANCELACIÓN -->
         {% if viaje.estado == 'programado' and reserva.estado == 'reservado' %}
         <div class="text-center pt-2">
-            <button class="btn btn-outline-danger btn-sm px-4" id="btn-cancelar-reserva">
+            <button type="button" class="btn btn-outline-danger btn-sm px-4 btn-cancelar-reserva"
+                    id="btn-cancelar-reserva"
+                    data-viaje-id="{{ viaje.id }}"
+                    data-url="{% url 'cancelar_reserva' viaje.id %}"
+                    data-motivo-defecto="Cancelación voluntaria por el pasajero">
                 <i class='bx bx-x-circle me-1'></i> Cancelar mi reserva
             </button>
         </div>

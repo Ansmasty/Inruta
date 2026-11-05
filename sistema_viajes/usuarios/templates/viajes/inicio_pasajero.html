@@ -185,10 +185,13 @@
                                         <small class="text-secondary">Esperando confirmación del conductor...</small>
                                     </div>
                                 </div>
-                                <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}">
+                                <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}" class="form-cancelar-reserva w-100">
                                     {% csrf_token %}
                                     <input type="hidden" name="motivo" value="Cancelación de solicitud pendiente">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                    <button type="button" class="btn btn-outline-danger btn-sm w-100 btn-cancelar-reserva"
+                                            data-viaje-id="{{ viaje.id }}"
+                                            data-url="{% url 'cancelar_reserva' viaje.id %}"
+                                            data-motivo-defecto="Cancelación de solicitud pendiente">
                                         <i class='bx bx-x me-1'></i> Cancelar Solicitud
                                     </button>
                                 </form>
@@ -215,9 +218,15 @@
                                 <a href="{% url 'seguimiento_pasajero' viaje.id %}" class="btn btn-primary w-100 mb-2 fw-semibold">
                                     <i class='bx bx-navigation me-1'></i> Ver Seguimiento del Viaje
                                 </a>
-                                <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}">
+                                <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}" class="form-cancelar-reserva w-100">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-danger w-100">Cancelar Reserva</button>
+                                    <input type="hidden" name="motivo" value="Cancelación voluntaria por el pasajero">
+                                    <button type="button" class="btn btn-danger w-100 btn-cancelar-reserva"
+                                            data-viaje-id="{{ viaje.id }}"
+                                            data-url="{% url 'cancelar_reserva' viaje.id %}"
+                                            data-motivo-defecto="Cancelación voluntaria por el pasajero">
+                                        Cancelar Reserva
+                                    </button>
                                 </form>
 
                             {% elif viaje.mi_reserva and viaje.mi_reserva.estado == 'rechazado' %}
@@ -440,5 +449,6 @@
     <script type="module" src="{% static 'js/accesibilidad/asistente_voz.js' %}"></script>
     <script type="module" src="{% static 'js/cuentas/perfil.js' %}"></script>
     <script type="module" src="{% static 'js/viajes/mapa_pasajero.js' %}"></script>
+    <script type="module" src="{% static 'js/viajes/inicio_pasajero.js' %}"></script>
 </body>
 </html>

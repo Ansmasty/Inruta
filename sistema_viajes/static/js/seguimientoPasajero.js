@@ -176,37 +176,76 @@ document.addEventListener('DOMContentLoaded', () => {
     // 5. Cancelar Reserva
     const btnCancelarReserva = document.getElementById('btn-cancelar-reserva');
     if (btnCancelarReserva) {
-        btnCancelarReserva.addEventListener('click', async () => {
+        btnCancelarReserva.addEventListener('click', async (evento) => {
+            if (evento) {
+                evento.preventDefault();
+            }
+            const urlDestino = (
+                btnCancelarReserva.dataset.url
+                || URL_CANCELAR_RESERVA
+            );
+            if (!urlDestino) {
+                return;
+            }
+
+            const motivoDefecto = (
+                btnCancelarReserva.dataset.motivoDefecto
+                || 'Cancelación voluntaria por el pasajero'
+            );
+
             const confirmacion = await Swal.fire({
                 title: '¿Cancelar tu reserva?',
-                text: 'Liberarás tu cupo en este vehículo. Si el viaje ya inició podría aplicar penalización.',
+                text: 'Liberarás tu cupo en este vehículo. Si el viaje ya inició o está próximo a iniciar, podría aplicar penalización.',
                 icon: 'warning',
+                input: 'text',
+                inputPlaceholder: 'Motivo de la cancelación (opcional)',
                 showCancelButton: true,
                 confirmButtonColor: '#dc3545',
                 cancelButtonColor: '#6c757d',
                 confirmButtonText: 'Sí, cancelar reserva',
-                cancelButtonText: 'Mantener reserva'
+                cancelButtonText: 'Volver'
             });
 
             if (!confirmacion.isConfirmed) return;
 
+            const motivoIngresado = (
+                typeof confirmacion.value === 'string'
+                && confirmacion.value.trim()
+            ) ? confirmacion.value.trim() : motivoDefecto;
+
             try {
-                const response = await fetch(URL_CANCELAR_RESERVA, {
+                const formData = new FormData();
+                formData.append('motivo', motivoIngresado);
+                if (CSRF_TOKEN) {
+                    formData.append('csrfmiddlewaretoken', CSRF_TOKEN);
+                }
+
+                const response = await fetch(urlDestino, {
                     method: 'POST',
                     headers: {
                         'X-CSRFToken': CSRF_TOKEN,
                         'X-Requested-With': 'XMLHttpRequest'
-                    }
+                    },
+                    body: formData
                 });
                 const data = await response.json();
 
                 if (data.success) {
-                    await Swal.fire({
-                        title: 'Reserva Cancelada',
-                        text: data.message,
-                        icon: 'info',
-                        confirmButtonColor: '#0d6efd'
-                    });
+                    if (data.penalizado) {
+                        await Swal.fire({
+                            title: 'Penalización aplicada',
+                            text: data.message || 'Tu reserva fue cancelada con penalización.',
+                            icon: 'warning',
+                            confirmButtonColor: '#ffc107'
+                        });
+                    } else {
+                        await Swal.fire({
+                            title: 'Reserva Cancelada',
+                            text: data.message || 'Tu reserva fue cancelada exitosamente.',
+                            icon: 'success',
+                            confirmButtonColor: '#198754'
+                        });
+                    }
                     window.location.href = URL_HOME;
                 } else {
                     Swal.fire('Error', data.message || 'No fue posible cancelar.', 'error');

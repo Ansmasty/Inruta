@@ -238,9 +238,10 @@ def reservar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
 @login_required
 @solo_post
 def cancelar_reserva(request: HttpRequest, viaje_id: int) -> HttpResponse:
-    motivo = request.POST.get(
-        'motivo', 'Cancelación voluntaria por el pasajero'
-    ).strip()
+    motivo = (
+        request.POST.get('motivo', '').strip()
+        or 'Cancelación voluntaria por el pasajero'
+    )
     usuario = _obtener_usuario_autenticado(request)
 
     def _accion() -> ResultadoAccionViaje:

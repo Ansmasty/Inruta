@@ -27,9 +27,11 @@ class PruebasJavaScriptModularM3(SimpleTestCase):
         'cuentas/inicio_sesion.js',
         'cuentas/registro.js',
         'cuentas/perfil.js',
+        'cuentas/recuperacion.js',
         'administracion/ranking.js',
         'viajes/destinos_conductor.js',
         'viajes/mapa_pasajero.js',
+        'viajes/inicio_pasajero.js',
     ]
 
     def test_ausencia_directorio_usuarios_static(self) -> None:
@@ -125,3 +127,31 @@ class PruebasJavaScriptModularM3(SimpleTestCase):
             contenido,
             'seguimiento_pasajero.html contiene {{ patente_real }}.',
         )
+
+    def test_botones_cancelar_reserva_atributos_requeridos(self) -> None:
+        """Valida que los botones de cancelacion posean clase y data-url."""
+        plantilla_inicio = (
+            self.RUTA_TEMPLATES / 'viajes' / 'inicio_pasajero.html'
+        )
+        contenido_inicio = plantilla_inicio.read_text(encoding='utf-8')
+        self.assertIn('btn-cancelar-reserva', contenido_inicio)
+        self.assertIn("data-url=\"{% url 'cancelar_reserva'", contenido_inicio)
+        self.assertIn('js/viajes/inicio_pasajero.js', contenido_inicio)
+
+        plantilla_seguimiento = (
+            self.RUTA_TEMPLATES / 'viajes' / 'seguimiento_pasajero.html'
+        )
+        contenido_seg = plantilla_seguimiento.read_text(encoding='utf-8')
+        self.assertIn('btn-cancelar-reserva', contenido_seg)
+        self.assertIn("data-url=\"{% url 'cancelar_reserva'", contenido_seg)
+
+    def test_plantilla_recuperacion_modular(self) -> None:
+        """Valida que la plantilla de recuperacion use modulo ES."""
+        plantilla = (
+            self.RUTA_TEMPLATES / 'cuentas' / 'recuperacion_contrasena.html'
+        )
+        contenido = plantilla.read_text(encoding='utf-8')
+        self.assertIn('cuentas/recuperacion.js', contenido)
+        self.assertIn('toggle-password', contenido)
+        self.assertNotIn('js/script.js', contenido)
+        self.assertNotIn('js/scriptAlertas.js', contenido)

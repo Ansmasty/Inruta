@@ -3,39 +3,68 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Cambiar Contraseña</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>Cambiar Contraseña | InRuta</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <link rel="icon" href="{% static 'images/fs.png' %}">
 
     <style>
         body {
             background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+        }
+        .position-relative .toggle-password {
+            position: absolute;
+            top: 50%;
+            right: 1rem;
+            transform: translateY(-50%);
+            cursor: pointer;
+            z-index: 10;
+            color: #6c757d;
+        }
+        .position-relative .toggle-password:hover {
+            color: #212529;
+        }
+        input[type="password"].form-control,
+        input[type="text"].form-control {
+            padding-right: 2.75rem;
         }
     </style>
 </head>
 
 <body class="bg-light d-flex align-items-center justify-content-center" style="min-height: 100vh;">
     <div class="card shadow rounded-4 p-4" style="max-width: 400px; width: 100%;">
-        <h4 class="mb-4 text-center text-danger fw-bold">Cambiar Contraseña</h4>
-        <form method="post" action="{% url 'restablecer_contrasena' token %}">
+        <div class="text-center mb-4">
+            <h4 class="text-danger fw-bold mb-1">Cambiar Contraseña</h4>
+            <small class="text-secondary">Ingresa y confirma tu nueva clave de acceso.</small>
+        </div>
+        <form method="post" action="{% url 'restablecer_contrasena' token %}" id="form-recuperar" data-url-login="{% url 'iniciar_sesion' %}">
             {% csrf_token %}
-            <div class="mb-3 input-box position-relative">
+            <div class="mb-3">
                 <label for="nueva-contrasena" class="form-label fw-semibold">Nueva contraseña</label>
-                <input type="password" class="form-control" id="nueva-contrasena" name="password_nueva" placeholder="Ingresa nueva contraseña" required>
-                <i class="bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-3" style="cursor:pointer;"></i>
+                <div class="position-relative">
+                    <input type="password" class="form-control" id="nueva-contrasena" name="password_nueva" placeholder="Ingresa nueva contraseña" required autocomplete="new-password">
+                    <i class="bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-3" style="cursor: pointer;" title="Mostrar u ocultar contraseña"></i>
+                </div>
             </div>
-            <div class="mb-3 input-box position-relative">
+            <div class="mb-3">
                 <label for="confirmar-contrasena" class="form-label fw-semibold">Confirmar contraseña</label>
-                <input type="password" class="form-control" id="confirmar-contrasena" name="confirmar_password" placeholder="Confirma contraseña" required>
-                <i class="bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-3" style="cursor:pointer;"></i>
+                <div class="position-relative">
+                    <input type="password" class="form-control" id="confirmar-contrasena" name="confirmar_password" placeholder="Confirma contraseña" required autocomplete="new-password">
+                    <i class="bx bx-show toggle-password position-absolute top-50 end-0 translate-middle-y me-3" style="cursor: pointer;" title="Mostrar u ocultar contraseña"></i>
+                </div>
             </div>
-            <button type="submit" class="btn btn-danger w-100 fw-semibold">Guardar nueva contraseña</button>
+            <button type="submit" id="btn-submit" class="btn btn-danger w-100 fw-semibold">Guardar nueva contraseña</button>
+            <div class="text-center mt-3">
+                <a href="{% url 'iniciar_sesion' %}" class="text-decoration-none text-secondary small">
+                    <i class="bx bx-arrow-back me-1"></i>Volver a iniciar sesión
+                </a>
+            </div>
         </form>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{% static 'js/script.js' %}"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="{% static 'js/scriptAlertas.js' %}"></script>
-
+    <script type="module" src="{% static 'js/cuentas/recuperacion.js' %}"></script>
 </body>
 </html>
