@@ -101,8 +101,7 @@ __pycache__/
 .pytest_cache/
 .cache/
 
-# Migraciones de Django (NO recomendado para proyectos compartidos)
-usuarios/migrations/
-/migrations/
-# Ignorar archivos de migraciones en cualquier nivel
-**/migrations/*
+# Migraciones versionadas en git (solo ignorar __pycache__)
+
+
+

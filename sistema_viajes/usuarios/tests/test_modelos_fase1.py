@@ -104,6 +104,12 @@ class PruebasModelosFase1(TestCase):
             with self.assertRaises(IntegrityError):
                 Sede.objects.create(nombre='Sede Santiago Sur')
 
+        Carrera.objects.filter(
+            nombre__in=[
+                'Ingenieria en Informatica',
+                'Ingeniería en Informática',
+            ]
+        ).delete()
         carrera = Carrera.objects.create(nombre='Ingenieria en Informatica')
         self.assertEqual(str(carrera), 'Ingenieria en Informatica')
         self.assertTrue(carrera.activa)
