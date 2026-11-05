@@ -1,0 +1,85 @@
+name: integracion_continua_inruta
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - produccion
+  workflow_call:
+
+jobs:
+  calidad_y_pruebas:
+    name: calidad_y_pruebas
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password_ficticio
+          MYSQL_DATABASE: inruta_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root_password_ficticio"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DJANGO_SETTINGS_MODULE: sistema_viajes.settings.pruebas
+      SECRET_KEY: clave_secreta_ficticia_exclusiva_para_ci_inruta_2026
+      DB_NAME: inruta_ci
+      DB_USER: root
+      DB_PASSWORD: ci_root_password_ficticio
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+
+    steps:
+      - name: descargar_repositorio
+        uses: actions/checkout@v4
+
+      - name: instalar_dependencias_sistema_mysql
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmysqlclient-dev pkg-config build-essential
+
+      - name: configurar_python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: instalar_dependencias_python
+        run: pip install -r requirements-dev.txt
+
+      - name: cargar_tablas_zona_horaria_mysql
+        run: |
+          docker exec $(docker ps --filter "ancestor=mysql:8.0" --format "{{.ID}}") sh -c "mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root -pci_root_password_ficticio mysql" || true
+
+      - name: verificar_estilo_pep8
+        run: pycodestyle --max-line-length=79 --exclude="*/migrations/*" sistema_viajes/
+
+      - name: verificar_tipos_mypy
+        env:
+          PYTHONPATH: sistema_viajes
+        run: python -m mypy sistema_viajes/
+
+      - name: verificar_configuracion_django
+        working-directory: sistema_viajes
+        run: python manage.py check --settings=sistema_viajes.settings.pruebas
+
+      - name: verificar_migraciones_pendientes
+        working-directory: sistema_viajes
+        run: python manage.py makemigrations --check --dry-run --settings=sistema_viajes.settings.pruebas
+
+      - name: ejecutar_suite_pruebas_y_cobertura
+        working-directory: sistema_viajes
+        run: |
+          coverage run --rcfile=../.coveragerc manage.py test --settings=sistema_viajes.settings.pruebas
+          coverage report --rcfile=../.coveragerc -m --fail-under=95

@@ -1,17 +1,11 @@
-import logging
-from . models import RegistroEventoViaje
+"""Reexportacion de servicios y modelos de trazabilidad."""
+from __future__ import annotations
 
-registrador = logging.getLogger(__name__)
+from trazabilidad.models import RegistroEventoViaje
+from trazabilidad.servicios import registrar_evento_viaje, registrador
 
-def registrar_evento_viaje(viaje, tipo_evento, actor=None, afectado=None, **detalles):
-    try:
-        return RegistroEventoViaje.objects.create(
-            viaje=viaje,
-            usuario_actor=actor,
-            usuario_afectado=afectado,
-            tipo_evento=tipo_evento,
-            detalles=detalles,
-        )
-    except Exception:
-        registrador.exceptiion('No se pudo registrar el evento %s', tipo_evento)
-        return None
+__all__ = [
+    'RegistroEventoViaje',
+    'registrar_evento_viaje',
+    'registrador',
+]

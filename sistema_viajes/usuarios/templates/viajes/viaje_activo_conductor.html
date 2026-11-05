@@ -1,0 +1,299 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer-when-downgrade">
+    <title>Viaje Activo | InRuta Conductor</title>
+    
+    <!-- Librerías de Terceros -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="icon" href="{% static 'images/fs.png' %}">
+
+    <!-- Estilo propio -->
+    <link rel="stylesheet" href="{% static 'css/styleViajeActivoConductor.css' %}">
+</head>
+<body>
+
+    <!-- Elemento oculto para pasar configuración al archivo JS de forma segura -->
+    <div id="config-viaje-activo" 
+         data-csrf="{{ csrf_token }}"
+         data-viaje-id="{{ viaje.id }}"
+         data-origen="{{ viaje.origen }}"
+         data-destino="{{ viaje.destino }}"
+         data-url-destinos="{% url 'destinos_conductor' %}"
+         data-url-confirmar-llegada="{% url 'confirmar_llegada' viaje.id %}"
+         data-url-cancelar-reserva="{% url 'cancelar_reserva' viaje.id %}"
+         data-url-eliminar-viaje="{% url 'eliminar_viaje' viaje.id %}"
+         style="display: none;"></div>
+
+    <!-- Barra Superior -->
+    <header class="w-100 bg-dark text-white px-3 px-md-4 py-3 d-flex align-items-center justify-content-between shadow-sm">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'destinos_conductor' %}" class="btn btn-outline-light btn-sm" title="Volver a mis viajes">
+                <i class='bx bx-arrow-back'></i>
+            </a>
+            <div>
+                <h1 class="h6 mb-0 fw-bold">{{ viaje.origen }} ➔ {{ viaje.destino }}</h1>
+                <small class="text-secondary">
+                    Salida: {{ viaje.hora }}
+                </small>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <!-- Badge de Estado -->
+            {% if viaje.estado == 'programado' %}
+                <span class="badge bg-secondary fs-6"><i class='bx bx-time me-1'></i>Programado</span>
+            {% elif viaje.estado == 'iniciado' %}
+                <span class="badge bg-warning text-dark fs-6"><i class='bx bx-map-pin me-1'></i>En Sede</span>
+            {% elif viaje.estado == 'en_viaje' %}
+                <span class="badge bg-primary fs-6"><i class='bx bx-navigation me-1'></i>En Ruta</span>
+            {% elif viaje.estado == 'terminado' %}
+                <span class="badge bg-success fs-6"><i class='bx bx-check-double me-1'></i>Terminado</span>
+            {% elif viaje.estado == 'cancelado' %}
+                <span class="badge bg-danger fs-6"><i class='bx bx-x me-1'></i>Cancelado</span>
+            {% endif %}
+
+            <!-- Botón para abrir panel lateral de Pasajeros -->
+            <button class="btn btn-outline-light position-relative" type="button" data-bs-toggle="offcanvas" data-bs-target="#panelPasajeros" aria-controls="panelPasajeros">
+                <i class='bx bx-group'></i>
+                <span class="d-none d-md-inline ms-1">Pasajeros</span>
+                {% if solicitudes_pendientes.count > 0 %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark">
+                        {{ solicitudes_pendientes.count }} pend.
+                    </span>
+                {% else %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        {{ pasajeros_confirmados.count }}
+                    </span>
+                {% endif %}
+            </button>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal (Mapa y Acciones) -->
+    <main class="container-fluid px-3 px-md-4 py-3 flex-grow-1 d-flex flex-column">
+        <!-- Mapa interactivo -->
+        <div class="card shadow-card border-0 flex-grow-1 p-2 bg-white">
+            <div id="mapa-viaje"></div>
+        </div>
+
+        <!-- Barra Inferior de Control de Marcha -->
+        <div class="barra-acciones p-3 mt-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-2">
+                <i class='bx bx-info-circle text-primary fs-4'></i>
+                <div>
+                    <span class="fw-semibold text-dark d-block">Control de Marcha del Vehículo</span>
+                    <small class="text-secondary">
+                        {% if viaje.estado == 'programado' %}Presiona "Iniciar en Sede" cuando estés en el estacionamiento.{% endif %}
+                        {% if viaje.estado == 'iniciado' %}Presiona "Salir en Ruta" una vez que tus pasajeros hayan abordado.{% endif %}
+                        {% if viaje.estado == 'en_viaje' %}Viaje en progreso. Marca la bajada de cada pasajero y finaliza al llegar.{% endif %}
+                        {% if viaje.estado == 'terminado' %}Este viaje concluyó con éxito.{% endif %}
+                    </small>
+                </div>
+            </div>
+
+            <!-- Botonera de Acciones (Verde = Avanzar / Rojo = Cancelar) -->
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                {% if viaje.estado == 'programado' %}
+                    <button class="btn btn-success fw-semibold px-4" id="btn-iniciar">
+                        <i class='bx bx-play-circle me-1'></i> Iniciar en Sede
+                    </button>
+                    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalCancelar">
+                        <i class='bx bx-x-circle me-1'></i> Cancelar
+                    </button>
+
+                {% elif viaje.estado == 'iniciado' %}
+                    <button class="btn btn-success fw-semibold px-4" id="btn-partir">
+                        <i class='bx bx-navigation me-1'></i> Salir en Ruta
+                    </button>
+                    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalCancelar">
+                        <i class='bx bx-x-circle me-1'></i> Cancelar
+                    </button>
+
+                {% elif viaje.estado == 'en_viaje' %}
+                    <button class="btn btn-success fw-semibold px-4" id="btn-terminar">
+                        <i class='bx bx-check-double me-1'></i> Finalizar Viaje
+                    </button>
+                    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalCancelar">
+                        <i class='bx bx-error-alt me-1'></i> Emergencia / Cancelar
+                    </button>
+
+                {% elif viaje.estado == 'terminado' %}
+                    <a href="{% url 'destinos_conductor' %}" class="btn btn-dark fw-semibold">
+                        <i class='bx bx-arrow-back me-1'></i> Volver a Mis Destinos
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Botón de Emergencia 133 -->
+        <a href="tel:133" class="btn btn-danger w-100 mt-3"><i class="bx bx-error-circle"></i> Llamar a Emergencias (133)</a>
+    </main>
+
+    <!-- Panel Deslizante Lateral (Offcanvas de Pasajeros) -->
+    <div class="offcanvas offcanvas-end shadow-card" tabindex="-1" id="panelPasajeros" aria-labelledby="panelPasajerosLabel" style="width: 380px;">
+        <div class="offcanvas-header bg-light border-bottom">
+            <h5 class="offcanvas-title fw-bold text-dark" id="panelPasajerosLabel">
+                <i class='bx bx-group text-primary me-1'></i> Pasajeros ({{ reservas.count }})
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+        </div>
+        <div class="offcanvas-body p-3">
+            <div class="mb-3 p-2 bg-light rounded text-center">
+                <small class="text-secondary fw-semibold">Cupos restantes en el vehículo: {{ viaje.cupos }}</small>
+            </div>
+
+            <!-- SECCIÓN 1: Solicitudes pendientes por aprobar -->
+            {% if solicitudes_pendientes %}
+            <div class="mb-4">
+                <h6 class="fw-bold text-warning-emphasis mb-2 d-flex align-items-center">
+                    <i class='bx bx-time-five me-1'></i> Solicitudes por Aprobar ({{ solicitudes_pendientes.count }})
+                </h6>
+                {% for sol in solicitudes_pendientes %}
+                <div class="card p-3 mb-2 border border-warning bg-warning bg-opacity-10 shadow-sm rounded-3">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h6 class="mb-0 fw-bold text-dark">{{ sol.pasajero.nombre_completo }}</h6>
+                            <small class="text-secondary">{{ sol.pasajero.carrera|default:"Estudiante INACAP" }}</small>
+                        </div>
+                        <!-- Calificación visual del Pasajero -->
+                        <span class="badge bg-light text-dark border">
+                            <i class='bx bxs-star text-warning'></i> 5.0
+                        </span>
+                    </div>
+
+                    <p class="small mb-2 text-dark">
+                        <i class='bx bx-map-pin text-danger me-1'></i>
+                        <strong>Bajaría en:</strong> {{ sol.punto_bajada|default:viaje.destino }}
+                    </p>
+
+                    <div class="d-flex gap-2 mt-1">
+                        <button type="button" class="btn btn-success btn-sm flex-fill fw-semibold btn-aceptar-solicitud"
+                                data-pasajero-id="{{ sol.pasajero.id }}"
+                                data-nombre="{{ sol.pasajero.nombre_completo }}"
+                                data-url-aceptar="{% url 'aceptar_reserva' viaje.id sol.pasajero.id %}">
+                            <i class='bx bx-check me-1'></i> Aceptar
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm flex-fill fw-semibold btn-rechazar-solicitud"
+                                data-pasajero-id="{{ sol.pasajero.id }}"
+                                data-nombre="{{ sol.pasajero.nombre_completo }}"
+                                data-url-rechazar="{% url 'rechazar_reserva' viaje.id sol.pasajero.id %}">
+                            <i class='bx bx-x me-1'></i> Rechazar
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- SECCIÓN 2: Pasajeros confirmados -->
+            <h6 class="fw-bold text-dark mb-2">
+                <i class='bx bx-check-shield text-success me-1'></i> Pasajeros Confirmados ({{ pasajeros_confirmados.count }})
+            </h6>
+
+            {% for r in pasajeros_confirmados %}
+            <div class="pasajero-card p-3 mb-3 bg-white">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <h6 class="mb-0 fw-bold text-dark">{{ r.pasajero.nombre_completo }}</h6>
+                        <small class="text-secondary">{{ r.pasajero.carrera }}</small>
+                    </div>
+                    <span class="badge bg-light text-dark border">
+                        <i class='bx bxs-star text-warning'></i> 5.0
+                    </span>
+                    {% if r.estado == 'reservado' %}
+                        <span class="badge bg-secondary">Reservado</span>
+                    {% elif r.estado == 'descendido' %}
+                        <span class="badge bg-info text-dark">Se bajó</span>
+                    {% elif r.estado == 'confirmado' %}
+                        <span class="badge bg-success"><i class='bx bx-check'></i> Conforme</span>
+                    {% endif %}
+                </div>
+
+                <p class="small mb-2 text-dark">
+                    <i class='bx bx-map-pin text-danger me-1'></i>
+                    <strong>Parada:</strong> {{ r.punto_bajada|default:viaje.destino }}
+                </p>
+
+                {% if r.pasajero.telefono %}
+                <div class="d-flex align-items-center justify-content-between py-2 border-top border-bottom my-2">
+                    <small class="text-secondary">
+                        <i class='bx bx-phone me-1'></i>+56 9 •••• {{ r.pasajero.telefono|slice:"-4:" }}
+                    </small>
+                    <a href="https://wa.me/{{ r.pasajero.telefono }}" target="_blank" class="btn btn-sm btn-success text-white py-1 px-2" title="Abrir chat de WhatsApp">
+                        <i class='bx bxl-whatsapp me-1'></i> WhatsApp
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if viaje.estado == 'en_viaje' and r.estado == 'reservado' %}
+                <button class="btn btn-sm btn-warning text-dark w-100 fw-semibold mt-1 btn-marcar-descenso" 
+                        data-pasajero-id="{{ r.pasajero.id }}" 
+                        data-nombre="{{ r.pasajero.nombre_completo }}">
+                    <i class='bx bx-walk me-1'></i> Marcar que se bajó
+                </button>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="text-center py-4 text-secondary">
+                <i class='bx bx-user-x fs-2 mb-1'></i>
+                <p class="small mb-0">No hay pasajeros confirmados aún.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Modal Cancelar Viaje -->
+    <div class="modal fade" id="modalCancelar" tabindex="-1" aria-labelledby="modalCancelarLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow-card border-0">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold" id="modalCancelarLabel">
+                        <i class='bx bx-alert-triangle me-1'></i> Cancelar Viaje
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="form-cancelar-viaje">
+                    {% csrf_token %}
+                    <div class="modal-body p-4">
+                        <p class="text-dark">¿Estás seguro de que deseas cancelar este viaje? Se notificará inmediatamente a los pasajeros.</p>
+                        
+                        {% if viaje.estado in 'iniciado,en_viaje' %}
+                        <div class="alert alert-warning py-2 small">
+                            <i class='bx bx-error me-1'></i> <strong>Atención:</strong> Cancelar con el viaje en curso registrará una penalización en tu historial.
+                        </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label for="motivo" class="form-label fw-semibold">Motivo de la cancelación *</label>
+                            <input type="text" class="form-control" id="motivo" name="motivo" required placeholder="Ej: Problemas mecánicos, urgencia personal">
+                        </div>
+                        <div class="mb-3">
+                            <label for="detalles" class="form-label">Detalles adicionales (opcional)</label>
+                            <textarea class="form-control" id="detalles" name="detalles" rows="2" placeholder="Información de utilidad para tus pasajeros..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Volver al viaje</button>
+                        <button type="submit" class="btn btn-danger fw-semibold">Confirmar Cancelación</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts externos -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Script propio de control -->
+    <script src="{% static 'js/utilidades_seguro.js' %}"></script>
+    <script src="{% static 'js/viajeActivoConductor.js' %}"></script>
+</body>
+</html>

@@ -16,7 +16,7 @@
                 <div class="alert alert-danger" role="alert">{{ error }}</div>
             {% endif %}
 
-            <form method="post" action="{% url 'admin_login' %}">
+            <form method="post" action="{% url 'administracion_iniciar_sesion' %}">
                 {% csrf_token %}
                 <div class="mb-3">
                     <label class="form-label" for="admin-username">Usuario administrador</label>

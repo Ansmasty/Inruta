@@ -1,0 +1,220 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer-when-downgrade">
+    <title>Seguimiento de Viaje | InRuta</title>
+
+    <!-- Librerías de Terceros -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="icon" href="{% static 'images/fs.png' %}">
+
+    <!-- Estilo propio -->
+    <link rel="stylesheet" href="{% static 'css/styleSeguimientoPasajero.css' %}">
+</head>
+<body>
+
+    <!-- Elemento oculto para pasar datos al archivo JS -->
+    <div id="config-seguimiento"
+         data-csrf="{{ csrf_token }}"
+         data-viaje-id="{{ viaje.id }}"
+         data-origen="{{ viaje.origen }}"
+         data-destino="{{ viaje.destino }}"
+         data-patente-ofuscada="{{ patente_ofuscada }}"
+         data-url-home="{% url 'inicio_pasajero' %}"
+         data-url-confirmar-llegada="{% url 'confirmar_llegada' viaje.id %}"
+         data-url-cancelar-reserva="{% url 'cancelar_reserva' viaje.id %}"
+         data-url-eliminar-viaje="{% url 'eliminar_viaje' viaje.id %}"
+         style="display: none;"></div>
+
+    <!-- Barra Superior -->
+    <header class="w-100 bg-dark text-white px-3 px-md-4 py-3 d-flex align-items-center justify-content-between shadow-sm">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'inicio_pasajero' %}" class="btn btn-outline-light btn-sm" title="Volver al inicio">
+                <i class='bx bx-arrow-back'></i>
+            </a>
+            <div>
+                <h1 class="h6 mb-0 fw-bold">{{ viaje.origen }} ➔ {{ viaje.destino }}</h1>
+                <small class="text-secondary">
+                    Salida estimada: {{ viaje.hora }}
+                </small>
+            </div>
+        </div>
+
+        <div>
+            {% if viaje.estado == 'programado' %}
+                <span class="badge bg-secondary fs-6"><i class='bx bx-time me-1'></i>Programado</span>
+            {% elif viaje.estado == 'iniciado' %}
+                <span class="badge bg-warning text-dark fs-6"><i class='bx bx-map-pin me-1'></i>Conductor en Sede</span>
+            {% elif viaje.estado == 'en_viaje' %}
+                <span class="badge bg-primary fs-6"><i class='bx bx-navigation me-1'></i>En Ruta</span>
+            {% elif viaje.estado == 'terminado' %}
+                <span class="badge bg-success fs-6"><i class='bx bx-check-double me-1'></i>Finalizado</span>
+            {% elif viaje.estado == 'cancelado' %}
+                <span class="badge bg-danger fs-6"><i class='bx bx-x me-1'></i>Cancelado</span>
+            {% endif %}
+        </div>
+    </header>
+
+    <main class="container py-4 flex-grow-1" style="max-width: 900px;">
+
+        <!-- STEPPER DE 4 ETAPAS -->
+        <div class="card shadow-card border-0 p-3 mb-4 bg-white">
+            <div class="stepper-container">
+                <!-- Etapa 1: Reservado -->
+                <div class="step-item {% if viaje.estado in 'programado,iniciado,en_viaje,terminado' %}completed{% endif %}">
+                    <div class="step-circle"><i class='bx bx-calendar-check'></i></div>
+                    <div class="step-label">Reservado</div>
+                </div>
+
+                <!-- Etapa 2: Conductor en Sede -->
+                <div class="step-item {% if viaje.estado == 'iniciado' %}active{% elif viaje.estado in 'en_viaje,terminado' %}completed{% endif %}">
+                    <div class="step-circle"><i class='bx bx-map-pin'></i></div>
+                    <div class="step-label">En Sede</div>
+                </div>
+
+                <!-- Etapa 3: En Ruta -->
+                <div class="step-item {% if viaje.estado == 'en_viaje' %}active{% elif viaje.estado == 'terminado' %}completed{% endif %}">
+                    <div class="step-circle"><i class='bx bx-car'></i></div>
+                    <div class="step-label">En Ruta</div>
+                </div>
+
+                <!-- Etapa 4: En Destino -->
+                <div class="step-item {% if viaje.estado == 'terminado' or reserva.estado == 'confirmado' %}active{% endif %}">
+                    <div class="step-circle"><i class='bx bx-check-double'></i></div>
+                    <div class="step-label">Llegada</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TARJETA DESTACADA: CONFIRMACIÓN DE LLEGADA / BAJADA -->
+        {% if reserva.estado == 'confirmado' %}
+        <div class="alert alert-success d-flex align-items-center mb-4 rounded-4 p-3 shadow-sm" role="alert" id="alerta-llegada-confirmada">
+            <i class='bx bxs-check-circle fs-3 me-2'></i>
+            <div>
+                <strong>Llegada confirmada:</strong> Has registrado tu descenso exitoso en este viaje.
+            </div>
+        </div>
+        {% elif viaje.estado == 'en_viaje' or viaje.estado == 'terminado' or reserva.estado == 'descendido' %}
+        <div class="card shadow-card border-success border-2 p-4 mb-4 bg-white text-center animate__animated animate__fadeIn" id="contenedor-confirmar-llegada">
+            <div class="mb-2">
+                <i class='bx bx-map-pin text-success display-4'></i>
+            </div>
+            <h4 class="fw-bold text-dark mb-1">¿Llegaste a tu destino?</h4>
+            <p class="text-secondary mb-3">
+                {% if reserva.estado == 'descendido' %}
+                    El conductor indicó que ya te bajaste en <strong>{{ reserva.punto_bajada|default:viaje.destino }}</strong>. Por favor, confirma tu llegada conforme.
+                {% else %}
+                    Si ya te encuentras en tu destino o finalizaste el trayecto en <strong>{{ reserva.punto_bajada|default:viaje.destino }}</strong>, autoconfirma tu llegada.
+                {% endif %}
+            </p>
+            <div class="d-flex justify-content-center">
+                <button class="btn btn-success btn-lg fw-bold px-4 py-3 shadow-sm w-100" id="btn-confirmar-llegada" style="max-width: 420px;">
+                    <i class='bx bx-check-circle me-2 fs-4 align-middle'></i> ¡Llegué a mi destino!
+                </button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- INFORMACIÓN DEL VEHÍCULO Y CONDUCTOR -->
+        <div class="card shadow-card border-0 p-4 mb-4 bg-white">
+            <h5 class="fw-bold text-dark mb-3"><i class='bx bx-car text-primary me-2'></i>Información del Vehículo</h5>
+            
+            <div class="row g-3 align-items-center">
+                <div class="col-md-6">
+                    <p class="mb-1 text-secondary small">Conductor</p>
+                    <h6 class="fw-bold text-dark mb-2">{{ conductor.nombre_completo }}</h6>
+                    <small class="text-muted d-block"><i class='bx bx-book-open me-1'></i>{{ conductor.carrera }}</small>
+                    <small class="text-muted d-block"><i class='bx bx-building me-1'></i>Sede: {{ conductor.sede }}</small>
+                </div>
+
+                <div class="col-md-6">
+                    <p class="mb-1 text-secondary small">Vehículo y Seguridad</p>
+                    <p class="mb-2 fw-semibold text-dark">{{ conductor.vehiculo|default:"Vehículo no detallado" }}</p>
+                    
+                    <!-- Patente con botón de Ver/Ocultar -->
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="patente-badge" id="badge-patente">{{ patente_ofuscada }}</span>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" id="btn-toggle-patente">
+                            <i class='bx bx-show'></i> Ver patente
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón de Emergencia 133 -->
+            <a href="tel:133" class="btn btn-danger w-100 mt-3"><i class="bx bx-error-circle"></i> Llamar a Emergencias (133)</a>
+        </div>
+
+        <!-- MAPA DEL TRAYECTO -->
+        <div class="card shadow-card border-0 p-3 mb-4 bg-white">
+            <h6 class="fw-bold text-dark mb-2"><i class='bx bx-map-alt text-primary me-1'></i>Trayecto y Parada</h6>
+            <div id="mapa-seguimiento"></div>
+        </div>
+
+        <!-- ZONA INFERIOR / CANCELACIÓN -->
+        {% if viaje.estado == 'programado' and reserva.estado == 'reservado' %}
+        <div class="text-center pt-2">
+            <button type="button" class="btn btn-outline-danger btn-sm px-4 btn-cancelar-reserva"
+                    id="btn-cancelar-reserva"
+                    data-viaje-id="{{ viaje.id }}"
+                    data-url="{% url 'cancelar_reserva' viaje.id %}"
+                    data-motivo-defecto="Cancelación voluntaria por el pasajero">
+                <i class='bx bx-x-circle me-1'></i> Cancelar mi reserva
+            </button>
+        </div>
+        {% endif %}
+    </main>
+
+    <!-- MODAL DE EVALUACIÓN RÁPIDA -->
+    <div class="modal fade" id="modalEvaluacion" tabindex="-1" aria-labelledby="modalEvaluacionLabel" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow-card border-0">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold text-dark" id="modalEvaluacionLabel">¿Cómo estuvo tu viaje?</h5>
+                </div>
+                <div class="modal-body text-center p-4">
+                    <p class="text-secondary small mb-3">Tu opinión ayuda a mantener segura la comunidad de InRuta.</p>
+
+                    <!-- 5 Estrellas -->
+                    <div class="d-flex justify-content-center gap-2 mb-4 fs-1" id="star-container">
+                        <i class='bx bxs-star text-warning star-rating-item' data-value="1"></i>
+                        <i class='bx bxs-star text-warning star-rating-item' data-value="2"></i>
+                        <i class='bx bxs-star text-warning star-rating-item' data-value="3"></i>
+                        <i class='bx bxs-star text-warning star-rating-item' data-value="4"></i>
+                        <i class='bx bxs-star text-warning star-rating-item' data-value="5"></i>
+                    </div>
+
+                    <!-- Etiquetas Rápidas tipo Discord -->
+                    <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+                        <span class="badge badge-tag-eval py-2 px-3 rounded-pill active">👍 Puntual</span>
+                        <span class="badge badge-tag-eval py-2 px-3 rounded-pill active">🚗 Manejo seguro</span>
+                        <span class="badge badge-tag-eval py-2 px-3 rounded-pill">✨ Auto limpio</span>
+                        <span class="badge badge-tag-eval py-2 px-3 rounded-pill">💬 Buena charla</span>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-2">
+                        <a href="{% url 'inicio_pasajero' %}" class="btn btn-link text-secondary text-decoration-none">Omitir</a>
+                        <button type="button" class="btn btn-success fw-bold px-4" id="btn-enviar-evaluacion">
+                            Enviar calificación
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts externos -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Script propio de seguimiento -->
+    <script src="{% static 'js/utilidades_seguro.js' %}"></script>
+    <script src="{% static 'js/seguimientoPasajero.js' %}"></script>
+</body>
+</html>

@@ -1,6 +1,20 @@
-from django.core.exceptions import ValidationError
+"""Fachada de compatibilidad para validadores del sistema."""
+from cuentas.validadores import validar_nombre_completo
+from viajes.validadores import (
+    PATRON_HORA_VIAJE,
+    calcular_penalizacion_cancelacion,
+    validar_cupos,
+    validar_fecha_viaje,
+    validar_hora_viaje,
+    validar_transicion_estado,
+)
 
-#Función que valida los cupos
-def validar_cupos(value):
-    if value < 1 or value > 8:
-        raise ValidationError('El número de cupos debe estar entre 1 y 8.')
+__all__ = [
+    'PATRON_HORA_VIAJE',
+    'calcular_penalizacion_cancelacion',
+    'validar_cupos',
+    'validar_fecha_viaje',
+    'validar_hora_viaje',
+    'validar_nombre_completo',
+    'validar_transicion_estado',
+]

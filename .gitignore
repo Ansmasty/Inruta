@@ -94,5 +94,14 @@ web.config.development
 *.sqlite3
 *.db
 
-# Ignorar completamente carpetas de migraciones
-**/migrations/
+
+# Cachés de Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+
+# Migraciones versionadas en git (solo ignorar __pycache__)
+
+
+
