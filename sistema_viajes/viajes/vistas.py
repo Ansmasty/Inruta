@@ -191,7 +191,17 @@ def registrar_viaje(request: HttpRequest) -> HttpResponse:
                 for destinatario in destinatarios
             ]
             if nuevas_alertas:
-                Alerta.objects.bulk_create(nuevas_alertas, batch_size=500)
+                try:
+                    Alerta.objects.bulk_create(
+                        nuevas_alertas,
+                        batch_size=500,
+                        ignore_conflicts=True,
+                    )
+                except IntegrityError as error_alerta:
+                    registrador.warning(
+                        'Alerta duplicada omitida por conflicto: %s',
+                        error_alerta,
+                    )
 
             return redirect('destinos_conductor')
         except IntegrityError as error_bd:

@@ -262,3 +262,50 @@ class PruebasRendimientoConsultasA6(TestCase):
             ).count(),
             0,
         )
+
+    def test_deduplicacion_alertas_registro_viajes_rapidos_mismo_bucket(
+        self,
+    ) -> None:
+        """Evita duplicar alertas al registrar viajes seguidos en 5 minutos."""
+        conductor = self.modelo_usuario.objects.create_user(
+            username='conductor_dedup_test',
+            password='clave-segura-123',
+            email='conductor_dedup_test@inacapmail.cl',
+            nombre_completo='Conductor Deduplicacion',
+            carrera='Informatica',
+            sede='Concepción-Talcahuano',
+            is_active=True,
+        )
+        self.client.login(
+            username=conductor.username,
+            password='clave-segura-123',
+        )
+
+        datos_viaje = {
+            'origen': 'Estacionamiento Principal',
+            'destino': 'San Pedro',
+            'hora': '11:00',
+            'cupos': 3,
+        }
+
+        # Primer registro de viaje
+        resp_1 = self.client.post(reverse('registrar_viaje'), datos_viaje)
+        self.assertEqual(resp_1.status_code, 302)
+
+        # Segundo registro inmediato con mismos parametros
+        resp_2 = self.client.post(reverse('registrar_viaje'), datos_viaje)
+        self.assertEqual(resp_2.status_code, 302)
+
+        # Se crearon ambos viajes correctamente
+        self.assertEqual(
+            Viaje.objects.filter(conductor=conductor).count(), 2
+        )
+
+        # Pero el destinatario solo recibio 1 alerta (deduplicada)
+        self.assertEqual(
+            Alerta.objects.filter(
+                usuario=self.pasajero,
+                tipo='nuevo_viaje',
+            ).count(),
+            1,
+        )

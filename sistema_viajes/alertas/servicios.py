@@ -20,14 +20,16 @@ registrador = logging.getLogger('usuarios.servicios_viaje')
 def generar_hash_alerta(
     usuario_id: int,
     tipo: str,
-    viaje_id: int | None,
+    viaje_id: int | None = None,
     momento: datetime | None = None,
 ) -> str:
     """Genera un hash unico SHA-256 para evitar duplicar alertas."""
     ahora = momento or timezone.now()
     marca_tiempo_5min = ahora.strftime('%Y%m%d%H') + str(ahora.minute // 5)
     cadena_base = (
-        f"{usuario_id}:{tipo}:{viaje_id or 'none'}:{marca_tiempo_5min}"
+        f"{usuario_id}:{tipo}:"
+        f"{'none' if tipo == 'nuevo_viaje' else (viaje_id or 'none')}:"
+        f"{marca_tiempo_5min}"
     )
     return hashlib.sha256(cadena_base.encode('utf-8')).hexdigest()
 
