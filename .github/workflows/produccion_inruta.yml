@@ -96,9 +96,9 @@ jobs:
       - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_5CA076249D7A4367A84DD00073F7A61E }}
-          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_D622ADE359BE440A9D0F99E553BBB10D }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_297C643C159A42EC9659D8B8D5EAF4E8 }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: 'Deploy to Azure Web App'
         uses: azure/webapps-deploy@v3
@@ -106,3 +106,32 @@ jobs:
         with:
           app-name: 'inruta'
           slot-name: 'Production'
+
+      - name: verificar_disponibilidad_aplicacion
+        env:
+          URL_BASE_APP: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
+        run: |
+          URL_OBJETIVO="${URL_BASE_APP}"
+          if [[ "${URL_OBJETIVO}" != http* ]]; then
+            URL_OBJETIVO="https://${URL_OBJETIVO}"
+          fi
+          URL_INICIO="${URL_OBJETIVO%/}/iniciar-sesion/"
+          echo "Verificando disponibilidad en: ${URL_INICIO}"
+          REINTENTOS_MAXIMOS=30
+          INTERVALO_SEGUNDOS=10
+          INTENTO=1
+
+          while [ ${INTENTO} -le ${REINTENTOS_MAXIMOS} ]; do
+            echo "Intento ${INTENTO} de ${REINTENTOS_MAXIMOS}..."
+            CODIGO_HTTP=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" --location "${URL_INICIO}" || true)
+            if [ "${CODIGO_HTTP}" = "200" ]; then
+              echo "Verificación exitosa: código HTTP 200 recibido."
+              exit 0
+            fi
+            echo "Código HTTP recibido: ${CODIGO_HTTP}. Reintentando en ${INTERVALO_SEGUNDOS} segundos..."
+            sleep ${INTERVALO_SEGUNDOS}
+            INTENTO=$((INTENTO + 1))
+          done
+
+          echo "Error: La aplicación no respondió con código HTTP 200 tras 5 minutos."
+          exit 1

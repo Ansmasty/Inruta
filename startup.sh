@@ -3,6 +3,10 @@ set -o errexit
 set -o nounset
 set -o pipefail
 
+if [ -d "antenv" ]; then
+    source antenv/bin/activate
+fi
+
 export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-sistema_viajes.settings.produccion}"
 
 exec gunicorn \

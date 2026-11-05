@@ -3,11 +3,13 @@
 Hereda de base.py y aplica directivas estrictas de seguridad,
 servido de archivos estaticos con WhiteNoise y secretos obligatorios.
 """
+import os
+
 from decouple import Csv, config
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F401, F403
-from .base import INSTALLED_APPS, MIDDLEWARE, cast_bool
+from .base import DATABASES, INSTALLED_APPS, MIDDLEWARE, cast_bool
 
 # -----------------------------------------------------------------------------
 # DIRECTIVAS DE SEGURIDAD ESTRICTA
@@ -15,18 +17,84 @@ from .base import INSTALLED_APPS, MIDDLEWARE, cast_bool
 # En produccion DEBUG DEBE ser siempre False bajo cualquier circunstancia.
 DEBUG = False
 
-# Dominios y origenes DEBEN provenir de variables de entorno.
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', cast=Csv())
-CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', cast=Csv())
+# Dominios y origenes permitidos en Azure App Service / Produccion
+_host_defecto_azure: str = config(
+    'WEBSITE_HOSTNAME', default='inruta.azurewebsites.net'
+)
+
+_hosts_candidatos: list[str] = [
+    host
+    for host in config(
+        'ALLOWED_HOSTS', default=_host_defecto_azure, cast=Csv()
+    )
+    if host
+]
+if _host_defecto_azure and _host_defecto_azure not in _hosts_candidatos:
+    _hosts_candidatos.append(_host_defecto_azure)
+
+ALLOWED_HOSTS: list[str] = _hosts_candidatos
 
 if not ALLOWED_HOSTS:
     raise ImproperlyConfigured(
         "ALLOWED_HOSTS no puede estar vacío en producción."
     )
 
+_origen_defecto_azure: str = (
+    f'https://{_host_defecto_azure}' if _host_defecto_azure else ''
+)
+
+_origenes_candidatos: list[str] = [
+    origen
+    for origen in config(
+        'CSRF_TRUSTED_ORIGINS', default=_origen_defecto_azure, cast=Csv()
+    )
+    if origen
+]
+if (
+    _origen_defecto_azure
+    and _origen_defecto_azure not in _origenes_candidatos
+):
+    _origenes_candidatos.append(_origen_defecto_azure)
+
+CSRF_TRUSTED_ORIGINS: list[str] = _origenes_candidatos
+
 if not CSRF_TRUSTED_ORIGINS:
     raise ImproperlyConfigured(
         "CSRF_TRUSTED_ORIGINS no puede estar vacío en producción."
+    )
+
+
+# -----------------------------------------------------------------------------
+# CONFIGURACION SSL PARA MYSQL (AZURE DATABASE FOR MYSQL)
+# -----------------------------------------------------------------------------
+_rutas_ca_estandar: tuple[str, ...] = (
+    '/etc/ssl/certs/ca-certificates.crt',
+    '/etc/pki/tls/certs/ca-bundle.crt',
+    '/etc/ssl/ca-bundle.pem',
+)
+
+
+def _obtener_ruta_ssl_ca() -> str | None:
+    """Retorna la ruta al certificado CA para conexion SSL con MySQL."""
+    ruta_personalizada: str | None = config(
+        'MYSQL_SSL_CA',
+        default=None,
+        cast=lambda valor: valor if valor and valor != 'None' else None,
+    )
+    if ruta_personalizada:
+        return ruta_personalizada
+
+    for ruta_candidata in _rutas_ca_estandar:
+        if os.path.exists(ruta_candidata):
+            return ruta_candidata
+
+    return None
+
+
+_ruta_ca_mysql: str | None = _obtener_ruta_ssl_ca()
+if _ruta_ca_mysql:
+    DATABASES['default']['OPTIONS'].setdefault('ssl', {})['ca'] = (
+        _ruta_ca_mysql
     )
 
 
