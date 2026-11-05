@@ -457,7 +457,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='viaje',
-            constraint=models.CheckConstraint(check=models.Q(('cupos__gte', 0)), name='viaje_cupos_no_negativos'),
+            constraint=models.CheckConstraint(condition=models.Q(('cupos__gte', 0)), name='viaje_cupos_no_negativos'),
         ),
         migrations.AddIndex(
             model_name='reservaviaje',
@@ -497,7 +497,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='evaluacionusuario',
-            constraint=models.CheckConstraint(check=models.Q(('evaluador', models.F('evaluado')), _negated=True), name='evaluacion_no_autoasignada'),
+            constraint=models.CheckConstraint(condition=models.Q(('evaluador', models.F('evaluado')), _negated=True), name='evaluacion_no_autoasignada'),
         ),
         migrations.AddIndex(
             model_name='alerta',

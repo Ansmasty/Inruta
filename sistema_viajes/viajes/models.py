@@ -116,7 +116,7 @@ class Viaje(models.Model):
         ]
         constraints = [
             models.CheckConstraint(
-                check=models.Q(cupos__gte=0),
+                condition=models.Q(cupos__gte=0),
                 name='viaje_cupos_no_negativos',
             ),
         ]

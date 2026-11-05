@@ -40,7 +40,7 @@ class EvaluacionUsuario(models.Model):
                 name='evaluacion_usuario_viaje_unica',
             ),
             models.CheckConstraint(
-                check=~models.Q(evaluador=models.F('evaluado')),
+                condition=~models.Q(evaluador=models.F('evaluado')),
                 name='evaluacion_no_autoasignada',
             ),
         ]
