@@ -44,7 +44,8 @@ jobs:
       - name: instalar_dependencias_sistema_mysql
         run: |
           sudo apt-get update
-          sudo apt-get install -y libmysqlclient-dev pkg-config build-essential
+          sudo apt-mark hold mysql-server mysql-server-core mysql-client mysql-client-core || true
+          sudo apt-get install -y --no-upgrade libmysqlclient-dev pkg-config build-essential
 
       - name: configurar_python
         uses: actions/setup-python@v5
