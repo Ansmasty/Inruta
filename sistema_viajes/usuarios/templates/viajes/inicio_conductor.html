@@ -80,7 +80,7 @@
     data-url-alertas="{% url 'ver_alertas' %}"
     data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}"
     {% if error %}data-error="{{ error }}"{% endif %}>
-<div class="container-fluid d-flex flex-column justify-content-center align-items-center p-0">
+<div class="container-fluid d-flex flex-column align-items-center p-0">
     <!-- Header -->
     <div class="w-100 bg-black d-flex align-items-center px-4 py-3 shadow-card">
         <button class="btn btn-outline-light me-2" id="menu-toggle" title="Menú Usuario"
@@ -113,7 +113,6 @@
         </div>
     </div>
 
-
         <!-- Menú lateral Bootstrap -->
         <div class="offcanvas offcanvas-start" tabindex="-1" id="menuLateral" aria-labelledby="menuLateralLabel">
             <div class="offcanvas-header">
@@ -127,6 +126,11 @@
                     <a class="list-group-item list-group-item-action" href="{% url 'historial_viajes' %}"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion"><i class='bx bxs-cog me-2'></i>Configuración</a>
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-acc"><i class='bx bxs-low-vision me-2'></i>Accesibilidad</a>
+                    {% if request.user.is_staff %}
+                    <a class="list-group-item list-group-item-action fw-semibold text-dark bg-light" href="{% url 'administracion_panel' %}">
+                        <i class='bx bxs-shield-alt-2 text-danger me-2'></i>Panel de Administración
+                    </a>
+                    {% endif %}
                     <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion"><i class='bx bx-log-out me-2'></i>Cerrar Sesión</a>
                 </div>
             </div>
@@ -165,7 +169,7 @@
                     </div>
                     <div class="mb-3">
                         <label for="cupos-form" class="form-label fw-semibold">Cupos</label>
-                        <input type="number" class="form-control" id="cupos-form" name="cupos" placeholder="Ingrese cupos disponibles" maxlength="1" required>
+                        <input type="number" class="form-control" id="cupos-form" name="cupos" placeholder="Ingrese cupos disponibles" min="0" max="8" maxlength="1" required>
                     </div>
                     <div class="mb-3">
                         <label for="lugar-salida-form" class="form-label fw-semibold">Estacionamiento de salida</label>
@@ -178,14 +182,14 @@
                     </div>
                     <div class="mb-3">
                         <label for="hora-salida-form" class="form-label fw-semibold">Hora viaje</label>
-                        <input type="time" class="form-control" id="hora-salida-form" name="hora">
+                        <input type="time" class="form-control" id="hora-salida-form" name="hora" required>
                     </div>
                     <div class="d-grid">
                         <button class="btn btn-red fw-semibold" type="submit">Guardar</button>
                     </div>
                 </form>
                 <div class="d-grid mt-3">
-                    <a class="btn btn-red fw-semibold" href="{% url 'destinos_conductor' %}">Mis Destinos</a>
+                    <a class="btn btn-black fw-semibold" href="{% url 'destinos_conductor' %}">Mis Destinos</a>
                 </div>
             </div>
         </div>

@@ -110,6 +110,11 @@
             <a class="list-group-item list-group-item-action" href="#" id="Menu-acc">
                 <i class='bx bxs-low-vision me-2'></i>Accesibilidad
             </a>
+            {% if request.user.is_staff %}
+                <a class="list-group-item list-group-item-action fw-semibold text-dark bg-light" href="{% url 'administracion_panel' %}">
+                    <i class='bx bxs-shield-alt-2 text-danger me-2'></i>Panel de Administración
+                </a>
+            {% endif %}
             <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion">
                 <i class='bx bx-log-out me-2'></i>Cerrar Sesión
             </a>

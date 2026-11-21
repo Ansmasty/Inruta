@@ -109,6 +109,11 @@
                     <a href="{% url 'historial_viajes' %}" class="list-group-item list-group-item-action"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion"><i class='bx bxs-cog me-2'></i>Configuración</a>
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-acc"><i class='bx bxs-low-vision me-2'></i>Accesibilidad</a>
+                    {% if request.user.is_staff %}
+                    <a class="list-group-item list-group-item-action fw-semibold text-dark bg-light" href="{% url 'administracion_panel' %}">
+                        <i class='bx bxs-shield-alt-2 text-danger me-2'></i>Panel de Administración
+                    </a>
+                    {% endif %}
                     <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion"><i class='bx bx-log-out me-2'></i>Cerrar Sesión</a>
                 </div>
             </div>
@@ -147,9 +152,20 @@
                                 <p class="card-text mb-2"><strong>Cupos:</strong> {{ viaje.cupos }}</p>
                                 <!-- CÓDIGO ACTUALIZADO: para mostrar el estado del viaje -->
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-muted d-flex align-items-center">
-                                        <i class="bx {% if viaje.activo %}bx-show text-success{% else %}bx-hide text-secondary{% endif %} me-1"></i>
-                                        <span>{% if viaje.activo %}Visible{% else %}Oculto{% endif %}</span>
+                                    <span class="small fw-semibold d-flex align-items-center">
+                                        {% if viaje.estado == 'programado' and viaje.cupos > 0 and viaje.activo %}
+                                            <i class="bx bx-check-circle text-success me-1"></i>
+                                            <span class="text-success">Disponible</span>
+                                        {% elif viaje.estado == 'programado' and viaje.cupos <= 0 %}
+                                            <i class="bx bx-block text-danger me-1"></i>
+                                            <span class="text-danger">Sin cupos / No disponible</span>
+                                        {% elif viaje.estado in 'iniciado,en_viaje' %}
+                                            <i class="bx bx-car text-primary me-1"></i>
+                                            <span class="text-primary">En curso</span>
+                                        {% else %}
+                                            <i class="bx bx-hide text-secondary me-1"></i>
+                                            <span class="text-secondary">No disponible</span>
+                                        {% endif %}
                                     </span>
                                     {% if viaje.estado == 'programado' %}
                                         <span class="badge bg-secondary">Programado</span>

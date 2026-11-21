@@ -120,17 +120,17 @@ class PruebasValidadoresViajeYUsuario(SimpleTestCase):
         )
 
     def test_validar_cupos_limites_validos_e_invalidos(self) -> None:
-        """Caracteriza validar_cupos (rango valido de 1 a 8 cupos)."""
-        for cupo_valido in range(1, 9):
+        """Caracteriza validar_cupos (rango valido de 0 a 8 cupos)."""
+        for cupo_valido in range(0, 9):
             with self.subTest(cupo=cupo_valido):
                 validar_cupos(cupo_valido)
 
-        for cupo_invalido in (-5, 0, 9, 100):
+        for cupo_invalido in (-5, -1, 9, 100):
             with self.subTest(cupo=cupo_invalido):
                 with self.assertRaises(ValidationError) as ctx:
                     validar_cupos(cupo_invalido)
                 self.assertIn(
-                    'El número de cupos debe estar entre 1 y 8.',
+                    'El número de cupos debe estar entre 0 y 8.',
                     ctx.exception.messages,
                 )
 
