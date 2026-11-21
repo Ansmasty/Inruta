@@ -179,9 +179,8 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         url = reverse('registrar_viaje')
         iniciar_sesion_cliente(self.client, self.conductor)
 
-
         # Cupos fuera de rango (<0 o >8) devuelve 400 con error en contexto
-        for cupo_invalido in ('0', '9'):
+        for cupo_invalido in ('-1', '9'):
             with self.subTest(cupo=cupo_invalido):
                 resp_rango = self.client.post(
                     url,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timezone as dt_timezone
 from decimal import Decimal
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -13,9 +13,6 @@ from django.db.models.functions import Cast, TruncDate
 from cuentas.models import Usuario
 from trazabilidad.models import RegistroEventoViaje
 from viajes.models import ReservaViaje, Viaje
-
-from datetime import date, datetime, timedelta, timezone as dt_timezone
-
 from .filtros_eventos import aplicar_filtros_eventos
 
 ESTADOS_RESERVA_CONFIRMADOS: tuple[str, ...] = (
