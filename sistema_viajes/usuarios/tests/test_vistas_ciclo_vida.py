@@ -684,7 +684,7 @@ class PruebasVistasCicloVidaViaje(TestCase):
 
         # Exito normal
         iniciar_sesion_cliente(self.client, self.pasajero)
-        mensaje_ok = '¡Cupo reservado con éxito!'
+        mensaje_ok = '¡Solicitud enviada con éxito!'
         resp_ok = self.client.post(url, {'punto_bajada': 'Paradero 1'})
         self.assertEqual(resp_ok.status_code, 302)
         self.assertEqual(resp_ok.url, reverse('inicio_pasajero'))

@@ -10,9 +10,9 @@ PATRON_HORA_VIAJE = re.compile(r'^\d{2}:\d{2}(:\d{2})?$')
 
 
 def validar_cupos(valor: int) -> None:
-    """Valida que los cupos iniciales de un viaje esten entre 1 y 8."""
-    if valor < 1 or valor > 8:
-        raise ValidationError('El número de cupos debe estar entre 1 y 8.')
+    """Valida que los cupos iniciales de un viaje esten entre 0 y 8."""
+    if valor < 0 or valor > 8:
+        raise ValidationError('El número de cupos debe estar entre 0 y 8.')  #0 para que aparezca no disponible
 
 
 def validar_fecha_viaje(valor: date | None) -> None:

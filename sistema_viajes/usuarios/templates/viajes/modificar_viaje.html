@@ -61,14 +61,14 @@
                     </div>
                     <div class="mb-3">
                         <label for="cupos-form" class="form-label fw-semibold">Cupos</label>
-                        <input type="number" class="form-control" id="cupos-form" name="cupos" placeholder="Ingrese cupos disponibles" maxlength="1" value="{{ viaje.cupos }}" required>
+                        <input type="number" class="form-control" id="cupos-form" name="cupos" placeholder="Ingrese cupos disponibles" min="0" max="8" value="{{ viaje.cupos }}" required>
                     </div>
                     <div class="mb-3">
                         <label for="lugar-salida-form" class="form-label fw-semibold">Estacionamiento de salida</label>
                         <select class="form-select" id="lugar-salida-form" name="origen" required>
                             <option value="" disabled selected>Seleccione un estacionamiento</option>
-                            <option value="Estacionamiento Torre A" {% if viaje.origen == "Estacionamiento Torre A" %}selected{% endif %}>Estacionamiento Torre A</option>
-                            <option value="Estacionamiento Torre B" {% if viaje.origen == "Estacionamiento Torre B" %}selected{% endif %}>Estacionamiento Torre B</option>
+                            <option value="Estacionamiento Principal" {% if viaje.origen == "Estacionamiento Principal" %}selected{% endif %}>Estacionamiento Principal</option>
+                           <!-- Aqui deberia depender de la sede pero ahora solo queda el principal para fines del MVP <option value="Estacionamiento Torre B" {% if viaje.origen == "Estacionamiento Torre B" %}selected{% endif %}>Estacionamiento Torre B</option> -->
                         </select>
                     </div>
                     <div class="mb-4">

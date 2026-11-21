@@ -58,12 +58,12 @@
             </article>
             <article class="kpi-card">
                 <div class="kpi-label">Viajes publicados</div>
-                <div class="kpi-value">{{ dashboard.resumen.viajes_publicados|default:'0' }}</div>
+                <div class="kpi-value">{{ dashboard.resumen.viajes_publicados|default:'0'}}</div>
                 <div class="kpi-note">eventos de creacion validos</div>
             </article>
             <article class="kpi-card">
                 <div class="kpi-label">Ocupacion</div>
-                <div class="kpi-value">{{ dashboard.resumen.ocupacion.porcentaje|default:'0' }}%</div>
+                <div class="kpi-value">{{ dashboard.resumen.ocupacion.porcentaje|default:'0'|floatformat:1 }}%</div>
                 <div class="kpi-note">capacidad inferida</div>
             </article>
             <article class="kpi-card">
@@ -84,7 +84,7 @@
             <div class="kpi-grid">
                 <article class="kpi-card">
                     <div class="kpi-label">CO2 evitado</div>
-                    <div class="kpi-value">{{ impacto_institucional.ambiental.co2_kg|default:'0' }}</div>
+                    <div class="kpi-value">{{ impacto_institucional.ambiental.co2_kg|default:'0'|floatformat:1 }} kg</div>
                     <div class="kpi-note">kilogramos estimados</div>
                 </article>
                 <article class="kpi-card">
@@ -94,7 +94,7 @@
                 </article>
                 <article class="kpi-card">
                     <div class="kpi-label">Ahorro combustible</div>
-                    <div class="kpi-value">${{ impacto_institucional.economico.ahorro_combustible|default:'0' }}</div>
+                    <div class="kpi-value">${{ impacto_institucional.economico.ahorro_combustible|default:'0'|floatformat:1 }}</div>
                     <div class="kpi-note">estimacion de comunidad</div>
                 </article>
                 <article class="kpi-card">
@@ -147,7 +147,7 @@
                 <div class="admin-panel-title mb-0">Actividad por fecha</div>
                 <span class="badge text-bg-light">Zona: {{ filtros.zona_horaria|default:'America/Santiago' }}</span>
             </div>
-            <div class="table-responsive">
+            <div class="table-responsive admin-table-scroll">
                 <table class="table align-middle mb-0">
                     <thead><tr><th>Fecha</th><th>Publicados</th><th>Reservas</th><th>Cancelaciones</th><th>Finalizados</th></tr></thead>
                     <tbody>

@@ -132,7 +132,7 @@ def registrar_viaje(request: HttpRequest) -> HttpResponse:
         except (ValueError, TypeError):
             return _renderizar_inicio_conductor(
                 request,
-                'El número de cupos debe estar entre 1 y 8.',
+                'El número de cupos debe estar entre 0 y 8.',
                 status=400,
             )
         except ValidationError as error_cupos:
@@ -223,7 +223,7 @@ def reservar_viaje(request: HttpRequest, viaje_id: int) -> HttpResponse:
         servicios_viaje.reservar_cupo(
             viaje_id, usuario, punto_bajada=punto_bajada
         )
-        return ('¡Cupo reservado con éxito!', {}, False)
+        return ('¡Solicitud enviada con éxito!', {}, False)
 
     try:
         return ejecutar_accion_viaje(

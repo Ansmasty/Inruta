@@ -77,14 +77,14 @@ export function inicializarCancelacionPasajero() {
                 await ejecutarCancelacion(
                     urlDestino,
                     motivoIngresado,
-                    tokenCsrf,
+                    tokenCsrf || '',
                     formAsociado
                 );
             } else if (window.confirm('¿Estás seguro de cancelar tu reserva?')) {
                 await ejecutarCancelacion(
                     urlDestino,
                     motivoDefecto,
-                    tokenCsrf,
+                    tokenCsrf || '',
                     formAsociado
                 );
             }
@@ -192,3 +192,86 @@ if (document.readyState === 'loading') {
     inicializarCancelacionPasajero();
 }
 
+/**
+ * Controla el revelado temporal (5 segundos) de la patente en la card
+ * con un límite estricto de máximo 2 visualizaciones.
+ * @returns {void}
+ */
+export function inicializarReveladoPatente() {
+    const MAX_VISTAS = 2;
+    const DURACION_MS = 5000;
+
+    document.querySelectorAll('.btn-revelar-patente').forEach((boton) => {
+        /** @type {HTMLButtonElement} */
+        const btn = /** @type {HTMLButtonElement} */ (boton);
+        const targetId = btn.dataset.target || '';
+        const badge = document.getElementById(targetId);
+        if (!badge) {
+            return;
+        }
+
+        const patenteReal = badge.dataset.patenteReal || '';
+        const patenteOfuscada = badge.dataset.patenteOfuscada || '•• •• ••';
+        let vistasUsadas = 0;
+        let visible = false;
+        /** @type {number|null} */
+        let temporizador = null;
+
+        const ocultarPatente = () => {
+            if (temporizador !== null) {
+                window.clearTimeout(temporizador);
+                temporizador = null;
+            }
+            visible = false;
+            badge.textContent = patenteOfuscada;
+            const restantes = MAX_VISTAS - vistasUsadas;
+
+            if (restantes <= 0) {
+                btn.disabled = true;
+                btn.classList.replace('btn-secondary', 'btn-outline-secondary');
+                btn.innerHTML = "<i class='bx bx-lock-alt'></i> <small>(0)</small>";
+                btn.title = 'Límite de visualización alcanzado (2/2)';
+            } else {
+                btn.classList.replace('btn-secondary', 'btn-outline-secondary');
+                btn.innerHTML = `<i class='bx bx-show'></i> <small>(${restantes})</small>`;
+            }
+        };
+
+        btn.addEventListener('click', () => {
+            if (visible) {
+                ocultarPatente();
+                return;
+            }
+
+            if (vistasUsadas >= MAX_VISTAS) {
+                return;
+            }
+
+            vistasUsadas += 1;
+            visible = true;
+            const restantes = MAX_VISTAS - vistasUsadas;
+
+            badge.textContent = patenteReal;
+            btn.classList.replace('btn-outline-secondary', 'btn-secondary');
+            btn.innerHTML = `<i class='bx bx-hide'></i> <small>(${restantes})</small>`;
+
+            temporizador = window.setTimeout(() => {
+                ocultarPatente();
+            }, DURACION_MS);
+        });
+    });
+}
+
+function inicializarPanelPasajero() {
+    inicializarCancelacionPasajero();
+    inicializarReveladoPatente();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener(
+        'DOMContentLoaded',
+        inicializarPanelPasajero
+    );
+} else {
+    inicializarPanelPasajero();
+}
