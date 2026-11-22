@@ -51,35 +51,6 @@ MENSAJE_METODO_NO_PERMITIDO_PUNTO: str = 'Método no permitido.'
 MENSAJE_METODO_NO_PERMITIDO: str = 'Método no permitido'
 
 
-VERSION_POR_DEFECTO: str = '7.1'
-
-
-@lru_cache(maxsize=1)
-def obtener_version_app() -> str:
-    """Resuelve la version desde APP_VERSION, rama Git o valor base."""
-    desde_env = os.environ.get('APP_VERSION', '').strip()
-    if desde_env:
-        return desde_env
-
-    ruta_head = (
-        Path(__file__).resolve().parent.parent.parent / '.git' / 'HEAD'
-    )
-    try:
-        contenido = ruta_head.read_text(encoding='utf-8').strip()
-        if contenido.startswith('ref:'):
-            rama = contenido.split('/')[-1]
-            decimal = re.search(r'(\d+\.\d+(?:\.\d+)?)', rama)
-            if decimal:
-                return decimal.group(1)
-            entero = re.search(r'(\d+)', rama)
-            if entero:
-                return f'{int(entero.group(1))}.0'
-    except OSError:
-        pass
-
-    return VERSION_POR_DEFECTO
-
-
 VERSION_POR_DEFECTO: str = '7.1.1'
 
 
@@ -104,17 +75,23 @@ def obtener_version_app() -> str:
             return version if '.' in version else f'{version}.0'
     except Exception:
         pass
+
+    ruta_head = (
+        Path(__file__).resolve().parent.parent.parent / '.git' / 'HEAD'
+    )
+    try:
+        contenido = ruta_head.read_text(encoding='utf-8').strip()
+        if contenido.startswith('ref:'):
+            rama = contenido.split('/')[-1]
+            decimal = re.search(r'(\d+\.\d+(?:\.\d+)?)', rama)
+            if decimal:
+                return decimal.group(1)
+    except OSError:
+        pass
     return VERSION_POR_DEFECTO
 
 
-def contexto_version_app(request: Any) -> dict[str, str]:
-    """Inyecta version_app en todas las plantillas de Django."""
-    return {'version_app': obtener_version_app()}
-
-
-
 TERMINOS_USO_INRUTA: tuple[dict[str, str], ...] = (
-
     {
         'titulo': '1. Aceptación de las Condiciones',
         'texto': (
@@ -211,7 +188,7 @@ TERMINOS_USO_INRUTA: tuple[dict[str, str], ...] = (
             'otro usuario.'
         ),
     },
-        {
+    {
         'titulo': '10. Calificaciones y Contenido Generado por Usuarios',
         'texto': (
             'Las calificaciones y comentarios que publiques deben ser '
@@ -221,7 +198,7 @@ TERMINOS_USO_INRUTA: tuple[dict[str, str], ...] = (
             'Condiciones.'
         ),
     },
-        {
+    {
         'titulo': '11. Disponibilidad del Servicio y Limitación de Garantías',
         'texto': (
             'InRuta se entrega tal cual y según disponibilidad, como '
@@ -231,7 +208,7 @@ TERMINOS_USO_INRUTA: tuple[dict[str, str], ...] = (
             'publicados por otros usuarios.'
         ),
     },
-        {
+    {
         'titulo': '12. Limitación de Responsabilidad e Indemnidad',
         'texto': (
             'En la máxima medida permitida por la ley, InRuta no '
