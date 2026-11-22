@@ -594,6 +594,7 @@ def modificar_viaje(
 @login_required
 def inicio_conductor(request: HttpRequest) -> HttpResponse:
     usuario = _obtener_usuario_autenticado(request)
+    request.session['rol_activo'] = 'conductor'
     sede_usuario = usuario.sede
     estacionamientos = ESTACIONAMIENTOS_POR_SEDE.get(
         sede_usuario, [ESTACIONAMIENTO_POR_DEFECTO]
@@ -606,19 +607,28 @@ def inicio_conductor(request: HttpRequest) -> HttpResponse:
 @login_required
 def inicio_pasajero(request: HttpRequest) -> HttpResponse:
     usuario = _obtener_usuario_autenticado(request)
+    request.session['rol_activo'] = 'pasajero'
     consulta = request.GET.get('q')
     error = None
     nohayviajes = None
     if consulta:
-        viajes = Viaje.objects.select_related('conductor').filter(
-            Q(destino__icontains=consulta)
-            | Q(origen__icontains=consulta),
-            activo=True,
+        viajes = (
+            Viaje.objects.select_related('conductor')
+            .filter(
+                Q(destino__icontains=consulta)
+                | Q(origen__icontains=consulta),
+                activo=True,
+            )
+            .order_by('-creado_en', '-id')
         )
         if not viajes:
             error = 'No se encontraron viajes'
     else:
-        viajes = Viaje.objects.select_related('conductor').filter(activo=True)
+        viajes = (
+            Viaje.objects.select_related('conductor')
+            .filter(activo=True)
+            .order_by('-creado_en', '-id')
+        )
         if not viajes:
             nohayviajes = 'Estamos a la espera de nuevos viajes'
 
@@ -655,7 +665,11 @@ def inicio_pasajero(request: HttpRequest) -> HttpResponse:
 @login_required
 def vista_destinos(request: HttpRequest) -> HttpResponse:
     conductor = _obtener_usuario_autenticado(request)
-    viajes = Viaje.objects.filter(conductor=conductor, activo=True)
+    request.session['rol_activo'] = 'conductor'
+    viajes = (
+        Viaje.objects.filter(conductor=conductor, activo=True)
+        .order_by('-creado_en', '-id')
+    )
     nohayviajes = None
     if not viajes:
         nohayviajes = 'En este momento no tienes ningún viaje registrado'

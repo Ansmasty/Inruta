@@ -34,7 +34,7 @@
         </ul>
         <form method="post" action="{% url 'administracion_cerrar_sesion' %}" class="admin-nav-logout">
             {% csrf_token %}
-            <a href="{% if user.es_conductor %}{% url 'inicio_conductor' %}{% else %}{% url 'inicio_pasajero' %}{% endif %}" class="admin-nav-link py-1 px-2">
+            <a href="{% if request.session.rol_activo == 'conductor' %}{% url 'inicio_conductor' %}{% elif request.session.rol_activo == 'pasajero' %}{% url 'inicio_pasajero' %}{% elif user.es_conductor %}{% url 'inicio_conductor' %}{% else %}{% url 'inicio_pasajero' %}{% endif %}" class="admin-nav-link py-1 px-2">
                 <i class='bx bx-arrow-back'></i> Volver a la App
             </a>
             <span class="admin-nav-user"><i class='bx bxs-user-badge me-1 text-danger'></i>{{ user.username }}</span>

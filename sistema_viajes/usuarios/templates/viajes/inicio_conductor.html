@@ -108,7 +108,13 @@
             </div>
             <!-- Perfil -->
             <a href="{% url 'perfil_conductor' %}" class="d-inline-block ms-2" title="Ver Perfil">
-                <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil" class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
+                <img id="avatar-header-img"
+                     src="https://www.w3schools.com/howto/img_avatar.png"
+                     data-avatar-user="{{ request.user.username }}"
+                     data-avatar-nombre="{{ request.user.nombre_completo|default:request.user.username }}"
+                     alt="Perfil"
+                     class="rounded-circle border border-2"
+                     style="width: 40px; height: 40px; object-fit: cover;">
             </a>
         </div>
     </div>
@@ -253,7 +259,7 @@
                     </button>
                 </div>
                 <div class="mb-3">
-                    <p>Versión de la aplicación: 1.0.0</p>
+                    <p>Versión de la aplicación: {{ version_app }}</p>
                 </div>
             </div>
             <div class="modal-footer bg-light rounded-bottom-4">
