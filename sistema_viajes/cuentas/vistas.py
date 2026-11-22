@@ -143,6 +143,7 @@ def iniciar_sesion(request: HttpRequest) -> HttpResponse:
 
         limpiar_intentos_limite('login', username)
         login(request, usuario)
+        request.session['rol_activo'] = tipo_usuario_normalizado
         return JsonResponse({
             'success': True,
             'tipo_usuario': tipo_usuario_respuesta,
@@ -660,6 +661,7 @@ def vista_inicio_sesion(request: HttpRequest) -> HttpResponse:
 @login_required
 def perfil_usuario_conductor(request: HttpRequest) -> HttpResponse:
     usuario = _obtener_usuario_autenticado(request)
+    request.session['rol_activo'] = 'conductor'
     return render(
         request,
         'cuentas/perfil_conductor.html',
@@ -670,6 +672,7 @@ def perfil_usuario_conductor(request: HttpRequest) -> HttpResponse:
 @login_required
 def perfil_usuario_pasajero(request: HttpRequest) -> HttpResponse:
     usuario = _obtener_usuario_autenticado(request)
+    request.session['rol_activo'] = 'pasajero'
     return render(
         request,
         'cuentas/perfil_pasajero.html',

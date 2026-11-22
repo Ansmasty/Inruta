@@ -112,35 +112,151 @@ function configurarEliminacionCuenta() {
 }
 
 /**
- * Configura la carga y persistencia local del avatar de perfil de usuario.
+ * Genera un Data URL SVG circular con las iniciales del usuario como respaldo.
+ * @param {string} nombre
+ * @returns {string}
+ */
+function generarAvatarIniciales(nombre) {
+    const limpio = (nombre || 'Usuario').trim();
+    const partes = limpio.split(/\s+/).filter(Boolean);
+    let iniciales = 'IN';
+    if (partes.length >= 2) {
+        iniciales = (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+    } else if (partes.length === 1) {
+        iniciales = partes[0].slice(0, 2).toUpperCase();
+    }
+    const svg = (
+        `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">` +
+        `<rect width="120" height="120" rx="60" fill="#dc3545"/>` +
+        `<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" ` +
+        `fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="700">` +
+        `${iniciales}</text></svg>`
+    );
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * Obtiene la clave de localStorage aislada por username.
+ * @param {string} username
+ * @returns {string}
+ */
+function obtenerClaveAvatar(username) {
+    const limpio = (username || '').trim().toLowerCase();
+    return limpio ? `avatarImage_${limpio}` : 'avatarImage';
+}
+
+/**
+ * Hidrata todos los avatares presentes en la vista (header, perfil y cards).
+ */
+export function aplicarAvataresDinamicos() {
+    const elementos = document.querySelectorAll(
+        '#avatar-header-img, #perfil-avatar-img, .avatar-dinamico'
+    );
+    elementos.forEach((el) => {
+        if (!(el instanceof HTMLImageElement)) {
+            return;
+        }
+        const username = el.dataset.avatarUser || '';
+        const nombre = el.dataset.avatarNombre || username || 'IN';
+        const clave = obtenerClaveAvatar(username);
+        const imagenGuardada = localStorage.getItem(clave);
+
+        if (imagenGuardada) {
+            el.src = imagenGuardada;
+        } else if (el.classList.contains('avatar-dinamico')) {
+            el.src = generarAvatarIniciales(nombre);
+        }
+    });
+}
+
+/**
+ * Redimensiona y comprime cualquier imagen a un cuadrado de 256x256 JPEG
+ * (~15 KB) para evitar errores de cuota (QuotaExceededError) en localStorage.
+ * @param {File} archivo
+ * @returns {Promise<string>}
+ */
+function comprimirImagenAvatar(archivo) {
+    return new Promise((resolve, reject) => {
+        const lector = new FileReader();
+        lector.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+        lector.onload = (e) => {
+            const origen = e.target && typeof e.target.result === 'string'
+                ? e.target.result
+                : '';
+            if (!origen) {
+                reject(new Error('Imagen vacía.'));
+                return;
+            }
+            const img = new Image();
+            img.onerror = () => reject(new Error('Formato de imagen no soportado.'));
+            img.onload = () => {
+                const tamano = 256;
+                const canvas = document.createElement('canvas');
+                canvas.width = tamano;
+                canvas.height = tamano;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    resolve(origen);
+                    return;
+                }
+                // Recorte centrado cuadrado (center-crop)
+                const ladoMenor = Math.min(img.width, img.height);
+                const sx = (img.width - ladoMenor) / 2;
+                const sy = (img.height - ladoMenor) / 2;
+                ctx.drawImage(
+                    img, sx, sy, ladoMenor, ladoMenor, 0, 0, tamano, tamano
+                );
+                resolve(canvas.toDataURL('image/jpeg', 0.85));
+            };
+            img.src = origen;
+        };
+        lector.readAsDataURL(archivo);
+    });
+}
+
+/**
+ * Configura la carga, compresion y persistencia local del avatar aislada por usuario.
  */
 function configurarAvatarPerfil() {
+    aplicarAvataresDinamicos();
+
     const changeAvatarBtn = document.getElementById('change-avatar');
-    const avatarUpload = document.getElementById('avatar-upload');
-    const avatarImg = document.getElementById('perfil-avatar-img');
+    const avatarUpload = /** @type {HTMLInputElement | null} */ (
+        document.getElementById('avatar-upload')
+    );
+    const avatarImg = /** @type {HTMLImageElement | null} */ (
+        document.getElementById('perfil-avatar-img')
+    );
 
     if (!changeAvatarBtn || !avatarUpload || !avatarImg) {
         return;
     }
 
-    const imagenGuardada = localStorage.getItem('avatarImage');
-    if (imagenGuardada) {
-        avatarImg.src = imagenGuardada;
-    }
+    const usernameActual = avatarImg.dataset.avatarUser || '';
+    const claveUsuario = obtenerClaveAvatar(usernameActual);
 
     changeAvatarBtn.addEventListener('click', () => {
         avatarUpload.click();
     });
 
-    avatarUpload.addEventListener('change', (evento) => {
-        const archivo = evento.target.files && evento.target.files[0];
-        if (archivo) {
-            const lector = new FileReader();
-            lector.onload = (e) => {
-                avatarImg.src = e.target.result;
-                localStorage.setItem('avatarImage', e.target.result);
-            };
-            lector.readAsDataURL(archivo);
+    avatarUpload.addEventListener('change', async (evento) => {
+        const target = /** @type {HTMLInputElement | null} */ (evento.target);
+        const archivo = target && target.files && target.files[0];
+        if (!archivo) {
+            return;
+        }
+        try {
+            const dataUrlComprimido = await comprimirImagenAvatar(archivo);
+            avatarImg.src = dataUrlComprimido;
+            localStorage.setItem(claveUsuario, dataUrlComprimido);
+            aplicarAvataresDinamicos();
+        } catch {
+            await mostrarAlerta({
+                title: 'Imagen no compatible',
+                text: 'Por favor selecciona una imagen en formato JPG, PNG o WebP.',
+                icon: 'warning',
+                confirmButtonText: 'OK',
+            });
         }
     });
 }

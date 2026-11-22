@@ -29,13 +29,16 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Avatar imagen desde localStorage
+    // Avatar imagen desde localStorage aislado por usuario
     const avatarHeader = document.getElementById('avatar-header-img');
-    const savedImage = localStorage.getItem('avatarImage');
-    if (avatarHeader && savedImage) {
-        avatarHeader.src = savedImage;
+    if (avatarHeader) {
+        const userKey = (avatarHeader.dataset.avatarUser || '').trim().toLowerCase();
+        const storageKey = userKey ? `avatarImage_${userKey}` : 'avatarImage';
+        const savedImage = localStorage.getItem(storageKey);
+        if (savedImage) {
+            avatarHeader.src = savedImage;
+        }
     }
-
     // Tooltips Bootstrap
     var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
     tooltipTriggerList.forEach(function (tooltipTriggerEl) {

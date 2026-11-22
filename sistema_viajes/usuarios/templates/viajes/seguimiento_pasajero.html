@@ -136,12 +136,12 @@
                     <p class="mb-1 text-secondary small">Vehículo y Seguridad</p>
                     <p class="mb-2 fw-semibold text-dark">{{ conductor.vehiculo|default:"Vehículo no detallado" }}</p>
                     
-                    <!-- Patente con botón de Ver/Ocultar -->
+                    <!-- Patente ofuscada con sello de verificación -->
                     <div class="d-flex align-items-center gap-2">
                         <span class="patente-badge" id="badge-patente">{{ patente_ofuscada }}</span>
-                        <button class="btn btn-sm btn-outline-secondary" type="button" id="btn-toggle-patente">
-                            <i class='bx bx-show'></i> Ver patente
-                        </button>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle py-2 px-2">
+                            <i class='bx bx-check-shield me-1'></i>Verificada en sede
+                        </span>
                     </div>
                 </div>
             </div>

@@ -156,10 +156,18 @@
                 </h6>
                 {% for sol in solicitudes_pendientes %}
                 <div class="card p-3 mb-2 border border-warning bg-warning bg-opacity-10 shadow-sm rounded-3">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <div>
-                            <h6 class="mb-0 fw-bold text-dark">{{ sol.pasajero.nombre_completo }}</h6>
-                            <small class="text-secondary">{{ sol.pasajero.carrera|default:"Estudiante INACAP" }}</small>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <img src="https://www.w3schools.com/howto/img_avatar.png"
+                                alt="{{ sol.pasajero.nombre_completo }}"
+                                class="rounded-circle border avatar-dinamico flex-shrink-0"
+                                data-avatar-user="{{ sol.pasajero.username }}"
+                                data-avatar-nombre="{{ sol.pasajero.nombre_completo|default:sol.pasajero.username }}"
+                                style="width: 38px; height: 38px; object-fit: cover;">
+                            <div>
+                                <h6 class="mb-0 fw-bold text-dark">{{ sol.pasajero.nombre_completo }}</h6>
+                                <small class="text-secondary">{{ sol.pasajero.carrera|default:"Estudiante INACAP" }}</small>
+                            </div>
                         </div>
                         <!-- Calificación visual del Pasajero -->
                         <span class="badge bg-light text-dark border">
@@ -198,21 +206,31 @@
 
             {% for r in pasajeros_confirmados %}
             <div class="pasajero-card p-3 mb-3 bg-white">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <div>
-                        <h6 class="mb-0 fw-bold text-dark">{{ r.pasajero.nombre_completo }}</h6>
-                        <small class="text-secondary">{{ r.pasajero.carrera }}</small>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <img src="https://www.w3schools.com/howto/img_avatar.png"
+                            alt="{{ r.pasajero.nombre_completo }}"
+                            class="rounded-circle border avatar-dinamico flex-shrink-0"
+                            data-avatar-user="{{ r.pasajero.username }}"
+                            data-avatar-nombre="{{ r.pasajero.nombre_completo|default:r.pasajero.username }}"
+                            style="width: 38px; height: 38px; object-fit: cover;">
+                        <div>
+                            <h6 class="mb-0 fw-bold text-dark">{{ r.pasajero.nombre_completo }}</h6>
+                            <small class="text-secondary">{{ r.pasajero.carrera }}</small>
+                        </div>
                     </div>
-                    <span class="badge bg-light text-dark border">
-                        <i class='bx bxs-star text-warning'></i> 5.0
-                    </span>
-                    {% if r.estado == 'reservado' %}
-                        <span class="badge bg-secondary">Reservado</span>
-                    {% elif r.estado == 'descendido' %}
-                        <span class="badge bg-info text-dark">Se bajó</span>
-                    {% elif r.estado == 'confirmado' %}
-                        <span class="badge bg-success"><i class='bx bx-check'></i> Conforme</span>
-                    {% endif %}
+                    <div class="text-end">
+                        <span class="badge bg-light text-dark border">
+                            <i class='bx bxs-star text-warning'></i> 5.0
+                        </span>
+                        {% if r.estado == 'reservado' %}
+                            <span class="badge bg-secondary d-block mt-1">Reservado</span>
+                        {% elif r.estado == 'descendido' %}
+                            <span class="badge bg-info text-dark d-block mt-1">Se bajó</span>
+                        {% elif r.estado == 'confirmado' %}
+                            <span class="badge bg-success d-block mt-1"><i class='bx bx-check'></i> Conforme</span>
+                        {% endif %}
+                    </div>
                 </div>
 
                 <p class="small mb-2 text-dark">
@@ -295,5 +313,6 @@
     <!-- Script propio de control -->
     <script src="{% static 'js/utilidades_seguro.js' %}"></script>
     <script src="{% static 'js/viajeActivoConductor.js' %}"></script>
+    <script type="module" src="{% static 'js/cuentas/perfil.js' %}"></script>
 </body>
 </html>
