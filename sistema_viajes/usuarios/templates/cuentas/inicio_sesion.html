@@ -275,8 +275,8 @@ select.form-select {
                             <div id="cargando" style="display: none;">Cargando...</div>
                         </form>
                         <footer class="mt-4 text-center">
-                            <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="Logo BugBuster" class="img-fluid mb-2" style="max-width: 200px;">
-                            <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Desarrollado por  BUGBUSTERS TEAM SpA  ©</p>
+                            <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="Logo BugBusters Team" class="img-fluid mb-2" style="max-width: 200px;">
+                            <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Desarrollado por  BugBusters Team SpA  ©</p>
                         </footer>
                     </div>
                 </div>
@@ -357,7 +357,7 @@ select.form-select {
             <!-- Overlay -->
             <div class="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center bg-danger text-white p-4" id="registro-overlay" style=" z-index: 10; transition: transform 0.5s cubic-bezier(.77,0,.18,1), opacity 0.5s; border: 2.5px solid #010101; background: linear-gradient(135deg, #dc3545 80%, #a71d2a 100%);">
                 <div class="w-100 d-flex justify-content-center mb-4">
-                    <img src="{% static 'images/fs.png' %}" alt="Logo BugBuster" class="img-fluid" style="max-width: 120px;">
+                    <img src="{% static 'images/fs.png' %}" alt="Logo InRuta" class="img-fluid" style="max-width: 120px;">
                 </div>
                 <h1 class="fw-bold text-white mb-2 text-center" style="font-family: 'Montserrat', sans-serif;">¡Bienvenido a InRuta!</h1>
                 <div class="overlay-content flex-column align-items-center" id="overlay-content-registro">
@@ -372,7 +372,7 @@ select.form-select {
                     <span id="frase-actual" class="text-white text-center w-100"></span>
                 </div>
                 <footer class="w-100 d-flex flex-column align-items-center bg-white py-2 rounded-bottom" style="min-height: 120px;">
-                    <img src="{% static 'images/inacap-logo.png' %}" alt="Logo Inacap" class="img-fluid mb-1" style="max-width: 120px;">
+                    <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="Logo BugBusters Team" class="img-fluid" style="max-width: 120px;">
                     <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Hecho por y para estudiantes</p>
                 </footer>
             </div>
@@ -416,7 +416,7 @@ select.form-select {
                 <div class="modal-body p-4 text-dark">
                     <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
                         <span class="badge bg-danger">Versión {{ version_app|default:"7.1" }}</span>
-                        <small class="text-secondary">Comunidad Estudiantil InRuta — BUGBUSTERS TEAM SpA</small>
+                        <small class="text-secondary">Comunidad Estudiantil InRuta — BugBusters Team SpA</small>
                     </div>
                     {% for seccion in terminos_uso_inruta %}
                         <h6 class="fw-bold text-danger mt-3">{{ seccion.titulo }}</h6>
@@ -474,7 +474,7 @@ select.form-select {
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="{% static 'js/script.js' %}"></script>
+    <script src="{% static 'js/script.js' %}?v={{ version_app|default:'7.2.0' }}"></script>
     <script type="module" src="{% static 'js/cuentas/inicio_sesion.js' %}"></script>
     <script type="module" src="{% static 'js/cuentas/registro.js' %}"></script>
 </body>
