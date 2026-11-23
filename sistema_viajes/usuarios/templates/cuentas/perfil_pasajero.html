@@ -177,10 +177,19 @@
                         <input type="text" class="form-control" id="sede" name="sede" placeholder="{{usuario.sede}}">
                     </div>
                     <div class="mb-3">
-                        <label for="telefono" class="form-label">Teléfono</label>
-                        <input type="text" class="form-control" id="telefono" name="telefono" placeholder="{{usuario.telefono}}">
+                        <label for="telefono" class="form-label">Teléfono (WhatsApp)</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-dark text-white fw-semibold">+56</span>
+                            <input type="tel"
+                                   class="form-control"
+                                   id="telefono"
+                                   name="telefono"
+                                   maxlength="12"
+                                   inputmode="numeric"
+                                   placeholder="{{ usuario.telefono|slice:'-9:'|default:'912345678' }}">
+                        </div>
+                        <small class="text-secondary">Ingresa tus 9 dígitos (ej: 912345678). El prefijo 56 se asegura automáticamente.</small>
                     </div>
-                    <div class="d-grid gap-2 mt-4">
                         <button class="btn btn-black" type="submit">Guardar Cambios</button>
                         <a href="{% url 'historial_viajes' %}" class="btn btn-outline-dark"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
                     </div>

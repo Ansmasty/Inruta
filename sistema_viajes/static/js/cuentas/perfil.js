@@ -299,6 +299,19 @@ function configurarFormularioEdicionPerfil() {
         }
 
         const formData = new FormData(formPerfil);
+        const telCrudo = String(formData.get('telefono') || '').trim();
+        if (telCrudo) {
+            // Deja solo digitos y asegura el prefijo 569 para enlaces wa.me
+            let soloDigitos = telCrudo.replace(/\D/g, '');
+            if (soloDigitos.length === 8) {
+                soloDigitos = `569${soloDigitos}`;
+            } else if (soloDigitos.length === 9 && soloDigitos.startsWith('9')) {
+                soloDigitos = `56${soloDigitos}`;
+            } else if (!soloDigitos.startsWith('56') && soloDigitos.length > 0) {
+                soloDigitos = `56${soloDigitos}`;
+            }
+            formData.set('telefono', soloDigitos);
+        }
         try {
             const respuesta = await peticionPost(urlEdicion, formData);
             /** @type {any} */

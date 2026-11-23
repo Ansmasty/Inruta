@@ -51,7 +51,7 @@ MENSAJE_METODO_NO_PERMITIDO_PUNTO: str = 'Método no permitido.'
 MENSAJE_METODO_NO_PERMITIDO: str = 'Método no permitido'
 
 
-VERSION_POR_DEFECTO: str = '7.1.1'
+VERSION_POR_DEFECTO: str = '7.2.0'
 
 
 @lru_cache(maxsize=1)
@@ -99,7 +99,7 @@ TERMINOS_USO_INRUTA: tuple[dict[str, str], ...] = (
             'Política de Privacidad. Si no estás de acuerdo, no puedes '
             'acceder ni usar el sistema. Estas Condiciones regulan la '
             'relación entre el usuario y el equipo desarrollador de '
-            'InRuta (BugBuster Team).'
+            'InRuta (BugBusters Team SpA).'
         ),
     },
     {
