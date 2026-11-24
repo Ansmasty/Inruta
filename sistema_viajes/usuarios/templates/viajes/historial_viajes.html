@@ -24,7 +24,7 @@
             </a>
             <h1 class="h5 mb-0 fw-bold"><i class='bx bx-history text-danger me-1'></i> Mi Historial de Viajes</h1>
         </div>
-        <a href="{% url 'inicio_conductor' %}" class="btn btn-outline-light btn-sm">
+        <a href="{% if request.session.rol_activo == 'conductor' %}{% url 'inicio_conductor' %}{% elif request.session.rol_activo == 'pasajero' %}{% url 'inicio_pasajero' %}{% elif request.user.es_conductor %}{% url 'inicio_conductor' %}{% else %}{% url 'inicio_pasajero' %}{% endif %}" class="btn btn-outline-light btn-sm">
             <i class='bx bxs-home me-1'></i> Inicio
         </a>
     </header>
@@ -75,9 +75,15 @@
                             <h5 class="fw-bold mb-1 mt-1">{{ v.origen }} ➔ {{ v.destino }}</h5>
                             <small class="text-secondary"><i class='bx bx-time me-1'></i>Salida: {{ v.hora }}</small>
                         </div>
+                        {% if request.session.rol_activo != 'pasajero' %}
                         <a href="{% url 'viaje_activo_conductor' v.id %}" class="btn btn-success fw-semibold px-4">
                             <i class='bx bx-navigation me-1'></i> Ir al Panel Activo
                         </a>
+                        {% else %}
+                        <span class="badge bg-light text-secondary border py-2 px-3">
+                            <i class='bx bx-lock-alt me-1'></i> Entra como Conductor para gestionar
+                        </span>
+                        {% endif %}
                     </div>
                 </div>
                 {% endfor %}
@@ -91,9 +97,15 @@
                             <h5 class="fw-bold mb-1 mt-1">{{ r.viaje.origen }} ➔ {{ r.viaje.destino }}</h5>
                             <small class="text-secondary">Conductor: {{ r.viaje.conductor.nombre_completo }} | Parada: {{ r.punto_bajada|default:r.viaje.destino }}</small>
                         </div>
+                        {% if request.session.rol_activo != 'conductor' %}
                         <a href="{% url 'seguimiento_pasajero' r.viaje.id %}" class="btn btn-primary fw-semibold px-4">
                             <i class='bx bx-map-pin me-1'></i> Seguir Viaje
                         </a>
+                        {% else %}
+                        <span class="badge bg-light text-secondary border py-2 px-3">
+                            <i class='bx bx-lock-alt me-1'></i> Entra como Pasajero para seguir
+                        </span>
+                        {% endif %}
                     </div>
                 </div>
                 {% endfor %}
@@ -116,13 +128,20 @@
                             <h5 class="fw-bold mb-1">{{ v.origen }} ➔ {{ v.destino }}</h5>
                             <small class="text-secondary"><i class='bx bx-calendar me-1'></i>{{ v.fecha }} | Salida: {{ v.salida_desde|default:v.hora }}</small>
                         </div>
+                        {% if request.session.rol_activo != 'pasajero' %}
                         <a href="{% url 'viaje_activo_conductor' v.id %}" class="btn btn-outline-dark fw-semibold">
                             Ver detalles
                         </a>
+                        {% else %}
+                        <span class="badge bg-light text-secondary border py-2 px-3">
+                            <i class='bx bx-lock-alt me-1'></i> Vista de Conductor
+                        </span>
+                        {% endif %}
                     </div>
                 </div>
                 {% endfor %}
 
+                <!-- 2. PESTAÑA: PRÓXIMOS -->
                 {% for r in proximos_pasajero %}
                 <div class="card historial-item p-3 mb-3 bg-white">
                     <div class="d-flex justify-content-between align-items-center">
@@ -131,9 +150,15 @@
                             <h5 class="fw-bold mb-1">{{ r.viaje.origen }} ➔ {{ r.viaje.destino }}</h5>
                             <small class="text-secondary"><i class='bx bx-calendar me-1'></i>{{ r.viaje.fecha }} | Conductor: {{ r.viaje.conductor.nombre_completo }}</small>
                         </div>
+                        {% if request.session.rol_activo != 'conductor' %}
                         <a href="{% url 'seguimiento_pasajero' r.viaje.id %}" class="btn btn-outline-primary fw-semibold">
                             Ver reserva
                         </a>
+                        {% else %}
+                        <span class="badge bg-light text-secondary border py-2 px-3">
+                            <i class='bx bx-lock-alt me-1'></i> Vista de Pasajero
+                        </span>
+                        {% endif %}
                     </div>
                 </div>
                 {% endfor %}

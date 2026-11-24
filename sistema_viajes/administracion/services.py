@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timezone as dt_timezone
 from decimal import Decimal
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -13,7 +13,6 @@ from django.db.models.functions import Cast, TruncDate
 from cuentas.models import Usuario
 from trazabilidad.models import RegistroEventoViaje
 from viajes.models import ReservaViaje, Viaje
-
 from .filtros_eventos import aplicar_filtros_eventos
 
 ESTADOS_RESERVA_CONFIRMADOS: tuple[str, ...] = (
@@ -216,41 +215,48 @@ class ServicioPanel:
     ) -> list[dict[str, Any]]:
         """Agrupa los eventos por dia calendario en la base de datos."""
         zona = ZoneInfo(zona_horaria)
-        return list(
-            eventos.annotate(
-                fecha_periodo=TruncDate('ocurrido_en', tzinfo=zona)
+
+        def _consultar(tz_actual: Any) -> list[dict[str, Any]]:
+            return list(
+                eventos.annotate(
+                    fecha_periodo=TruncDate('ocurrido_en', tzinfo=tz_actual)
+                )
+                .values('fecha_periodo')
+                .annotate(
+                    viajes_publicados=Count(
+                        'viaje_id',
+                        filter=Q(
+                            tipo_evento=RegistroEventoViaje.EVENTO_CREACION
+                        ),
+                        distinct=True,
+                    ),
+                    reservas=Count(
+                        'id',
+                        filter=Q(
+                            tipo_evento=RegistroEventoViaje.EVENTO_RESERVA
+                        ),
+                    ),
+                    cancelaciones=Count(
+                        'id',
+                        filter=Q(
+                            tipo_evento__in=[
+                                RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
+                                RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
+                            ]
+                        ),
+                    ),
+                    finalizaciones=Count(
+                        'viaje_id',
+                        filter=Q(
+                            tipo_evento=RegistroEventoViaje.EVENTO_TERMINO
+                        ),
+                        distinct=True,
+                    ),
+                )
+                .order_by('fecha_periodo')
             )
-            .values('fecha_periodo')
-            .annotate(
-                viajes_publicados=Count(
-                    'viaje_id',
-                    filter=Q(
-                        tipo_evento=RegistroEventoViaje.EVENTO_CREACION
-                    ),
-                    distinct=True,
-                ),
-                reservas=Count(
-                    'id',
-                    filter=Q(
-                        tipo_evento=RegistroEventoViaje.EVENTO_RESERVA
-                    ),
-                ),
-                cancelaciones=Count(
-                    'id',
-                    filter=Q(
-                        tipo_evento__in=[
-                            RegistroEventoViaje.EVENTO_CANCELACION_RESERVA,
-                            RegistroEventoViaje.EVENTO_CANCELACION_VIAJE,
-                        ]
-                    ),
-                ),
-                finalizaciones=Count(
-                    'viaje_id',
-                    filter=Q(
-                        tipo_evento=RegistroEventoViaje.EVENTO_TERMINO
-                    ),
-                    distinct=True,
-                ),
-            )
-            .order_by('fecha_periodo')
-        )
+
+        serie = _consultar(zona)
+        if serie and all(fila.get('fecha_periodo') is None for fila in serie):
+            serie = _consultar(dt_timezone.utc)
+        return serie

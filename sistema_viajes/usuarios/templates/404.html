@@ -9,10 +9,15 @@
 </head>
 <body class="bg-light d-flex align-items-center justify-content-center min-vh-100">
     <main class="text-center p-4">
-        <img src="{% static 'images/inacap-logo.png' %}" alt="Inacap" class="img-fluid mb-4" style="max-width: 180px;">
+                <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="BugBusters Team" class="img-fluid mb-4" style="max-width: 180px;">
         <h1 class="display-4 fw-bold">Página no encontrada</h1>
         <p class="lead">La dirección que buscas no existe o ya no está disponible.</p>
-        <a href="{% url 'iniciar_sesion' %}" class="btn btn-danger">Volver al inicio</a>
+        {% if request.user.is_authenticated %}
+            <p class="text-muted">Has iniciado sesión como <strong>{{ request.user.username }}</strong>.</p>
+            <a href="{% if request.session.rol_activo == 'conductor' %}{% url 'inicio_conductor' %}{% elif request.session.rol_activo == 'pasajero' %}{% url 'inicio_pasajero' %}{% elif request.user.es_conductor %}{% url 'inicio_conductor' %}{% else %}{% url 'inicio_pasajero' %}{% endif %}" class="btn btn-danger">Volver al inicio</a>
+        {% else %}
+            <a href="{% url 'iniciar_sesion' %}" class="btn btn-danger">Volver al inicio</a>
+        {% endif %}
     </main>
 </body>
 </html>

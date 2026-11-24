@@ -15,8 +15,15 @@
     <link href="{% static 'css/styleAlertas.css' %}" rel="stylesheet">
 
     <style>
+        html, body{
+            min-height: 100vh;
+            margin: 0;
+        }
         body {
             background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            background-size: cover;
             margin-top: 0 !important;
         }
         .bg-red {
@@ -87,10 +94,14 @@
                         </div>
                     </div>
                 </div>
-                <!-- Perfil -->
                 <a href="{% url 'perfil_conductor' %}" class="d-inline-block ms-2" title="Ver Perfil">
-                    <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil"
-                        class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
+                    <img id="avatar-header-img"
+                        src="https://www.w3schools.com/howto/img_avatar.png"
+                        data-avatar-user="{{ request.user.username }}"
+                        data-avatar-nombre="{{ request.user.nombre_completo|default:request.user.username }}"
+                        alt="Perfil"
+                        class="rounded-circle border border-2"
+                        style="width: 40px; height: 40px; object-fit: cover;">
                 </a>
             </div>
         </div>
@@ -109,6 +120,11 @@
                     <a href="{% url 'historial_viajes' %}" class="list-group-item list-group-item-action"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion"><i class='bx bxs-cog me-2'></i>Configuración</a>
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-acc"><i class='bx bxs-low-vision me-2'></i>Accesibilidad</a>
+                    {% if request.user.is_staff %}
+                    <a class="list-group-item list-group-item-action fw-semibold text-dark bg-light" href="{% url 'administracion_panel' %}">
+                        <i class='bx bxs-shield-alt-2 text-danger me-2'></i>Panel de Administración
+                    </a>
+                    {% endif %}
                     <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion"><i class='bx bx-log-out me-2'></i>Cerrar Sesión</a>
                 </div>
             </div>
@@ -141,15 +157,37 @@
                     <div class="col-md-4">
                         <div class="card h-100 border-0 shadow-sm">
                             <div class="card-body">
-                                <h5 class="card-title text-dark">{{ viaje.destino }}</h5>
+                                <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom">
+                                    <img src="https://www.w3schools.com/howto/img_avatar.png"
+                                        alt="{{ viaje.conductor.nombre_completo }}"
+                                        class="rounded-circle border avatar-dinamico flex-shrink-0"
+                                        data-avatar-user="{{ viaje.conductor.username }}"
+                                        data-avatar-nombre="{{ viaje.conductor.nombre_completo|default:viaje.conductor.username }}"
+                                        style="width: 38px; height: 38px; object-fit: cover;">
+                                    <div>
+                                        <h5 class="card-title text-dark mb-0 fw-bold">{{ viaje.destino }}</h5>
+                                        <small class="text-secondary">{{ viaje.conductor.nombre_completo }}</small>
+                                    </div>
+                                </div>
                                 <p class="card-text mb-1"><strong>Origen:</strong> {{ viaje.origen }}</p>
                                 <p class="card-text mb-1"><strong>Hora:</strong> {{ viaje.hora }}</p>
                                 <p class="card-text mb-2"><strong>Cupos:</strong> {{ viaje.cupos }}</p>
                                 <!-- CÓDIGO ACTUALIZADO: para mostrar el estado del viaje -->
                                 <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <span class="small text-muted d-flex align-items-center">
-                                        <i class="bx {% if viaje.activo %}bx-show text-success{% else %}bx-hide text-secondary{% endif %} me-1"></i>
-                                        <span>{% if viaje.activo %}Visible{% else %}Oculto{% endif %}</span>
+                                    <span class="small fw-semibold d-flex align-items-center">
+                                        {% if viaje.estado == 'programado' and viaje.cupos > 0 and viaje.activo %}
+                                            <i class="bx bx-check-circle text-success me-1"></i>
+                                            <span class="text-success">Disponible</span>
+                                        {% elif viaje.estado == 'programado' and viaje.cupos <= 0 %}
+                                            <i class="bx bx-block text-danger me-1"></i>
+                                            <span class="text-danger">Sin cupos / No disponible</span>
+                                        {% elif viaje.estado in 'iniciado,en_viaje' %}
+                                            <i class="bx bx-car text-primary me-1"></i>
+                                            <span class="text-primary">En curso</span>
+                                        {% else %}
+                                            <i class="bx bx-hide text-secondary me-1"></i>
+                                            <span class="text-secondary">No disponible</span>
+                                        {% endif %}
                                     </span>
                                     {% if viaje.estado == 'programado' %}
                                         <span class="badge bg-secondary">Programado</span>
@@ -249,7 +287,7 @@
     
                     <!-- Información de la aplicación -->
                     <div class="mb-3">
-                        <p>Versión de la aplicación: 1.0.0</p>
+                        <p>Versión de la aplicación: {{ version_app }}</p>
                     </div>
                 </div>
                 <div class="modal-footer">

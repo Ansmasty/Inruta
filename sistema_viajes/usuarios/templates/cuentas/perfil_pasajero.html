@@ -13,8 +13,16 @@
     <link rel="icon" href="{% static 'images/fs.png' %}">
     <link rel="stylesheet" href="{% static 'css/styleAlertas.css' %}">
     <style>
+        html, body {
+            min-height: 100vh;
+            margin: 0;
+        }
         body {
             background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            background-size: cover;
+            margin-top: 0 !important;
         }
         .btn-black {
             background: #222;
@@ -110,6 +118,11 @@
             <a class="list-group-item list-group-item-action" href="#" id="Menu-acc">
                 <i class='bx bxs-low-vision me-2'></i>Accesibilidad
             </a>
+            {% if request.user.is_staff %}
+                <a class="list-group-item list-group-item-action fw-semibold text-dark bg-light" href="{% url 'administracion_panel' %}">
+                    <i class='bx bxs-shield-alt-2 text-danger me-2'></i>Panel de Administración
+                </a>
+            {% endif %}
             <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion">
                 <i class='bx bx-log-out me-2'></i>Cerrar Sesión
             </a>
@@ -137,7 +150,13 @@
                     {% endfor %}
                 {% endif %}
                 <div class="text-center mb-4">
-                    <img src="https://www.w3schools.com/howto/img_avatar.png" alt="Avatar" id="perfil-avatar-img" class="rounded-circle img-fluid" width="150">
+                    <img src="https://www.w3schools.com/howto/img_avatar.png"
+                    alt="Avatar"
+                    id="perfil-avatar-img"
+                    data-avatar-user="{{ request.user.username }}"
+                    data-avatar-nombre="{{ request.user.nombre_completo|default:request.user.username }}"
+                    class="rounded-circle img-fluid"
+                    style="width: 150px; height: 150px; object-fit: cover;">
                     <br>
                     <button class="btn btn-primary mt-3" id="change-avatar">Cambiar Imagen</button>
                     <input type="file" id="avatar-upload" accept="image/*" style="display: none;">
@@ -158,10 +177,19 @@
                         <input type="text" class="form-control" id="sede" name="sede" placeholder="{{usuario.sede}}">
                     </div>
                     <div class="mb-3">
-                        <label for="telefono" class="form-label">Teléfono</label>
-                        <input type="text" class="form-control" id="telefono" name="telefono" placeholder="{{usuario.telefono}}">
+                        <label for="telefono" class="form-label">Teléfono (WhatsApp)</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-dark text-white fw-semibold">+56</span>
+                            <input type="tel"
+                                   class="form-control"
+                                   id="telefono"
+                                   name="telefono"
+                                   maxlength="12"
+                                   inputmode="numeric"
+                                   placeholder="{{ usuario.telefono|slice:'-9:'|default:'912345678' }}">
+                        </div>
+                        <small class="text-secondary">Ingresa tus 9 dígitos (ej: 912345678). El prefijo 56 se asegura automáticamente.</small>
                     </div>
-                    <div class="d-grid gap-2 mt-4">
                         <button class="btn btn-black" type="submit">Guardar Cambios</button>
                         <a href="{% url 'historial_viajes' %}" class="btn btn-outline-dark"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
                     </div>
@@ -235,7 +263,7 @@
     
                     <!-- Información de la aplicación -->
                     <div class="mb-3">
-                        <p>Versión de la aplicación: 1.0.0</p>
+                        <p>Versión de la aplicación: {{ version_app }}</p>
                     </div>
                 </div>
                 <div class="modal-footer">

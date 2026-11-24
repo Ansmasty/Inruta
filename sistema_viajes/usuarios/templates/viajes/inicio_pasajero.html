@@ -13,42 +13,76 @@
     <link rel="icon" href="{% static 'images/fs.png' %}">
 
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="{% static 'css/styleVistaPasajero.css' %}">
+    <!--<link rel="stylesheet" href="{% static 'css/styleVistaPasajero.css' %}"> obsoleto-->
     <link rel="stylesheet" href="{% static 'css/styleAlertas.css' %}">
    <style>
+        html, body {
+            min-height: 100vh;
+            margin: 0;
+        }
         body {
             background: linear-gradient(120deg, #f7f8fa 0%, #9c9d9d 100%);
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            background-size: cover;
+            margin-top: 0 !important;
         }
         .btn-black {
             background: #222;
             color: #fff;
+            border: none;
+            transition: background 0.2s ease;
         }
-        .btn-black:hover {
+        .btn-black:hover, .btn-black:focus {
             background: #000;
             color: #fff;
         }
         .shadow-card {
             box-shadow: 0 8px 32px 0 rgba(60,60,60,0.12);
         }
-
+        .viaje-card {
+            border: 1px solid rgba(0,0,0,0.06);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+            background: #fff;
+        }
+        .viaje-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 32px 0 rgba(40,40,40,0.16);
+        }
+        .viaje-card-header {
+            background: #ffffff;
+            border-bottom: 1px solid #f0f2f5;
+        }
+        .viaje-toggle-btn {
+            color: #111;
+            padding: 0.9rem 1.1rem;
+        }
+        .viaje-toggle-btn:hover {
+            color: #dc3545;
+        }
+        .viaje-meta-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 0.65rem 0.85rem;
+            border: 1px solid #e9ecef;
+        }
         #alertas-dropdown {
-        box-shadow: 0 8px 32px 0 rgba(60,60,60,0.18);
-        border-radius: 16px;
-        border: 1px solid #e9ecef;
-        z-index: 1055;
+            box-shadow: 0 8px 32px 0 rgba(60,60,60,0.18);
+            border-radius: 16px;
+            border: 1px solid #e9ecef;
+            z-index: 1055;
         }
         #alertas-dropdown .dropdown-header {
-        font-size: 1.1rem;
+            font-size: 1.1rem;
         }
         #alertas-dropdown .btn-close, #cerrar-alertas {
-        opacity: 0.7;
-        transition: opacity 0.2s;
+            opacity: 0.7;
+            transition: opacity 0.2s;
         }
         #alertas-dropdown .btn-close:hover, #cerrar-alertas:hover {
-        opacity: 1;
-        }
-        .card-header .btn {
-            color: #000;
+            opacity: 1;
         }
     </style>
 </head>
@@ -86,8 +120,13 @@
                 </div>
             </div>
             <a href="{% url 'perfil_pasajero' %}" class="d-inline-block ms-2" title="Ver Perfil">
-                <img id="avatar-header-img" src="https://www.w3schools.com/howto/img_avatar.png" alt="Perfil"
-                class="rounded-circle border border-2" style="width: 40px; height: 40px; object-fit: cover;">
+                <img id="avatar-header-img"
+                    src="https://www.w3schools.com/howto/img_avatar.png"
+                    data-avatar-user="{{ request.user.username }}"
+                    data-avatar-nombre="{{ request.user.nombre_completo|default:request.user.username }}"
+                    alt="Perfil"
+                    class="rounded-circle border border-2"
+                    style="width: 40px; height: 40px; object-fit: cover;">
             </a>
         </div>
 
@@ -103,6 +142,11 @@
                     <a href="{% url 'historial_viajes' %}" class="list-group-item list-group-item-action"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion"><i class='bx bxs-cog me-2'></i>Configuración</a>
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-acc"><i class='bx bxs-low-vision me-2'></i>Accesibilidad</a>
+                    {% if request.user.is_staff %}
+                    <a class="list-group-item list-group-item-action fw-semibold text-dark bg-light" href="{% url 'administracion_panel' %}">
+                        <i class='bx bxs-shield-alt-2 text-danger me-2'></i>Panel de Administración
+                    </a>
+                    {% endif %}
                     <a class="list-group-item list-group-item-action text-danger" href="#" id="Cerrar-sesion"><i class='bx bx-log-out me-2'></i>Cerrar Sesión</a>
                 </div>
             </div>
@@ -129,143 +173,206 @@
 
 
         <!-- Viajes disponibles -->
-    <div class="container mt-4">
-        <h1 class="mb-4 text-danger fw-bold text-center">Viajes Disponibles</h1>
-        <hr class="my-2" style="border-top: 1px solid #222; opacity: 1;">
-        <div class="d-flex flex-wrap gap-4 justify-content-left align-items-start" id="viajes-row">
-            {% for viaje in viajes %}
-            <div style="flex: 1 1 320px; max-width: 400px; min-width: 280px;">
-                <div class="card h-100 shadow-card">
-                    <div class="card-header p-0">
-                        <button class="btn btn-link w-100 text-start text-decoration-none fw-bold text-black"
-                            type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#viaje-collapse-{{ viaje.id }}"
-                            aria-expanded="false"
-                            aria-controls="viaje-collapse-{{ viaje.id }}">
-                            {{ viaje.destino }} - {{ viaje.hora }} - Cupos {{ viaje.cupos}}
-                        </button>
-                    </div>
-                    <div id="viaje-collapse-{{ viaje.id }}" class="collapse">
-                        <div class="card-body">
-                            <p class="card-text">{{ viaje.origen }}</p>
-                            <p class="card-text">Cupos disponibles: {{ viaje.cupos }}</p>
-                            
-                            <div class="d-flex justify-content-between align-items-start mb-1">
+        <div class="container mt-4 pb-5">
+            <h1 class="mb-3 text-danger fw-bold text-center">Viajes Disponibles</h1>
+            <hr class="my-3" style="border-top: 1px solid #222; opacity: 0.25;">
+
+            <div class="row g-4 align-items-stretch" id="viajes-row">
+                {% for viaje in viajes %}
+                <div class="col-12 col-md-6 col-lg-4 d-flex">
+                    <div class="card viaje-card shadow-card w-100 d-flex flex-column">
+                        <!-- Encabezado de la Card -->
+                        <div class="card-header viaje-card-header p-0">
+                            <button class="btn btn-link w-100 text-start text-decoration-none viaje-toggle-btn d-flex justify-content-between align-items-center"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#viaje-collapse-{{ viaje.id }}"
+                                aria-expanded="true"
+                                aria-controls="viaje-collapse-{{ viaje.id }}">
+                                <div class="pe-2">
+                                    <span class="fw-bold fs-6 d-block text-dark">
+                                        <i class='bx bxs-map text-danger me-1'></i>{{ viaje.destino }}
+                                    </span>
+                                    <small class="text-secondary fw-normal">
+                                        <i class='bx bx-time-five me-1'></i>Salida: {{ viaje.hora }}
+                                    </small>
+                                </div>
+                                <div class="text-end">
+                                    {% if viaje.mi_reserva and viaje.mi_reserva.estado == 'pendiente' %}
+                                        <span class="badge rounded-pill bg-warning text-dark">Pendiente</span>
+                                    {% elif viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' %}
+                                        <span class="badge rounded-pill bg-success">Confirmado</span>
+                                    {% elif viaje.estado != 'programado' %}
+                                        <span class="badge rounded-pill bg-secondary">En curso</span>
+                                    {% elif viaje.cupos > 0 %}
+                                        <span class="badge rounded-pill bg-success">Disponible ({{ viaje.cupos }})</span>
+                                    {% else %}
+                                        <span class="badge rounded-pill bg-secondary">Sin cupos</span>
+                                    {% endif %}
+                                </div>
+                            </button>
+                        </div>
+
+                        <!-- Cuerpo de la Card -->
+                        <div id="viaje-collapse-{{ viaje.id }}" class="collapse show flex-grow-1">
+                            <div class="card-body d-flex flex-column justify-content-between h-100 pt-3">
                                 <div>
-                                    <p class="card-text mb-0"><strong>Conductor:</strong> {{ viaje.conductor.nombre_completo }}</p>
-                                    <small class="text-secondary">{{ viaje.conductor.carrera }}</small>
-                                </div>
-                                <!-- Ranking visual del Conductor en Front -->
-                                <span class="badge bg-warning text-dark fw-bold" title="Calificación promedio">
-                                    <i class='bx bxs-star text-dark'></i> 4.9 <small class="text-muted">(12)</small>
-                                </span>
-                            </div>
-
-                            <p class="card-text mb-1"><strong>Vehículo:</strong> {{ viaje.conductor.vehiculo|default:"Vehículo particular registrado" }}</p>
-                            
-                            <!-- Candado de Patente: solo visible si el cupo fue confirmado -->
-                            {% if viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' and viaje.conductor.patente %}
-                                <p class="card-text mb-1">
-                                    <strong>Patente:</strong> <span class="badge bg-dark font-monospace">{{ viaje.conductor.patente }}</span>
-                                </p>
-                            {% else %}
-                                <p class="card-text mb-1 text-secondary small">
-                                    <i class='bx bx-lock-alt me-1'></i>Patente protegida (visible tras confirmación)
-                                </p>
-                            {% endif %}
-
-                            <!-- LÓGICA DE RESERVA Y PRIVACIDAD -->
-                            {% if viaje.mi_reserva and viaje.mi_reserva.estado == 'pendiente' %}
-                                <!-- 1. SOLICITUD PENDIENTE DE APROBACIÓN -->
-                                <div class="alert alert-warning py-2 px-3 my-2 d-flex align-items-center">
-                                    <i class='bx bx-time-five me-2 fs-5'></i>
-                                    <div>
-                                        <small class="fw-semibold d-block">Solicitud enviada</small>
-                                        <small class="text-secondary">Esperando confirmación del conductor...</small>
+                                    <!-- Origen y Cupos -->
+                                    <div class="viaje-meta-box mb-3">
+                                        <p class="card-text mb-1 small text-dark">
+                                            <i class='bx bx-buildings text-secondary me-1'></i><strong>Origen:</strong> {{ viaje.origen }}
+                                        </p>
+                                        <p class="card-text mb-0 small text-dark">
+                                            <i class='bx bx-chair text-secondary me-1'></i><strong>Cupos disponibles:</strong> {{ viaje.cupos }}
+                                        </p>
                                     </div>
-                                </div>
-                                <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}" class="form-cancelar-reserva w-100">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="motivo" value="Cancelación de solicitud pendiente">
-                                    <button type="button" class="btn btn-outline-danger btn-sm w-100 btn-cancelar-reserva"
-                                            data-viaje-id="{{ viaje.id }}"
-                                            data-url="{% url 'cancelar_reserva' viaje.id %}"
-                                            data-motivo-defecto="Cancelación de solicitud pendiente">
-                                        <i class='bx bx-x me-1'></i> Cancelar Solicitud
-                                    </button>
-                                </form>
 
-                            {% elif viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' %}
-                                <!-- 2. CUPO CONFIRMADO POR EL CONDUCTOR -->
-                                <div class="alert alert-success py-2 px-3 my-2 d-flex align-items-center">
-                                    <i class='bx bx-check-circle me-2 fs-5'></i>
-                                    <div>
-                                        <small class="fw-semibold d-block">¡Cupo confirmado!</small>
-                                        <small class="text-secondary">El conductor ha aceptado tu viaje.</small>
+                                    <!-- Datos del Conductor con Avatar Dinámico -->
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <img src="https://www.w3schools.com/howto/img_avatar.png"
+                                                alt="{{ viaje.conductor.nombre_completo }}"
+                                                class="rounded-circle border avatar-dinamico flex-shrink-0"
+                                                data-avatar-user="{{ viaje.conductor.username }}"
+                                                data-avatar-nombre="{{ viaje.conductor.nombre_completo|default:viaje.conductor.username }}"
+                                                style="width: 42px; height: 42px; object-fit: cover;">
+                                            <div>
+                                                <p class="card-text mb-0 text-dark fw-semibold">{{ viaje.conductor.nombre_completo }}</p>
+                                                <small class="text-secondary d-block">{{ viaje.conductor.carrera }}</small>
+                                            </div>
+                                        </div>
+                                        <!-- Ranking visual del Conductor en Front -->
+                                        <span class="badge bg-warning text-dark fw-bold" title="Calificación promedio">
+                                            <i class='bx bxs-star text-dark'></i> 4.9 <small class="text-muted">(12)</small>
+                                        </span>
                                     </div>
+
+                                    <p class="card-text mb-1 small text-dark">
+                                        <strong>Vehículo:</strong> {{ viaje.conductor.vehiculo|default:"Vehículo particular registrado" }}
+                                    </p>
+
+                                   <!-- Candado de Patente: solo visible si el cupo fue confirmado (máx. 2 vistas de 5s) -->
+                                    {% if viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' and viaje.conductor.patente %}
+                                        <div class="d-flex align-items-center justify-content-between mb-2 small bg-light px-2 py-1 rounded border">
+                                            <div>
+                                                <strong>Patente:</strong>
+                                                <span class="badge bg-dark font-monospace ms-1 badge-patente-card"
+                                                      id="patente-card-{{ viaje.id }}"
+                                                      data-patente-real="{{ viaje.conductor.patente }}"
+                                                      data-patente-ofuscada="{{ viaje.conductor.patente|slice:':2' }} • • {{ viaje.conductor.patente|slice:'-2:' }}">
+                                                    {{ viaje.conductor.patente|slice:":2" }} • • {{ viaje.conductor.patente|slice:"-2:" }}
+                                                </span>
+                                            </div>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary py-0 px-2 btn-revelar-patente"
+                                                    data-target="patente-card-{{ viaje.id }}"
+                                                    data-viaje-id="{{ viaje.id }}"
+                                                    title="Ver patente por 5 segundos (máx. 2 veces)">
+                                                <i class='bx bx-show'></i> <small>(2)</small>
+                                            </button>
+                                        </div>
+                                    {% else %}
+                                        <p class="card-text mb-2 text-secondary small">
+                                            <i class='bx bx-lock-alt me-1'></i>Patente protegida (visible tras confirmación)
+                                        </p>
+                                    {% endif %}
                                 </div>
 
-                                {% if viaje.conductor.telefono %}
-                                <div class="d-flex align-items-center justify-content-between p-2 my-2 bg-light rounded border">
-                                    <small class="text-secondary"><i class='bx bx-phone me-1'></i>+56 9 •••• {{ viaje.conductor.telefono|slice:"-4:" }}</small>
-                                    <a href="https://wa.me/{{ viaje.conductor.telefono }}" target="_blank" class="btn btn-sm btn-success text-white py-1 px-2">
-                                        <i class='bx bxl-whatsapp me-1'></i> WhatsApp
-                                    </a>
-                                </div>
-                                {% endif %}
+                                <!-- LÓGICA DE RESERVA Y PRIVACIDAD -->
+                                <div class="mt-2 pt-2 border-top">
+                                    {% if viaje.mi_reserva and viaje.mi_reserva.estado == 'pendiente' %}
+                                        <!-- 1. SOLICITUD PENDIENTE DE APROBACIÓN -->
+                                        <div class="alert alert-warning py-2 px-3 my-2 d-flex align-items-center">
+                                            <i class='bx bx-time-five me-2 fs-5'></i>
+                                            <div>
+                                                <small class="fw-semibold d-block">Solicitud enviada</small>
+                                                <small class="text-secondary">Esperando confirmación del conductor...</small>
+                                            </div>
+                                        </div>
+                                        <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}" class="form-cancelar-reserva w-100">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="motivo" value="Cancelación de solicitud pendiente">
+                                            <button type="button" class="btn btn-outline-danger btn-sm w-100 btn-cancelar-reserva"
+                                                    data-viaje-id="{{ viaje.id }}"
+                                                    data-url="{% url 'cancelar_reserva' viaje.id %}"
+                                                    data-motivo-defecto="Cancelación de solicitud pendiente">
+                                                <i class='bx bx-x me-1'></i> Cancelar Solicitud
+                                            </button>
+                                        </form>
 
-                                <a href="{% url 'seguimiento_pasajero' viaje.id %}" class="btn btn-primary w-100 mb-2 fw-semibold">
-                                    <i class='bx bx-navigation me-1'></i> Ver Seguimiento del Viaje
-                                </a>
-                                <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}" class="form-cancelar-reserva w-100">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="motivo" value="Cancelación voluntaria por el pasajero">
-                                    <button type="button" class="btn btn-danger w-100 btn-cancelar-reserva"
-                                            data-viaje-id="{{ viaje.id }}"
-                                            data-url="{% url 'cancelar_reserva' viaje.id %}"
-                                            data-motivo-defecto="Cancelación voluntaria por el pasajero">
-                                        Cancelar Reserva
-                                    </button>
-                                </form>
+                                    {% elif viaje.mi_reserva and viaje.mi_reserva.estado in 'reservado a_bordo descendido' %}
+                                        <!-- 2. CUPO CONFIRMADO POR EL CONDUCTOR -->
+                                        <div class="alert alert-success py-2 px-3 my-2 d-flex align-items-center">
+                                            <i class='bx bx-check-circle me-2 fs-5'></i>
+                                            <div>
+                                                <small class="fw-semibold d-block">¡Cupo confirmado!</small>
+                                                <small class="text-secondary">El conductor ha aceptado tu viaje.</small>
+                                            </div>
+                                        </div>
 
-                            {% elif viaje.mi_reserva and viaje.mi_reserva.estado == 'rechazado' %}
-                                <!-- 3. SOLICITUD RECHAZADA -->
-                                <div class="alert alert-danger py-2 px-3 my-2">
-                                    <small class="fw-semibold"><i class='bx bx-x-circle me-1'></i> El conductor no pudo aceptar tu solicitud en esta ocasión.</small>
-                                </div>
-                                {% if viaje.cupos > 0 and viaje.conductor != request.user %}
-                                <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-black w-100">Volver a solicitar cupo</button>
-                                </form>
-                                {% endif %}
+                                        {% if viaje.conductor.telefono %}
+                                        <div class="d-flex align-items-center justify-content-between p-2 my-2 bg-light rounded border">
+                                            <small class="text-secondary"><i class='bx bx-phone me-1'></i>+56 9 •••• {{ viaje.conductor.telefono|slice:"-4:" }}</small>
+                                            <a href="https://wa.me/{{ viaje.conductor.telefono }}" target="_blank" class="btn btn-sm btn-success text-white py-1 px-2">
+                                                <i class='bx bxl-whatsapp me-1'></i> WhatsApp
+                                            </a>
+                                        </div>
+                                        {% endif %}
 
-                            {% else %}
-                                <!-- 4. SIN RESERVA ACTIVA (NUEVO O CANCELADO PREVIAMENTE) -->
-                                <button type="button" class="btn btn-outline-dark btn-sm w-100 mb-2 btn-ver-mapa" 
-                                    data-origen="{{ viaje.origen }}" 
-                                    data-destino="{{ viaje.destino }}">
-                                    <i class='bx bx-map-alt me-1'></i> Ver recorrido en el mapa
-                                </button>
-                                {% if viaje.cupos > 0 and viaje.conductor != request.user %}
-                                    <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-black w-100">
-                                            <i class='bx bx-send me-1'></i> Reservar Cupo
+                                        <a href="{% url 'seguimiento_pasajero' viaje.id %}" class="btn btn-primary w-100 mb-2 fw-semibold">
+                                            <i class='bx bx-navigation me-1'></i> Ver Seguimiento del Viaje
+                                        </a>
+                                        <form method="POST" action="{% url 'cancelar_reserva' viaje.id %}" class="form-cancelar-reserva w-100">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="motivo" value="Cancelación voluntaria por el pasajero">
+                                            <button type="button" class="btn btn-danger w-100 btn-cancelar-reserva"
+                                                    data-viaje-id="{{ viaje.id }}"
+                                                    data-url="{% url 'cancelar_reserva' viaje.id %}"
+                                                    data-motivo-defecto="Cancelación voluntaria por el pasajero">
+                                                Cancelar Reserva
+                                            </button>
+                                        </form>
+
+                                    {% elif viaje.mi_reserva and viaje.mi_reserva.estado == 'rechazado' %}
+                                        <!-- 3. SOLICITUD RECHAZADA -->
+                                        <div class="alert alert-danger py-2 px-3 my-2">
+                                            <small class="fw-semibold"><i class='bx bx-x-circle me-1'></i> El conductor no pudo aceptar tu solicitud en esta ocasión.</small>
+                                        </div>
+                                        {% if viaje.estado == 'programado' and viaje.cupos > 0 and viaje.conductor != request.user %}
+                                        <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-black w-100">Volver a solicitar cupo</button>
+                                        </form>
+                                        {% endif %}
+
+                                    {% else %}
+                                        <!-- 4. SIN RESERVA ACTIVA (NUEVO O CANCELADO PREVIAMENTE) -->
+                                        <button type="button" class="btn btn-outline-dark btn-sm w-100 mb-2 btn-ver-mapa" 
+                                            data-origen="{{ viaje.origen }}" 
+                                            data-destino="{{ viaje.destino }}">
+                                            <i class='bx bx-map-alt me-1'></i> Ver recorrido en el mapa
                                         </button>
-                                    </form>
-                                {% elif viaje.conductor == request.user %}
-                                    <button class="btn btn-outline-secondary w-100" disabled>Eres el conductor de este viaje</button>
-                                {% else %}
-                                    <button class="btn btn-secondary w-100" disabled>Vehículo sin cupos</button>
-                                {% endif %}
-                            {% endif %}
-                        </div> <!-- Cierra card-body -->
-                    </div> <!-- Cierra viaje-collapse -->
-                </div> <!-- Cierra card -->
-            </div> <!-- Cierra flex item -->
-            {% endfor %}
+                                        {% if viaje.conductor == request.user %}
+                                            <button class="btn btn-outline-secondary w-100" disabled>Eres el conductor de este viaje</button>
+                                        {% elif viaje.estado != 'programado' %}
+                                            <button class="btn btn-secondary w-100" disabled>Viaje en curso (no admite reservas)</button>
+                                        {% elif viaje.cupos > 0 %}
+                                            <form method="POST" action="{% url 'reservar_viaje' viaje.id %}">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-black w-100">
+                                                    <i class='bx bx-send me-1'></i> Reservar Cupo
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <button class="btn btn-secondary w-100" disabled>Vehículo sin cupos</button>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            </div> <!-- Cierra card-body -->
+                        </div> <!-- Cierra viaje-collapse -->
+                    </div> <!-- Cierra card -->
+                </div> <!-- Cierra col -->
+                {% endfor %}
             </div>
         </div>
     </div>
@@ -327,7 +434,7 @@
                     </button>
                 </div>
                 <div class="mb-3">
-                    <p>Versión de la aplicación: 1.0.0</p>
+                   <p>Versión de la aplicación: {{ version_app }}</p>
                 </div>
             </div>
             <div class="modal-footer bg-light rounded-bottom-4">

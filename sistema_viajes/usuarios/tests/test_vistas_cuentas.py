@@ -179,8 +179,8 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         url = reverse('registrar_viaje')
         iniciar_sesion_cliente(self.client, self.conductor)
 
-        # Cupos fuera de rango (<1 o >8) devuelve 400 con error en contexto
-        for cupo_invalido in ('0', '9'):
+        # Cupos fuera de rango (<0 o >8) devuelve 400 con error en contexto
+        for cupo_invalido in ('-1', '9'):
             with self.subTest(cupo=cupo_invalido):
                 resp_rango = self.client.post(
                     url,
@@ -194,7 +194,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
                 self.assertEqual(resp_rango.status_code, 400)
                 self.assertEqual(
                     resp_rango.context['error'],
-                    'El número de cupos debe estar entre 1 y 8.',
+                    'El número de cupos debe estar entre 0 y 8.',
                 )
 
         # Entrada hostil: cupos no numerico devuelve 400 controlado (C4)
@@ -210,7 +210,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.assertEqual(resp_hostil.status_code, 400)
         self.assertEqual(
             resp_hostil.context['error'],
-            'El número de cupos debe estar entre 1 y 8.',
+            'El número de cupos debe estar entre 0 y 8.',
         )
 
         # Hora invalida devuelve 400 con mensaje de validar_hora_viaje (C5)
@@ -331,7 +331,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.assertEqual(resp_cupos_bad.status_code, 400)
         self.assertEqual(
             resp_cupos_bad.context['error'],
-            'El número de cupos debe estar entre 1 y 8.',
+            'El número de cupos debe estar entre 0 y 8.',
         )
 
         # Cupos negativos devuelve 400
@@ -378,7 +378,7 @@ class PruebasVistasCuentasYGestionViajes(TestCase):
         self.assertEqual(resp_cupo_exceso.status_code, 400)
         self.assertEqual(
             resp_cupo_exceso.context['error'],
-            'El número de cupos debe estar entre 1 y 8.',
+            'El número de cupos debe estar entre 0 y 8.',
         )
 
         # Modificacion exitosa con datos validos

@@ -275,8 +275,8 @@ select.form-select {
                             <div id="cargando" style="display: none;">Cargando...</div>
                         </form>
                         <footer class="mt-4 text-center">
-                            <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="Logo BugBuster" class="img-fluid mb-2" style="max-width: 200px;">
-                            <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Desarrollado por Bugbuster Team ©</p>
+                            <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="Logo BugBusters Team" class="img-fluid mb-2" style="max-width: 200px;">
+                            <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Desarrollado por  BugBusters Team SpA  ©</p>
                         </footer>
                     </div>
                 </div>
@@ -357,7 +357,7 @@ select.form-select {
             <!-- Overlay -->
             <div class="position-absolute top-0 end-0 h-100 d-flex flex-column align-items-center justify-content-center bg-danger text-white p-4" id="registro-overlay" style=" z-index: 10; transition: transform 0.5s cubic-bezier(.77,0,.18,1), opacity 0.5s; border: 2.5px solid #010101; background: linear-gradient(135deg, #dc3545 80%, #a71d2a 100%);">
                 <div class="w-100 d-flex justify-content-center mb-4">
-                    <img src="{% static 'images/fs.png' %}" alt="Logo BugBuster" class="img-fluid" style="max-width: 120px;">
+                    <img src="{% static 'images/fs.png' %}" alt="Logo InRuta" class="img-fluid" style="max-width: 120px;">
                 </div>
                 <h1 class="fw-bold text-white mb-2 text-center" style="font-family: 'Montserrat', sans-serif;">¡Bienvenido a InRuta!</h1>
                 <div class="overlay-content flex-column align-items-center" id="overlay-content-registro">
@@ -372,7 +372,7 @@ select.form-select {
                     <span id="frase-actual" class="text-white text-center w-100"></span>
                 </div>
                 <footer class="w-100 d-flex flex-column align-items-center bg-white py-2 rounded-bottom" style="min-height: 120px;">
-                    <img src="{% static 'images/inacap-logo.png' %}" alt="Logo Inacap" class="img-fluid mb-1" style="max-width: 120px;">
+                    <img src="{% static 'images/logo-bugbusterteam.png' %}" alt="Logo BugBusters Team" class="img-fluid" style="max-width: 120px;">
                     <p class="mb-0" style="font-family: 'Roboto', sans-serif; color: #000;">Hecho por y para estudiantes</p>
                 </footer>
             </div>
@@ -405,72 +405,66 @@ select.form-select {
 
     <!-- Modales de términos y privacidad -->
     <div class="modal fade" id="terminosModal" tabindex="-1" aria-labelledby="terminosLabel" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="terminosLabel">TERMINOS DE USO Y CONDICIONES</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header bg-dark text-white rounded-top-4">
+                    <h5 class="modal-title fw-bold" id="terminosLabel">
+                        <i class='bx bx-file text-danger me-2'></i>Términos de Uso y Condiciones — InRuta
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
-                <div class="modal-body mt-4">
-                    <p><strong>Terminos de uso y condiciones InRuta</strong></p>
-                    <p>
-                        'Por medio del presente documento, InRuta pone a disposición de sus usuarios su Política de Privacidad, la cual se encuentra en armonía con la normativa vigente sobre Protección de Datos Personales (Ley N° 19.628). A continuación, se señalan las finalidades del tratamiento de la información que nos puedas suministrar, quiénes son los encargados de tratarla, el tiempo de almacenamiento en nuestros bancos de datos, las medidas de seguridad y los medios para ejercer tus derechos como titular de los Datos Personales.
-                    </p>
-                    <p>
-                        <p><strong> A. ¿De quiénes recopilamos información?</strong></p>
-                        Si eres usuario, recolectamos la información que nos proporcionas voluntariamente a través del formulario de contacto, u otro medio por el cual te comuniques, incluyendo nombre, apellido, correo electrónico y teléfono, que resulta necesaria para contactarnos contigo y cumplir con los fines que se detallan más adelante.
-                        En caso de manifestar un usuario que no desea recibir dicha información, sus datos personales serán almacenados en nuestro banco de “Usuarios” únicamente con la finalidad de, y por el tiempo necesario para atender sus requerimientos, tales como cotizaciones, consultas varias, sugerencias, entre otros.
-                        Si eres cliente, recopilamos datos de identificación y de contacto que pedimos en nuestros formularios web y/o en nuestras órdenes de trabajo, así como en los demás documentos necesarios para cumplir con nuestras obligaciones legales y contractuales, incluyendo aquellas previstas en el Ley N°19.496, Ley de Protección de los Derechos de los Consumidores. Tanto si eres cliente como si vienes en representación de alguno, tus datos serán ingresados a nuestro banco de “Clientes”.
-                    </p>
-                    <p>
-                        <p><strong>B. ¿Cómo protegemos tu información?</strong></p>
-                        InRuta ha adoptado todas las medidas técnicas, legales y organizacionales necesarias para garantizar la seguridad y el adecuado procesamiento de tus datos personales; así como para evitar cualquier manipulación indebida, pérdida accidental, destrucción o acceso no autorizado de terceros.
-                        Tu información no será jamás vendida ni comercializada, ni utilizada para fines ajenos a los que se describen a continuación. En cualquier caso, InRuta ha adoptado medidas razonables para garantizar la conservación de la información únicamente durante el tiempo necesario para la finalidad con que se recopiló, para su procesamiento, o más tiempo si se exige en virtud de un contrato o legislación aplicable, o para fines estadísticos.
-                    </p>
-                    <p>
-                        <p><strong>C. ¿Con qué finalidad utilizamos tu información?</strong></p>
-                        Si nos has contactado por la página web para realizar consultas o sugerencias, tus datos personales serán utilizados para: (i) remitir a tu correo electrónico o teléfono la información que nos has solicitado sobre los productos ofrecidos por InRuta, así como (ii) dar trámite a tus consultas, solicitudes, sugerencias, reclamos o quejas.
-                        Si eres cliente, tus datos personales serán utilizados para: (i) procesar la prestación del servicio; (ii) establecer un canal de comunicación respecto del envío del servicio adquirido u otras condiciones relacionadas a nuestras prestaciones; (iii) realizar gestiones de cobranza; (iv) contactarte en caso de que hubiera sugerencias, preguntas, quejas o reclamos; y (v) dar cumplimiento a todas las demás obligaciones legales y contractuales de InRuta.
-                        Asimismo, al enviar tus datos mediante el formulario de contacto autorizas a incorporarlos en nuestro banco de “Prospección comercial”, para las siguientes finalidades: (i) contactarte y enviarte información sobre productos y otros complementarios que pudieran ser de su interés; (ii) comunicar sobre promociones, beneficios, concursos, ofertas; (iii) hacer seguimiento a tus cotizaciones; y, (iv) en general, realizar publicidad y prospección comercial. Asimismo, podremos contactarte para realizar encuestas de satisfacción, análisis de consumo, preferencias y tendencias de mercado. En todo caso, se hace presente que, en cualquier momento, los usuarios o clientes podrán solicitar la suspensión del envío de las comunicaciones publicitarias o comerciales, de conformidad al artículo 28 B de la Ley 19.496.
-                    </p>
-                    <p>
-                        <p><strong>D. ¿Quién tiene acceso a tu información?</strong></p>
-                        InRuta no podrá vender, bajo ningún concepto, los datos personales recopilados en el ejercicio de su actividad.
-                        <p>
-                            <p><strong>E. ¿Cómo puedes ejercer tus derechos como titular de Datos Personales?</strong></p>
-                            InRuta reconoce y garantiza el ejercicio de los derechos de acceso, rectificación, cancelación, oposición y demás previstos en la Ley N°19.628. Para ejercer los derechos antes mencionados puedes remitir una comunicación al correo electrónico contacto@yotellevo.cl o enviar una carta a General del Canto N°50, Of.301, Providencia, Región Metropolitana. En caso de que Infinity ROL no responda a las solicitudes en un tiempo prudente o las deniegue, los titulares de los datos tienen el derecho a recurrir ante los tribunales de justicia correspondientes.
-                        </p>
-                        <p>
-                            <p><strong>F. ¿Qué herramientas de navegación se utilizan en la página web de InRuta?</strong></p>
-                            Como toda página web, InRuta  puede usar herramientas de recopilación de información como las cookies para recolectar cierta información con fines estadísticos mientras navegas por nuestra página web. En esta sección, describimos los tipos de información que InRuta puede colectar y cómo puede usar esta información.
-                            a) Dirección IP: una dirección de Protocolo de Internet (IP por sus siglas en inglés) es un número que se genera automáticamente de tu computador cuando navegas en la web. Tu dirección IP es usada para recopilar información demográfica, es decir, para saber de qué parte del mundo vienen las visitas a la página web. Infinity ROL puede recopilar la dirección IP con el fin de identificar el volumen de uso de la página web.
-                            b) Cookies: podremos ubicar un archivo de texto llamado “cookie” en los archivos del navegador de tu computadora. Una cookie es un pequeño archivo de datos que se almacena en tu disco duro para el mantenimiento de registros cuando los visita. Podemos usar las cookies para distintas finalidades, que incluyen entender y guardar las preferencias del usuario para futuras visitas, y actualizar nuestro sitio web basados en información como el número de visitantes y las páginas vistas. Puedes escoger que tu computador te avise cada vez que se le envía una cookie, o puedes optar por apagar todas las cookies. Puedes hacerlo a través de las herramientas de tu buscador explorador (Ej. Google Chrome, Firefox, Edge). Cada explorador es distinto, por lo cual te recomendamos buscar en la sección de Ayuda de su menú para aprender acerca de la manera correcta de modificar sus cookies. No se requiere tener las cookies activadas para usar nuestra página web.
-                        </p>
-                        <p>
-                            <p><strong>G. Actualizaciones de la presente política de privacidad</strong></p>
-                            Con motivo de la mejora continua de nuestros procesos, InRuta podrá realizar correcciones y actualizaciones a esta Política de Privacidad.'
-                        </p>
+                <div class="modal-body p-4 text-dark">
+                    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                        <span class="badge bg-danger">Versión {{ version_app|default:"7.1" }}</span>
+                        <small class="text-secondary">Comunidad Estudiantil InRuta — BugBusters Team SpA</small>
+                    </div>
+                    {% for seccion in terminos_uso_inruta %}
+                        <h6 class="fw-bold text-danger mt-3">{{ seccion.titulo }}</h6>
+                        <p class="small text-dark mb-2">{{ seccion.texto }}</p>
+                    {% endfor %}
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <div class="modal-footer bg-light rounded-bottom-4">
+                    <button type="button" class="btn btn-dark px-4" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>
     </div>
+
     <div class="modal fade" id="privacidadModal" tabindex="-1" aria-labelledby="privacidadLabel" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="privacidadLabel">POLITICA DE PRIVACIDAD</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header bg-dark text-white rounded-top-4">
+                    <h5 class="modal-title fw-bold" id="privacidadLabel">
+                        <i class='bx bxs-shield-alt-2 text-danger me-2'></i>Política de Privacidad y Consentimiento de Datos
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
-                <div class="modal-body mt-4">
-                    <p><strong>Politica de privacidad  InRuta</strong></p>
-                    <p>
-                        <p> Prototipo en progreso... Estamos trabajando para garantizar tu privacidad</p>
+                <div class="modal-body p-4 text-dark">
+                    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                        <span class="badge bg-success">Protección Ley N° 19.628 y Ley N° 21.719</span>
+                        <small class="text-secondary">Privacidad por Diseño — InRuta</small>
+                    </div>
+                    {% for clausula in politica_privacidad_inruta %}
+                        <h6 class="fw-bold text-danger mt-3">{{ clausula.titulo }}</h6>
+                        <p class="small text-dark mb-2">{{ clausula.texto }}</p>
+                    {% endfor %}
+
+                    <div class="bg-light border rounded-3 p-3 mt-3">
+                        <h6 class="fw-bold text-dark mb-2 border-bottom pb-2">
+                            <i class='bx bx-list-check text-danger me-1'></i>Ficha Resumen de Consentimiento y Alcance
+                        </h6>
+                        <div class="row g-2 small">
+                            {% for item in ficha_consentimiento_inruta %}
+                            <div class="col-12">
+                                <span class="text-secondary fw-bold text-uppercase d-block">{{ item.etiqueta }}</span>
+                                <span class="text-dark">{{ item.detalle }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <div class="modal-footer bg-light rounded-bottom-4">
+                    <button type="button" class="btn btn-dark px-4" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>
@@ -480,7 +474,7 @@ select.form-select {
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="{% static 'js/script.js' %}"></script>
+    <script src="{% static 'js/script.js' %}?v={{ version_app|default:'7.2.0' }}"></script>
     <script type="module" src="{% static 'js/cuentas/inicio_sesion.js' %}"></script>
     <script type="module" src="{% static 'js/cuentas/registro.js' %}"></script>
 </body>
