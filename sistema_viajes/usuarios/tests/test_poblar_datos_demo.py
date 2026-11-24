@@ -10,14 +10,23 @@ from django.test import TestCase
 
 from alertas.models import Alerta
 from cuentas.models import Usuario
-from reputacion.models import EvaluacionUsuario, Recompensa
+from reputacion.models import (
+    EvaluacionUsuario,
+    OtorgamientoRecompensa,
+    Recompensa,
+)
 from trazabilidad.models import RegistroEventoViaje
 from usuarios.management.commands.poblar_datos_demo import (
     PREFIJO_DEMO,
     PREFIJO_RECOMPENSA_DEMO,
     SEDE_CHILLAN,
     SEDE_CONCEPCION,
+    SEDE_LOS_ANGELES,
+    SEDE_SAN_PEDRO,
     SEDE_TEMUCO,
+    TOTAL_CONDUCTORES_DEMO,
+    TOTAL_PASAJEROS_DEMO,
+    TOTAL_USUARIOS_DEMO,
     VARIABLE_ENTORNO_CLAVE,
 )
 from usuarios.tests.utilidades import crear_usuario
@@ -49,7 +58,7 @@ class PruebasComandoPoblarDatosDemo(TestCase):
             call_command('poblar_datos_demo', clave='corta')
 
     def test_crea_escenario_ampliado_con_variable_entorno(self) -> None:
-        """Verifica los 16 usuarios, 11 trayectos, 15 activos y 32 hist."""
+        """Verifica los 100 usuarios, 11 trayectos, 45 activos y 116 hist."""
         salida = io.StringIO()
         clave_prueba = os.urandom(8).hex()
 
@@ -61,42 +70,87 @@ class PruebasComandoPoblarDatosDemo(TestCase):
         usuarios_demo = Usuario.objects.filter(
             username__startswith=PREFIJO_DEMO
         )
-        self.assertEqual(usuarios_demo.count(), 16)
+        self.assertEqual(usuarios_demo.count(), TOTAL_USUARIOS_DEMO)
+        self.assertEqual(usuarios_demo.count(), 100)
+        self.assertTrue(
+            Usuario.objects.get(username='demo_admin').check_password(
+                clave_prueba
+            )
+        )
         self.assertEqual(
-            usuarios_demo.filter(es_conductor=True).count(), 5
+            usuarios_demo.filter(es_conductor=True).count(),
+            TOTAL_CONDUCTORES_DEMO,
+        )
+        self.assertEqual(
+            usuarios_demo.filter(
+                username__startswith='demo_pasajero'
+            ).count(),
+            TOTAL_PASAJEROS_DEMO,
         )
         self.assertEqual(
             usuarios_demo.filter(
                 es_conductor=True, sede=SEDE_CONCEPCION
             ).count(),
-            4,
+            19,
+        )
+        self.assertEqual(
+            usuarios_demo.filter(
+                es_conductor=True, sede=SEDE_SAN_PEDRO
+            ).count(),
+            3,
         )
         self.assertEqual(
             usuarios_demo.filter(
                 es_conductor=True, sede=SEDE_TEMUCO
             ).count(),
-            1,
+            4,
+        )
+        self.assertEqual(
+            usuarios_demo.filter(
+                es_conductor=True, sede=SEDE_CHILLAN
+            ).count(),
+            2,
+        )
+        self.assertEqual(
+            usuarios_demo.filter(
+                es_conductor=True, sede=SEDE_LOS_ANGELES
+            ).count(),
+            2,
         )
         self.assertEqual(
             usuarios_demo.filter(
                 username__startswith='demo_pasajero',
                 sede=SEDE_CONCEPCION,
             ).count(),
-            8,
+            46,
+        )
+        self.assertEqual(
+            usuarios_demo.filter(
+                username__startswith='demo_pasajero',
+                sede=SEDE_SAN_PEDRO,
+            ).count(),
+            7,
         )
         self.assertEqual(
             usuarios_demo.filter(
                 username__startswith='demo_pasajero',
                 sede=SEDE_TEMUCO,
             ).count(),
-            1,
+            7,
         )
         self.assertEqual(
             usuarios_demo.filter(
                 username__startswith='demo_pasajero',
                 sede=SEDE_CHILLAN,
             ).count(),
-            1,
+            5,
+        )
+        self.assertEqual(
+            usuarios_demo.filter(
+                username__startswith='demo_pasajero',
+                sede=SEDE_LOS_ANGELES,
+            ).count(),
+            4,
         )
 
         for uname in ('demo_pasajero9', 'demo_pasajero10'):
@@ -119,67 +173,66 @@ class PruebasComandoPoblarDatosDemo(TestCase):
             conductor__username__startswith=PREFIJO_DEMO
         )
         viajes_activos = viajes_demo.filter(activo=True)
-        self.assertEqual(viajes_activos.count(), 15)
+        self.assertEqual(viajes_activos.count(), 45)
 
         programados = viajes_activos.filter(estado=Viaje.ESTADO_PROGRAMADO)
-        self.assertEqual(programados.count(), 13)
+        self.assertEqual(programados.count(), 38)
+        self.assertGreaterEqual(programados.filter(cupos=1).count(), 5)
         self.assertEqual(
-            programados.filter(conductor__sede=SEDE_CONCEPCION).count(), 11
+            viajes_activos.filter(estado=Viaje.ESTADO_INICIADO).count(), 4
         )
         self.assertEqual(
-            programados.filter(conductor__sede=SEDE_TEMUCO).count(), 2
-        )
-        self.assertEqual(programados.filter(cupos=1).count(), 2)
-        self.assertEqual(
-            viajes_activos.filter(estado=Viaje.ESTADO_INICIADO).count(), 1
-        )
-        self.assertEqual(
-            viajes_activos.filter(estado=Viaje.ESTADO_EN_VIAJE).count(), 1
+            viajes_activos.filter(estado=Viaje.ESTADO_EN_VIAJE).count(), 3
         )
 
         viajes_historicos = viajes_demo.filter(activo=False)
-        self.assertEqual(viajes_historicos.count(), 32)
+        self.assertEqual(viajes_historicos.count(), 116)
 
         terminados = viajes_historicos.filter(estado=Viaje.ESTADO_TERMINADO)
-        self.assertEqual(terminados.count(), 26)
-        self.assertEqual(
-            terminados.filter(conductor__sede=SEDE_CONCEPCION).count(), 22
-        )
-        self.assertEqual(
-            terminados.filter(conductor__sede=SEDE_TEMUCO).count(), 4
-        )
+        self.assertEqual(terminados.count(), 96)
+        for sede_activa in (
+            SEDE_CONCEPCION,
+            SEDE_SAN_PEDRO,
+            SEDE_TEMUCO,
+            SEDE_CHILLAN,
+            SEDE_LOS_ANGELES,
+        ):
+            self.assertGreaterEqual(
+                terminados.filter(conductor__sede=sede_activa).count(), 6
+            )
 
         cancelados = viajes_historicos.filter(estado=Viaje.ESTADO_CANCELADO)
-        self.assertEqual(cancelados.count(), 4)
+        self.assertEqual(cancelados.count(), 14)
         historiales_canc = HistorialCancelacionViaje.objects.filter(
             viaje__in=cancelados
         )
-        self.assertEqual(historiales_canc.count(), 4)
+        self.assertEqual(historiales_canc.count(), 14)
         self.assertEqual(
-            historiales_canc.filter(penalizacion_aplicada=True).count(), 2
+            historiales_canc.filter(penalizacion_aplicada=True).count(), 7
         )
         self.assertEqual(
-            historiales_canc.filter(penalizacion_aplicada=False).count(), 2
+            historiales_canc.filter(penalizacion_aplicada=False).count(), 7
         )
 
         no_realizados = viajes_historicos.filter(
             estado=Viaje.ESTADO_NO_REALIZADO
         )
-        self.assertEqual(no_realizados.count(), 2)
+        self.assertEqual(no_realizados.count(), 6)
 
         retrasos = RegistroEventoViaje.objects.filter(
             viaje__in=terminados,
             tipo_evento=RegistroEventoViaje.EVENTO_RETRASO,
         )
-        self.assertGreaterEqual(retrasos.count(), 3)
+        self.assertGreaterEqual(retrasos.count(), 15)
 
         alertas_demo = Alerta.objects.filter(usuario__in=usuarios_demo)
-        self.assertGreaterEqual(alertas_demo.count(), 15)
+        self.assertEqual(alertas_demo.count(), 100)
         self.assertTrue(alertas_demo.filter(leida=False).exists())
         self.assertTrue(alertas_demo.filter(leida=True).exists())
 
-        self.assertTrue(
-            EvaluacionUsuario.objects.filter(viaje__in=terminados).exists()
+        self.assertGreaterEqual(
+            EvaluacionUsuario.objects.filter(viaje__in=terminados).count(),
+            400,
         )
         self.assertEqual(
             Recompensa.objects.filter(
@@ -187,7 +240,14 @@ class PruebasComandoPoblarDatosDemo(TestCase):
             ).count(),
             2,
         )
+        self.assertEqual(
+            OtorgamientoRecompensa.objects.filter(
+                recompensa__nombre__startswith=PREFIJO_RECOMPENSA_DEMO
+            ).count(),
+            10,
+        )
         self.assertIn('Escenario demo poblado exitosamente', salida.getvalue())
+        self.assertIn('100 usuarios', salida.getvalue())
 
     def test_idempotencia_y_bandera_reiniciar_preserva_usuarios_reales(
         self,
@@ -213,6 +273,9 @@ class PruebasComandoPoblarDatosDemo(TestCase):
         conteo_alertas = Alerta.objects.filter(
             usuario__username__startswith=PREFIJO_DEMO
         ).count()
+        conteo_otorgamientos = OtorgamientoRecompensa.objects.filter(
+            recompensa__nombre__startswith=PREFIJO_RECOMPENSA_DEMO
+        ).count()
 
         call_command(
             'poblar_datos_demo',
@@ -234,6 +297,12 @@ class PruebasComandoPoblarDatosDemo(TestCase):
                 usuario__username__startswith=PREFIJO_DEMO
             ).count(),
             conteo_alertas,
+        )
+        self.assertEqual(
+            OtorgamientoRecompensa.objects.filter(
+                recompensa__nombre__startswith=PREFIJO_RECOMPENSA_DEMO
+            ).count(),
+            conteo_otorgamientos,
         )
 
         salida_reinicio = io.StringIO()
