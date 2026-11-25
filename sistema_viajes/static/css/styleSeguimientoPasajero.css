@@ -121,3 +121,22 @@ body {
     color: #fff;
     border-color: #198754;
 }
+
+@media (max-width: 400px) {
+    .step-circle {
+        width: 36px;
+        height: 36px;
+        font-size: 1rem;
+    }
+    .stepper-container::before {
+        top: 18px;
+        left: 28px;
+        right: 28px;
+    }
+    .step-label {
+        font-size: 0.7rem;
+    }
+    #mapa-seguimiento {
+        height: 300px;
+    }
+}

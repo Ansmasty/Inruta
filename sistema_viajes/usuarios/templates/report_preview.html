@@ -6,7 +6,7 @@
 <section class="admin-page-heading">
     <div>
         <span class="admin-kicker">REPORTES</span>
-        <h2>Previsualizacion y exportacion</h2>
+        <h2>Previsualización y exportación</h2>
         <p>Confirma el alcance de los datos antes de generar un archivo institucional.</p>
     </div>
 </section>
@@ -21,7 +21,7 @@
                     <div class="col-md-4"><label class="form-label" for="fecha_desde">Desde</label><input class="form-control" type="date" id="fecha_desde" name="fecha_desde" value="{{ filtros.fecha_desde }}"></div>
                     <div class="col-md-4"><label class="form-label" for="fecha_hasta">Hasta</label><input class="form-control" type="date" id="fecha_hasta" name="fecha_hasta" value="{{ filtros.fecha_hasta }}"></div>
                 </div>
-                <button class="btn btn-dark mt-3" type="submit">Actualizar previsualizacion</button>
+                <button class="btn btn-dark mt-3" type="submit">Actualizar previsualización</button>
             </form>
         </div>
 
@@ -37,10 +37,10 @@
 
     <aside class="col-12 col-lg-4">
         <div class="admin-panel filter-panel">
-            <div class="admin-panel-title">Confirmar exportacion</div>
+            <div class="admin-panel-title">Confirmar exportación</div>
             <form method="get" action="">
                 {% for key, value in filtros.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-                <label class="form-label" for="proposito">Proposito</label>
+                <label class="form-label" for="proposito">Propósito</label>
                 <input class="form-control mb-3" id="proposito" name="proposito" required placeholder="Ej. Informe mensual institucional">
                 <div class="d-grid gap-2">
                     <button class="btn btn-success" type="button" data-export-format="csv" data-export-url="{{ export_url|default:'' }}"><i class="bx bx-file"></i> Exportar a CSV</button>

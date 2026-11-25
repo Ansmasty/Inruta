@@ -284,14 +284,22 @@ function configurarSedeCarrera() {
     );
 
     if (sedeSelect && carreraSelect) {
-        carreraSelect.disabled = !sedeSelect.value;
+        const opcionInicial = carreraSelect.options[0];
+        const actualizarEstado = () => {
+            const tieneSede = Boolean(sedeSelect.value);
+            carreraSelect.disabled = !tieneSede;
+            if (opcionInicial) {
+                opcionInicial.textContent = tieneSede
+                    ? 'Selecciona tu carrera'
+                    : 'Selecciona primero una sede';
+            }
+        };
+        actualizarEstado();
         sedeSelect.addEventListener('change', function() {
-            if (this.value) {
-                carreraSelect.disabled = false;
-            } else {
-                carreraSelect.disabled = true;
+            if (!this.value) {
                 carreraSelect.selectedIndex = 0;
             }
+            actualizarEstado();
         });
     }
 }

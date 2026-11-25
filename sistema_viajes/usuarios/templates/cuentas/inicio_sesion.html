@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -312,7 +312,7 @@ select.form-select {
                         <!-- Carrera -->
                         <div class="mb-3 position-relative">
                             <select class="form-select" id="carrera-registro" name="carrera" required disabled>
-                                <option value="" disabled selected>Selecciona tu carrera</option>
+                                <option value="" disabled selected>Selecciona primero una sede</option>
                                 {% for carrera in carreras %}
                                     <option value="{{ carrera }}">{{ carrera }}</option>
                                 {% endfor %}

@@ -6,31 +6,31 @@
 {% block content %}
 <section class="admin-page-heading">
     <div>
-        <span class="admin-kicker">PARTICIPACION</span>
+        <span class="admin-kicker">PARTICIPACIÓN</span>
         <h2>Ranking de colaboradores</h2>
-        <p>Clasificacion basada en evaluaciones validas y viajes completados. Los usuarios aparecen con referencias anonimizadas.</p>
+        <p>Clasificación basada en evaluaciones válidas y viajes completados. Los usuarios aparecen con referencias anonimizadas.</p>
     </div>
 </section>
 
 <div class="row g-4">
     <section class="col-12 col-lg-8">
         <div class="admin-panel">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div class="admin-panel-title mb-0">Mejores posiciones</div>
-                <span class="badge text-bg-light">Minimo {{ min_evaluaciones|default:'3' }} evaluaciones</span>
+                <span class="badge text-bg-light">Mínimo {{ min_evaluaciones|default:'3' }} evaluaciones</span>
             </div>
             <div class="table-responsive admin-table-scroll">
                 <table class="table align-middle mb-0">
-                    <thead><tr><th>#</th><th>Referencia</th><th>Reputacion</th><th>Viajes completados</th><th>Evaluaciones</th><th></th></tr></thead>
+                    <thead><tr><th>#</th><th>Referencia</th><th>Reputación</th><th>Viajes</th><th>Eval.</th><th>Acción</th></tr></thead>
                     <tbody>
                         {% for colaborador in ranking %}
                             <tr>
                                 <td class="rank-number">{{ forloop.counter }}</td>
                                 <td><span class="anonymous-ref">{{ colaborador.usuario_ref }}</span></td>
-                                <td>{{ colaborador.reputacion|floatformat:2 }} / 5</td>
+                                <td class="cell-nowrap">{{ colaborador.reputacion|floatformat:2 }} / 5</td>
                                 <td>{{ colaborador.viajes_completados }}</td>
                                 <td>{{ colaborador.evaluaciones_validas }}</td>
-                                <td><button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="modal" data-bs-target="#rewardModal" data-user-ref="{{ colaborador.usuario_ref }}" data-user-token="{{ colaborador.usuario_token }}">Beneficio</button></td>
+                                <td><button class="btn btn-sm btn-outline-dark py-1 px-2" type="button" data-bs-toggle="modal" data-bs-target="#rewardModal" data-user-ref="{{ colaborador.usuario_ref }}" data-user-token="{{ colaborador.usuario_token }}">Beneficio</button></td>
                             </tr>
                         {% empty %}
                             <tr><td colspan="6" class="text-center text-secondary py-5">No hay suficientes datos para mostrar el ranking.</td></tr>
