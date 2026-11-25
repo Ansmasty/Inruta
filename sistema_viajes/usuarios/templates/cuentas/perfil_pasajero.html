@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -131,7 +131,7 @@
 </div>
 
         <!-- Perfil Card -->
-        <div class="card shadow-card mt-4" style="max-width: 600px; width: 100%;">
+        <div class="card shadow-card mt-4 mb-4 mx-2" style="max-width: 600px; width: calc(100% - 1rem);">
             <div class="card-body">
                 {% if error %}
                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
@@ -190,8 +190,14 @@
                         </div>
                         <small class="text-secondary">Ingresa tus 9 dígitos (ej: 912345678). El prefijo 56 se asegura automáticamente.</small>
                     </div>
+                    <div class="d-grid gap-3 mt-4">
                         <button class="btn btn-black" type="submit">Guardar Cambios</button>
-                        <a href="{% url 'historial_viajes' %}" class="btn btn-outline-dark"><i class='bx bx-history me-1'></i> Ver Historial de Viajes</a>   
+                        <a href="{% url 'historial_viajes' %}" class="btn btn-outline-dark">
+                            <i class='bx bx-history me-1'></i> Ver Historial de Viajes
+                        </a>
+                        <a href="{% url 'inicio_pasajero' %}" class="btn btn-outline-secondary py-2">
+                            <i class='bx bxs-home me-1'></i> Volver al Inicio
+                        </a>   
                     </div>
                 </form>
             </div>

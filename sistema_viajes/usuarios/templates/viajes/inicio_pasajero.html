@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -84,6 +84,13 @@
         #alertas-dropdown .btn-close:hover, #cerrar-alertas:hover {
             opacity: 1;
         }
+        @media (max-width: 575.98px) {
+            .buscador-pasajero-form {
+                width: 100% !important;
+                order: 3;
+                margin: 0.5rem 0 0 0 !important;
+            }
+        }
     </style>
 </head>
 <body
@@ -94,40 +101,50 @@
     data-url-alertas-contar="{% url 'contar_alertas_no_leidas' %}">
     <div class="container-fluid min-vh-100 p-0">
         <!-- Header -->
-        <div class="w-100 bg-dark d-flex align-items-center justify-content-between px-4 py-3">
-            <button class="btn btn-outline-light me-2" id="menu-toggle" title="Menú Usuario" data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
-                <i class='bx bx-menu'></i>
-            </button>
-            <form class="d-flex align-items-center flex-grow-1 mx-3" method="GET" action="{% url 'inicio_pasajero' %}">
-                <input class="form-control me-2" type="text" name="q" placeholder="Buscar viajes..." id="search">
-                <button class="btn btn-outline-secondary bg-light" type="reset" id="boton-reset"><i class='bx bx-x'></i></button>
-                <button class="btn btn-primary ms-2" type="submit">Buscar</button>
-            </form>
-            <button class="btn btn-light position-relative text-warning" id="notificaciones-btn" title="Notificaciones">
-                <i class='bx bx-bell'></i>
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
-            </button>
-            <div class="dropdown-menu p-0 border-0 shadow" id="alertas-dropdown"
-                style="min-width: 280px; border-radius: 16px; top: 48px; right: 0; position: absolute; display: none;">
-                <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
-                    <h5 class="dropdown-header p-0 m-0 fw-semibold text-dark">Notificaciones</h5>
-                    <button class="btn btn-sm btn-light border-0" id="cerrar-alertas" style="font-size: 1.2rem;">
-                        <i class="bx bx-x"></i>
-                    </button>
-                </div>
-                <div class="alertas-body text-center text-secondary py-4" id="alertas-body" style="font-size: 1rem;">
-                    <div class="alertas-loading">No tienes notificaciones</div>
-                </div>
+        <!-- Header Responsivo -->
+        <div class="w-100 bg-dark d-flex flex-wrap align-items-center justify-content-between px-3 px-sm-4 py-3 position-relative">
+            <div class="d-flex align-items-center">
+                <button class="btn btn-outline-light me-2" id="menu-toggle" title="Menú Usuario" data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral">
+                    <i class='bx bx-menu'></i>
+                </button>
+                <span class="text-white fw-bold d-inline d-sm-none">InRuta</span>
             </div>
-            <a href="{% url 'perfil_pasajero' %}" class="d-inline-block ms-2" title="Ver Perfil">
-                <img id="avatar-header-img"
-                    src="https://www.w3schools.com/howto/img_avatar.png"
-                    data-avatar-user="{{ request.user.username }}"
-                    data-avatar-nombre="{{ request.user.nombre_completo|default:request.user.username }}"
-                    alt="Perfil"
-                    class="rounded-circle border border-2"
-                    style="width: 40px; height: 40px; object-fit: cover;">
-            </a>
+
+            <form class="d-flex align-items-center flex-grow-1 mx-sm-3 buscador-pasajero-form" method="GET" action="{% url 'inicio_pasajero' %}">
+                <input class="form-control me-2" type="text" name="q" placeholder="Buscar por origen o destino..." id="search" aria-label="Buscar viajes">
+                <button class="btn btn-outline-secondary bg-light" type="reset" id="boton-reset" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
+                    <i class='bx bx-x'></i>
+                </button>
+                <button class="btn btn-danger ms-2 fw-semibold" type="submit">Buscar</button>
+            </form>
+
+            <div class="d-flex align-items-center">
+                <button class="btn btn-light position-relative text-warning" id="notificaciones-btn" title="Notificaciones">
+                    <i class='bx bx-bell'></i>
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="alertas-badge" style="display: none;">0</span>
+                </button>
+                <div class="dropdown-menu p-0 border-0 shadow" id="alertas-dropdown"
+                    style="min-width: 280px; border-radius: 16px; top: 56px; right: 12px; position: absolute; display: none;">
+                    <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light rounded-top">
+                        <h5 class="dropdown-header p-0 m-0 fw-semibold text-dark">Notificaciones</h5>
+                        <button class="btn btn-sm btn-light border-0" id="cerrar-alertas" style="font-size: 1.2rem;">
+                            <i class="bx bx-x"></i>
+                        </button>
+                    </div>
+                    <div class="alertas-body text-center text-secondary py-4" id="alertas-body" style="font-size: 1rem;">
+                        <div class="alertas-loading">No tienes notificaciones</div>
+                    </div>
+                </div>
+                <a href="{% url 'perfil_pasajero' %}" class="d-inline-block ms-2" title="Ver Perfil">
+                    <img id="avatar-header-img"
+                        src="https://www.w3schools.com/howto/img_avatar.png"
+                        data-avatar-user="{{ request.user.username }}"
+                        data-avatar-nombre="{{ request.user.nombre_completo|default:request.user.username }}"
+                        alt="Perfil"
+                        class="rounded-circle border border-2"
+                        style="width: 40px; height: 40px; object-fit: cover;">
+                </a>
+            </div>
         </div>
 
         <!-- Menú lateral Bootstrap -->
@@ -480,19 +497,19 @@
     <div class="modal-dialog">
         <div class="modal-content rounded-4">
             <div class="modal-header bg-light rounded-top-4">
-                <h5 class="modal-title fw-bold text-dark" id="accesibilidadLabel">Accesibilidad (En construcción)</h5>
+                <h5 class="modal-title fw-bold text-dark" id="accesibilidadLabel">Accesibilidad</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body py-4 px-4">
-                <p class="mb-3">Opciones de accesibilidad (En Construcción)</p>
+                <p class="mb-3 text-secondary small">Personaliza la visualización y asistencia de voz en tu navegador.</p>
                 <div class="form-check mb-3">
                     <input class="form-check-input" type="checkbox" id="modo-claro">
                     <label class="form-check-label" for="modo-claro">
-                        Modo Claro
+                        Modo Claro / Alto Contraste
                     </label>
                 </div>
                 <div class="mb-3">
-                    <label for="select-daltonismo" class="form-label">Modo Daltonismo:</label>
+                    <label for="select-daltonismo" class="form-label">Modo Daltonismo (Próximamente v8.0):</label>
                     <select id="select-daltonismo" class="form-select">
                         <option value="ninguno" selected>Ninguno</option>
                         <option value="protanopia">Protanopia</option>
@@ -500,17 +517,19 @@
                         <option value="tritanopia">Tritanopia</option>
                     </select>
                 </div>
-                <div class="form-check mb-3">
-                    <input class="form-check-input speak-btn" type="checkbox" id="asistente-voz">
-                    <label class="form-check-label" for="asistente-voz">
-                        Habilitar Asistente de Voz (Solo testeo)
-                    </label>
-                    <button class="btn btn-info speak-btn ms-2">Prueba de voz</button>
+                <div class="form-check mb-3 d-flex align-items-center flex-wrap gap-2">
+                    <div>
+                        <input class="form-check-input speak-btn" type="checkbox" id="asistente-voz">
+                        <label class="form-check-label" for="asistente-voz">
+                            Habilitar Asistente de Voz
+                        </label>
+                    </div>
+                    <button class="btn btn-sm btn-info speak-btn" type="button">Prueba de voz</button>
                 </div>
                 <div class="form-check mb-3">
                     <input class="form-check-input speak-btn" type="checkbox" id="aumentar-fuente">
                     <label class="form-check-label" for="aumentar-fuente">
-                        Aumentar Tamaño de Fuente (En Construcción)
+                        Aumentar Tamaño de Fuente (Próximamente v8.0)
                     </label>
                 </div>
             </div>
@@ -533,11 +552,11 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-3">
-                <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2 px-1">
                     <span class="text-dark fw-bold" id="mapa-modal-info">Origen ➔ Destino</span>
                     <small class="text-secondary"><i class='bx bx-info-circle me-1'></i>Vista previa antes de reservar</small>
                 </div>
-                <div id="mapa-modal-container" style="height: 420px; width: 100%; border-radius: 12px; z-index: 1;"></div>
+                <div id="mapa-modal-container" style="height: 360px; max-height: 55vh; width: 100%; border-radius: 12px; z-index: 1;"></div>
             </div>
             <div class="modal-footer bg-light rounded-bottom-4">
                 <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cerrar mapa</button>

@@ -32,3 +32,26 @@ body {
     transform: translateY(-2px);
     box-shadow: 0 6px 18px rgba(0,0,0,0.08);
 }
+
+@media (max-width: 575.98px) {
+    /* Pestañas en cuadricula 2x2 */
+    .nav-pills {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+    .nav-pills .nav-link {
+        width: 100%;
+        padding: 8px 10px;
+        font-size: 0.85rem;
+        white-space: nowrap;
+    }
+
+    /* Texto arriba, boton abajo a ancho completo */
+    .historial-item > .d-flex {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+    .historial-item .btn {
+        width: 100%;
+    }
+}

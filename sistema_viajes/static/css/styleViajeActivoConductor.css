@@ -12,25 +12,23 @@ body {
 
 #mapa-viaje {
     height: calc(100vh - 210px);
+    height: calc(100dvh - 210px);
     min-height: 380px;
     width: 100%;
     border-radius: 16px;
     z-index: 1;
 }
 
-.barra-acciones {
-    background: #ffffff;
-    border-radius: 16px;
-    box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
-}
-
-.pasajero-card {
-    border: 1px solid #e9ecef;
-    border-radius: 12px;
-    transition: all 0.2s ease;
-}
-
-.pasajero-card:hover {
-    border-color: #ced4da;
-    background-color: #fbfbfb;
+@media (max-width: 575.98px) {
+    .barra-acciones .ms-auto {
+        width: 100%;
+        margin-left: 0 !important;
+        flex-wrap: wrap;
+    }
+    .barra-acciones .ms-auto .btn {
+        flex: 1 1 100%;
+    }
+    #mapa-viaje {
+        min-height: 300px;
+    }
 }

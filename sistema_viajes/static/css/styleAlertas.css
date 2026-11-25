@@ -76,3 +76,31 @@
     font-size: 0.68rem;
     padding: 0.25em 0.5em;
 }
+
+
+/* ===== Responsive global (INR-7.3) ===== */
+@media (max-width: 575.98px) {
+    /* Dropdown de notificaciones: nunca se corta en pantallas chicas */
+    #alertas-dropdown {
+        position: fixed !important;
+        top: 64px !important;
+        left: 12px !important;
+        right: 12px !important;
+        min-width: 0 !important;
+        width: auto !important;
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+
+    /* Tarjetas y alertas con respiro lateral */
+    .container-fluid > .card.shadow-card,
+    .container-fluid > .alert {
+        width: calc(100% - 1.5rem) !important;
+    }
+
+    /* Titulos de cabecera mas compactos */
+    .container-fluid h1.h4.text-white,
+    .container-fluid h1.h4.text-light {
+        font-size: 1.05rem;
+    }
+}
