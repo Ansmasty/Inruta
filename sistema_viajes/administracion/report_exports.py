@@ -78,7 +78,7 @@ def construir_consulta_reporte(filtros: FiltrosPanel) -> Any:
             'en Usuario.'
         )
 
-    return eventos.order_by('-ocurrido_en', 'pk')
+    return eventos.order_by('-ocurrido_en', '-pk')
 
 
 class BufferEco:
