@@ -393,6 +393,8 @@ def contexto_version_app(request: Any) -> dict[str, Any]:
     """Inyecta version_app y textos legales en las plantillas de Django."""
     return {
         'version_app': obtener_version_app(),
+        'sedes': SEDES_INSTITUCIONALES,
+        'carreras': CARRERAS_INSTITUCIONALES,
         'terminos_uso_inruta': TERMINOS_USO_INRUTA,
         'politica_privacidad_inruta': POLITICA_PRIVACIDAD_INRUTA,
         'ficha_consentimiento_inruta': FICHA_CONSENTIMIENTO_INRUTA,

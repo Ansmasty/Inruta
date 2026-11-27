@@ -152,12 +152,28 @@
                         <input type="text" class="form-control" id="usuario-perfil" name="username" maxlength="25" placeholder="{{usuario.username}}">
                     </div>
                     <div class="mb-3">
-                        <label for="carrera" class="form-label">Carrera <small class="text-secondary">(máx. 40)</small></label>
-                        <input type="text" class="form-control" id="carrera" name="carrera" maxlength="40" placeholder="{{usuario.carrera}}">
+                        <label for="carrera" class="form-label">Carrera</label>
+                        <select class="form-select" id="carrera" name="carrera">
+                            <option value="" selected>{{ usuario.carrera|default:"Selecciona tu carrera" }}</option>
+                            {% for carrera in carreras %}
+                                {% if carrera != usuario.carrera %}
+                                <option value="{{ carrera }}">{{ carrera }}</option>
+                                {% endif %}
+                            {% endfor %}
+                            <option value="Por añadir" disabled>Por añadir</option>
+                        </select>
                     </div>
                     <div class="mb-3">
-                        <label for="sede" class="form-label">Sede <small class="text-secondary">(máx. 40)</small></label>
-                        <input type="text" class="form-control" id="sede" name="sede" maxlength="40" placeholder="{{usuario.sede}}">
+                        <label for="sede" class="form-label">Sede</label>
+                        <select class="form-select" id="sede" name="sede">
+                            <option value="" selected>{{ usuario.sede|default:"Selecciona una sede" }}</option>
+                            {% for sede in sedes %}
+                                {% if sede != usuario.sede %}
+                                <option value="{{ sede }}">{{ sede }}</option>
+                                {% endif %}
+                            {% endfor %}
+                            <option value="Más sedes próximamente" disabled>Próximamente más sedes</option>
+                        </select>
                     </div>
                     <div class="mb-3">
                         <label for="vehiculo" class="form-label">Descripción Vehículo <small class="text-secondary">(máx. 40 caracteres)</small></label>
