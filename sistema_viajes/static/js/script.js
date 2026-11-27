@@ -92,4 +92,22 @@ function mostrarOverlayDerecha() {
     overlayContentLogin.style.display = 'none';
 }
 
+// Cerrar cualquier modal de SweetAlert2 al salir o volver con el boton Atras (bfcache)
+window.addEventListener('pagehide', function() {
+    if (window.Swal && typeof window.Swal.close === 'function') {
+        window.Swal.close();
+    }
+});
+
+window.addEventListener('pageshow', function(evento) {
+    if (window.Swal && typeof window.Swal.close === 'function') {
+        window.Swal.close();
+    }
+    if (evento.persisted) {
+        const formLogin = document.getElementById('form-login');
+        if (formLogin instanceof HTMLFormElement) {
+            formLogin.reset();
+        }
+    }
+});
 

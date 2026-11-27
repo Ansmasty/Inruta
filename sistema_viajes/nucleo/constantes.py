@@ -51,7 +51,7 @@ MENSAJE_METODO_NO_PERMITIDO_PUNTO: str = 'Método no permitido.'
 MENSAJE_METODO_NO_PERMITIDO: str = 'Método no permitido'
 
 
-VERSION_POR_DEFECTO: str = '7.2.0'
+VERSION_POR_DEFECTO: str = '7.4.0'
 
 
 @lru_cache(maxsize=1)

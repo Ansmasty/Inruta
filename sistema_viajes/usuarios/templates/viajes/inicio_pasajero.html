@@ -110,8 +110,9 @@
                 <span class="text-white fw-bold d-inline d-sm-none">InRuta</span>
             </div>
 
-            <form class="d-flex align-items-center flex-grow-1 mx-sm-3 buscador-pasajero-form" method="GET" action="{% url 'inicio_pasajero' %}">
-                <input class="form-control me-2" type="text" name="q" placeholder="Buscar por origen o destino..." id="search" aria-label="Buscar viajes">
+            <form class="d-flex align-items-center flex-grow-1 mx-sm-3 buscador-pasajero-form" id="form-buscador-viajes" method="GET" action="{% url 'inicio_pasajero' %}">
+                <input class="form-control me-2" type="text" name="q" placeholder="Buscar por origen o destino (máx. 25)" id="search" aria-label="Buscar viajes"
+                maxlength="25" value="{{ request.GET.q|default:'' }}" data-busqueda-actual="{{ request.GET.q|default:'' }}" id="search">
                 <button class="btn btn-outline-secondary bg-light" type="reset" id="boton-reset" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">
                     <i class='bx bx-x'></i>
                 </button>

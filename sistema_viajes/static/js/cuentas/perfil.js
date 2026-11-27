@@ -277,6 +277,49 @@ function configurarFormularioEdicionPerfil() {
     if (!formPerfil) {
         return;
     }
+    
+    // Blindaje en tiempo real: telefono estrictamente numerico (max 9 digitos)
+    const inputTelefono = /** @type {HTMLInputElement | null} */ (
+        formPerfil.querySelector('#telefono')
+    );
+    if (inputTelefono) {
+        const teclasPermitidas = new Set([
+            'Backspace', 'Delete', 'Tab', 'Escape', 'Enter',
+            'ArrowLeft', 'ArrowRight', 'Home', 'End',
+        ]);
+        inputTelefono.addEventListener('keydown', (e) => {
+            if (teclasPermitidas.has(e.key) || e.ctrlKey || e.metaKey) {
+                return;
+            }
+            if (!/^[0-9]$/.test(e.key)) {
+                e.preventDefault();
+            }
+        });
+        inputTelefono.addEventListener('input', () => {
+            const limpio = inputTelefono.value.replace(/\D/g, '').slice(0, 9);
+            if (inputTelefono.value !== limpio) {
+                inputTelefono.value = limpio;
+            }
+        });
+    }
+
+    // Blindaje de descripcion de vehiculo (max 40 chars, sin saltos de linea)
+    const inputVehiculo = /** @type {HTMLTextAreaElement | null} */ (
+        formPerfil.querySelector('#vehiculo')
+    );
+    if (inputVehiculo) {
+        inputVehiculo.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+            }
+        });
+        inputVehiculo.addEventListener('input', () => {
+            const sinSaltos = inputVehiculo.value.replace(/[\r\n]+/g, ' ').slice(0, 40);
+            if (inputVehiculo.value !== sinSaltos) {
+                inputVehiculo.value = sinSaltos;
+            }
+        });
+    }
 
     let urlEdicion = (
         formPerfil.getAttribute('action')

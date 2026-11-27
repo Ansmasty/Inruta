@@ -1,6 +1,87 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const mostrarAlertaAdmin = (titulo, texto, icono = 'warning') => {
+        if (window.Swal && typeof window.Swal.fire === 'function') {
+            window.Swal.fire({
+                title: titulo,
+                text: texto,
+                icon: icono,
+                confirmButtonColor: '#dc3545',
+            });
+        } else {
+            window.alert(texto);
+        }
+    };
+
+    // 1. Validacion cruzada de fechas (Desde <= Hasta) y bloqueo en el datepicker
     document.querySelectorAll('[data-filter-form]').forEach((form) => {
-        form.addEventListener('submit', () => {
+        const inputDesde = form.querySelector('#fecha_desde, [name="fecha_desde"]');
+        const inputHasta = form.querySelector('#fecha_hasta, [name="fecha_hasta"]');
+        const inputProposito = document.getElementById('proposito');
+        if (inputProposito) {
+            inputProposito.maxLength = 80;
+        }
+
+        const sincronizarLimitesFechas = () => {
+            if (!inputDesde || !inputHasta) {
+                return;
+            }
+            if (inputDesde.value) {
+                inputHasta.min = inputDesde.value;
+            } else {
+                inputHasta.removeAttribute('min');
+            }
+            if (inputHasta.value) {
+                inputDesde.max = inputHasta.value;
+            } else {
+                inputDesde.removeAttribute('max');
+            }
+        };
+
+        if (inputDesde && inputHasta) {
+            sincronizarLimitesFechas();
+            inputDesde.addEventListener('change', () => {
+                sincronizarLimitesFechas();
+                if (inputDesde.value && inputHasta.value && inputDesde.value > inputHasta.value) {
+                    mostrarAlertaAdmin(
+                        'Rango de fechas inválido',
+                        'La fecha "Desde" no puede ser posterior a la fecha "Hasta".',
+                        'warning'
+                    );
+                    inputDesde.value = inputHasta.value;
+                    sincronizarLimitesFechas();
+                }
+            });
+            inputHasta.addEventListener('change', () => {
+                sincronizarLimitesFechas();
+                if (inputDesde.value && inputHasta.value && inputHasta.value < inputDesde.value) {
+                    mostrarAlertaAdmin(
+                        'Rango de fechas inválido',
+                        'La fecha "Hasta" no puede ser anterior a la fecha "Desde".',
+                        'warning'
+                    );
+                    inputHasta.value = inputDesde.value;
+                    sincronizarLimitesFechas();
+                }
+            });
+        }
+
+        form.addEventListener('submit', (evento) => {
+            if (
+                inputDesde
+                && inputHasta
+                && inputDesde.value
+                && inputHasta.value
+                && inputDesde.value > inputHasta.value
+            ) {
+                evento.preventDefault();
+                mostrarAlertaAdmin(
+                    'Rango de fechas inválido',
+                    'La fecha "Desde" no puede ser superior a la fecha "Hasta". Corrígelas antes de filtrar.',
+                    'error'
+                );
+                return;
+            }
+
             const submit = form.querySelector('button[type="submit"]');
             if (submit) {
                 submit.disabled = true;
@@ -9,24 +90,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // 2. Exportacion de reportes CSV / PDF con validacion
     document.querySelectorAll('[data-export-format]').forEach((button) => {
         button.addEventListener('click', async () => {
-            const mostrarAlerta = (titulo, texto, icono = 'warning') => {
-                if (window.Swal && typeof window.Swal.fire === 'function') {
-                    window.Swal.fire({
-                        title: titulo,
-                        text: texto,
-                        icon: icono,
-                        confirmButtonColor: '#dc3545',
-                    });
-                } else {
-                    window.alert(texto);
-                }
-            };
-
             const url = button.dataset.exportUrl;
             if (!url) {
-                mostrarAlerta('Ruta no disponible', 'La ruta de exportación aún no está conectada.', 'error');
+                mostrarAlertaAdmin('Ruta no disponible', 'La ruta de exportación aún no está conectada.', 'error');
                 return;
             }
 
@@ -35,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const proposito = inputProposito ? inputProposito.value.trim() : '';
 
             if (!proposito || proposito.length > 255) {
-                mostrarAlerta(
+                mostrarAlertaAdmin(
                     'Propósito requerido',
                     'El propósito es obligatorio y debe tener hasta 255 caracteres.',
                     'warning'
@@ -61,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (!respuesta.ok) {
                     const mensajeError = (await respuesta.text()) || 'No fue posible generar el reporte.';
-                    mostrarAlerta('No se pudo exportar', mensajeError, 'error');
+                    mostrarAlertaAdmin('No se pudo exportar', mensajeError, 'error');
                     return;
                 }
 
@@ -75,13 +144,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 enlace.remove();
                 window.URL.revokeObjectURL(urlDescarga);
 
-                mostrarAlerta(
+                mostrarAlertaAdmin(
                     '¡Reporte exportado!',
                     `El archivo reporte_institucional.${formato} se ha descargado correctamente.`,
                     'success'
                 );
             } catch {
-                mostrarAlerta('Error de conexión', 'Hubo un problema al comunicarse con el servidor.', 'error');
+                mostrarAlertaAdmin('Error de conexión', 'Hubo un problema al comunicarse con el servidor.', 'error');
             } finally {
                 button.disabled = false;
                 button.innerHTML = textoOriginal;

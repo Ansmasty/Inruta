@@ -37,16 +37,31 @@ from .validadores import validar_cupos, validar_hora_viaje
 
 registrador = logging.getLogger('usuarios.viajes')
 
+COORDENADAS_SALIDA_SEDE: list[float] = [-36.7820, -73.0755]
+
 COORDENADAS_COMUNAS_RESPALDO: dict[str, list[float]] = {
-    'Concepción': [-36.8270, -73.0503],
-    'Talcahuano': [-36.7249, -73.1168],
-    'San Pedro de la Paz': [-36.8407, -73.1042],
-    'Coronel': [-37.0305, -73.1408],
-    'Lota': [-37.0944, -73.1583],
+    'Estacionamiento Principal': [-36.7820, -73.0755],
+    'Estacionamiento Torre A': [-36.7820, -73.0755],
+    'Estacionamiento Torre B': [-36.7820, -73.0755],
+    'Arauco': [-37.2464, -73.3175],
+    'Cañete': [-37.8014, -73.3961],
     'Chiguayante': [-36.9157, -73.0239],
+    'Concepción': [-36.8270, -73.0503],
+    'Contulmo': [-38.0131, -73.2269],
+    'Coronel': [-37.0305, -73.1408],
+    'Curanilahue': [-37.4778, -73.3444],
+    'Florida': [-36.8228, -72.6625],
     'Hualpén': [-36.7937, -73.0978],
+    'Hualqui': [-36.9758, -72.9383],
+    'Lebu': [-37.6083, -73.6536],
+    'Los Álamos': [-37.6272, -73.4619],
+    'Lota': [-37.0944, -73.1583],
     'Penco': [-36.7378, -72.9961],
+    'San Pedro de la Paz': [-36.8407, -73.1042],
+    'Santa Juana': [-37.1764, -72.9386],
+    'Talcahuano': [-36.7249, -73.1168],
     'Tomé': [-36.6178, -72.9567],
+    'Tirúa': [-38.3411, -73.4908],
 }
 
 

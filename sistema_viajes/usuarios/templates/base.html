@@ -50,6 +50,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="{% static 'js/admin.js' %}"></script>
+        <script type="module" src="{% static 'js/accesibilidad/modo_claro.js' %}?v={{ version_app|default:'7.4' }}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

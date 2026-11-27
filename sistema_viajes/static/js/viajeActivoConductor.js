@@ -9,29 +9,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const URL_DESTINOS = contenedorConfig.dataset.urlDestinos;
     const URL_ELIMINAR_VIAJE = contenedorConfig.dataset.urlEliminarViaje;
 
-    // 1. Inicialización del Mapa Leaflet
-    const mapa = L.map('mapa-viaje').setView([-36.7942, -73.0645], 12);
+    const coordsOrigen = typeof obtenerCoordenadaMapaInRuta === 'function'
+        ? obtenerCoordenadaMapaInRuta(ORIGEN, true)
+        : [-36.7820, -73.0755];
+    const coordsDestino = typeof obtenerCoordenadaMapaInRuta === 'function'
+        ? obtenerCoordenadaMapaInRuta(DESTINO, false)
+        : [-36.8270, -73.0503];
+
+    const mapa = L.map(
+        document.getElementById('mapa-viaje') ? 'mapa-viaje' : 'mapa-seguimiento'
+    ).setView(coordsOrigen, 12);
     L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxZoom: 18,
-    referrerPolicy: 'no-referrer-when-downgrade'
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18,
+        referrerPolicy: 'no-referrer-when-downgrade'
     }).addTo(mapa);
 
-    /* Opcional ya que este no genera bloqueos
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri &mdash; InRuta',
-        maxZoom: 18
-    }).addTo(mapa);
-    */
+    const iconoOrigen = typeof crearIconoMapaInRuta === 'function'
+        ? crearIconoMapaInRuta('origen')
+        : undefined;
+    const iconoDestino = typeof crearIconoMapaInRuta === 'function'
+        ? crearIconoMapaInRuta('destino')
+        : undefined;
 
-    // Marcador Origen
-    L.marker([-36.7942, -73.0645]).addTo(mapa)
-        .bindPopup(crearContenidoPopup('Origen:', ORIGEN))
+    const mOrigen = L.marker(coordsOrigen, iconoOrigen ? { icon: iconoOrigen } : undefined)
+        .addTo(mapa)
+        .bindPopup(crearContenidoPopup('Salida (Vehículo):', ORIGEN))
         .openPopup();
 
-    // Marcador Destino
-    L.marker([-36.8270, -73.0503]).addTo(mapa)
+    const mDestino = L.marker(coordsDestino, iconoDestino ? { icon: iconoDestino } : undefined)
+        .addTo(mapa)
         .bindPopup(crearContenidoPopup('Destino:', DESTINO));
+
+    const linea = L.polyline([coordsOrigen, coordsDestino], {
+        color: '#dc3545',
+        weight: 4,
+        dashArray: '8, 8'
+    }).addTo(mapa);
+
+    mapa.fitBounds(L.featureGroup([mOrigen, mDestino, linea]).getBounds(), {
+        padding: [40, 40]
+    });
 
     // Función auxiliar para llamadas AJAX con SweetAlert2
     async function ejecutarAccion(url, confirmTitle, confirmText, icon = 'question') {

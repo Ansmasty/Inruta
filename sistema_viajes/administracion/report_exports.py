@@ -78,7 +78,7 @@ def construir_consulta_reporte(filtros: FiltrosPanel) -> Any:
             'en Usuario.'
         )
 
-    return eventos.order_by('ocurrido_en', 'pk')
+    return eventos.order_by('-ocurrido_en', 'pk')
 
 
 class BufferEco:
@@ -255,8 +255,29 @@ def _crear_ruta(fila: Any) -> str:
     return f'{fila.viaje.origen} -> {fila.viaje.destino}'
 
 
+MESES_CORTOS_ES: dict[int, str] = {
+    1: 'ene',
+    2: 'feb',
+    3: 'mar',
+    4: 'abr',
+    5: 'may',
+    6: 'jun',
+    7: 'jul',
+    8: 'ago',
+    9: 'sept',
+    10: 'oct',
+    11: 'nov',
+    12: 'dic',
+}
+
+
 def _formatear_fecha_hora(valor: Any) -> str:
-    return timezone.localtime(valor).isoformat()
+    dt_local = timezone.localtime(valor)
+    mes = MESES_CORTOS_ES.get(dt_local.month, '')
+    return (
+        f'{dt_local.day:02d} {mes} {dt_local.year}, '
+        f'{dt_local:%H:%M}'
+    )
 
 
 def _registrar_exportacion(

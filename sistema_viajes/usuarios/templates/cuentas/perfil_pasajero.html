@@ -165,16 +165,16 @@
                     {% csrf_token %}
                     <h2 class="h5 fw-bold text-danger text-center mb-4">Editar Perfil</h2>
                     <div class="mb-3">
-                        <label for="usuario-perfil" class="form-label">Nombre de usuario</label>
-                        <input type="text" class="form-control" id="usuario-perfil" name="username" placeholder="{{usuario.username}}">
+                        <label for="usuario-perfil" class="form-label">Nombre de usuario <small class="text-secondary">(máx. 25)</small></label>
+                        <input type="text" class="form-control" id="usuario-perfil" name="username" maxlength="25" placeholder="{{usuario.username}}">
                     </div>
                     <div class="mb-3">
-                        <label for="carrera" class="form-label">Carrera</label>
-                        <input type="text" class="form-control" id="carrera" name="carrera" placeholder="{{usuario.carrera}}">
+                        <label for="carrera" class="form-label">Carrera <small class="text-secondary">(máx. 40)</small></label>
+                        <input type="text" class="form-control" id="carrera" name="carrera" maxlength="40" placeholder="{{usuario.carrera}}">
                     </div>
                     <div class="mb-3">
-                        <label for="sede" class="form-label">Sede</label>
-                        <input type="text" class="form-control" id="sede" name="sede" placeholder="{{usuario.sede}}">
+                        <label for="sede" class="form-label">Sede <small class="text-secondary">(máx. 40)</small></label>
+                        <input type="text" class="form-control" id="sede" name="sede" maxlength="40" placeholder="{{usuario.sede}}">
                     </div>
                     <div class="mb-3">
                         <label for="telefono" class="form-label">Teléfono (WhatsApp)</label>
@@ -184,11 +184,14 @@
                                    class="form-control"
                                    id="telefono"
                                    name="telefono"
-                                   maxlength="12"
+                                   maxlength="9"
+                                   pattern="9[0-9]{8}"
                                    inputmode="numeric"
+                                   minlength="9"
+                                   autocomplete="tel-national"
                                    placeholder="{{ usuario.telefono|slice:'-9:'|default:'912345678' }}">
                         </div>
-                        <small class="text-secondary">Ingresa tus 9 dígitos (ej: 912345678). El prefijo 56 se asegura automáticamente.</small>
+                        <small class="text-secondary">Solo números: ingresa los 9 dígitos (ej: 912345678).</small>
                     </div>
                     <div class="d-grid gap-3 mt-4">
                         <button class="btn btn-black" type="submit">Guardar Cambios</button>
