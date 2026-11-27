@@ -118,8 +118,8 @@ class PruebasCaracterizacionReportes(TestCase):
         self.assertEqual(
             lector[1],
             [
-                '2026-10-05T08:00:00-03:00',
-                'Creacion de viaje',
+                '05 oct 2026, 08:00',
+                'Termino de viaje',
                 'Temuco',
                 'Temuco -> Padre Las Casas',
                 ref_cond,
@@ -129,7 +129,7 @@ class PruebasCaracterizacionReportes(TestCase):
         self.assertEqual(
             lector[2],
             [
-                '2026-10-05T08:00:00-03:00',
+                '05 oct 2026, 08:00',
                 'Reserva de viaje',
                 'Temuco',
                 'Temuco -> Padre Las Casas',
@@ -140,8 +140,8 @@ class PruebasCaracterizacionReportes(TestCase):
         self.assertEqual(
             lector[3],
             [
-                '2026-10-05T08:00:00-03:00',
-                'Termino de viaje',
+                '05 oct 2026, 08:00',
+                'Creacion de viaje',
                 'Temuco',
                 'Temuco -> Padre Las Casas',
                 ref_cond,

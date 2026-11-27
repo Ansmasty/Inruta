@@ -67,7 +67,7 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label for="cupos-form" class="form-label fw-semibold">Cupos (0 a 8)</label>
+                        <label for="cupos-form" class="form-label fw-semibold">Cupos (0 para no disponibles)</label>
                         <input type="number" class="form-control" id="cupos-form" name="cupos" placeholder="Ingrese cupos disponibles" min="0" max="8" value="{{ viaje.cupos }}" required>
                     </div>
                     <div class="mb-3">
@@ -96,5 +96,6 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="{% static 'js/scriptAlertas.js' %}"></script>
+        <script type="module" src="{% static 'js/accesibilidad/modo_claro.js' %}?v={{ version_app|default:'7.4' }}"></script>
 </body>
 </html>

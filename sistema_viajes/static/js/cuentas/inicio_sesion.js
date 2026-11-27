@@ -8,6 +8,11 @@
  * @property {string} [text] - Cuerpo textual descriptivo del mensaje.
  * @property {'success'|'error'|'warning'|'info'|'question'} [icon] - Icono visual.
  * @property {string} [confirmButtonText] - Texto del boton de confirmacion.
+ * @property {boolean} [showConfirmButton] - Mostrar boton de confirmacion.
+ * @property {number} [timer] - Tiempo en milisegundos para cerrar automaticamente.
+ * @property {boolean} [allowOutsideClick] - Permitir cerrar al hacer click fuera.
+ * @property {boolean} [allowEscapeKey] - Permitir cerrar con la tecla Escape.
+ * @property {boolean} [allowEnterKey] - Permitir cerrar con la tecla Enter.
  */
 import { peticionPost } from '../nucleo/http.js';
 import { abrirModalBootstrap } from '../navegacion/menu_desplegable.js';
@@ -156,11 +161,16 @@ function configurarFormularioLogin() {
                 return;
             }
 
+            formLogin.reset();
             await mostrarAlerta({
                 title: 'Éxito',
                 text: 'Inicio de sesión exitoso, ahora serás redirigido a la pagina principal',
                 icon: 'success',
-                confirmButtonText: 'OK'
+                showConfirmButton: false,
+                timer: 1200,
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                allowEnterKey: false
             });
 
             if (datos.tipo_usuario === 'Conductor') {

@@ -262,7 +262,91 @@ export function inicializarReveladoPatente() {
     });
 }
 
+/**
+ * Evita spam de peticiones en el buscador: bloquea busquedas vacias,
+ * repetidas o multiples pulsaciones de Enter y limita a 25 caracteres.
+ * @returns {void}
+ */
+export function inicializarBuscadorAntiSpam() {
+    const form = /** @type {HTMLFormElement|null} */ (
+        document.getElementById('form-buscador-viajes')
+        || document.querySelector('.buscador-pasajero-form')
+    );
+    const input = /** @type {HTMLInputElement|null} */ (
+        document.getElementById('search')
+    );
+    const btnReset = /** @type {HTMLButtonElement|null} */ (
+        document.getElementById('boton-reset')
+    );
+    const btnBuscar = /** @type {HTMLButtonElement|null} */ (
+        document.getElementById('boton-buscar')
+        || (form ? form.querySelector('button[type="submit"]') : null)
+    );
+
+    if (!form || !input) {
+        return;
+    }
+
+    const busquedaInicial = (input.dataset.busquedaActual || '').trim().toLowerCase();
+    let enviando = false;
+
+    const actualizarEstadoBoton = () => {
+        if (input.value.length > 25) {
+            input.value = input.value.slice(0, 25);
+        }
+        const textoActual = input.value.trim().toLowerCase();
+        if (btnBuscar) {
+            btnBuscar.disabled = (
+                enviando
+                || textoActual.length === 0
+                || textoActual === busquedaInicial
+            );
+        }
+    };
+
+    actualizarEstadoBoton();
+
+    input.addEventListener('input', actualizarEstadoBoton);
+
+    input.addEventListener('keydown', (evento) => {
+        if (evento.key === 'Enter') {
+            const textoActual = input.value.trim().toLowerCase();
+            if (enviando || textoActual.length === 0 || textoActual === busquedaInicial) {
+                evento.preventDefault();
+            }
+        }
+    });
+
+    form.addEventListener('submit', (evento) => {
+        const limpio = input.value.trim().slice(0, 25);
+        input.value = limpio;
+        if (enviando || limpio.length === 0 || limpio.toLowerCase() === busquedaInicial) {
+            evento.preventDefault();
+            return;
+        }
+        enviando = true;
+        if (btnBuscar) {
+            btnBuscar.disabled = true;
+        }
+    });
+
+    if (btnReset) {
+        btnReset.addEventListener('click', (evento) => {
+            evento.preventDefault();
+            input.value = '';
+            if (busquedaInicial.length > 0 && !enviando) {
+                enviando = true;
+                window.location.href = form.action || window.location.pathname;
+            } else {
+                actualizarEstadoBoton();
+                input.focus();
+            }
+        });
+    }
+}
+
 function inicializarPanelPasajero() {
+    inicializarBuscadorAntiSpam();
     inicializarCancelacionPasajero();
     inicializarReveladoPatente();
 }

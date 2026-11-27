@@ -230,7 +230,7 @@ select.form-select {
                         <form class="user" method="post" id="form-login" action="{% url 'login' %}">
                             {% csrf_token %}
                             <div class="mb-3 position-relative">
-                                <input type="text" class="form-control" placeholder="Nombre de Usuario" id="idusername" name="username" required>
+                                <input type="text" class="form-control" placeholder="Nombre de Usuario" id="idusername" name="username" maxlength="25" required>
                                 <i class='bx bxs-user position-absolute top-50 end-0 translate-middle-y me-3'></i>
                             </div>
                             <div class="mb-3 position-relative">
@@ -288,11 +288,11 @@ select.form-select {
                         <h1 class="text-center fw-bold mb-4" style="font-family: 'Montserrat', sans-serif; color: #dc3545;">Registro</h1>
                         {% csrf_token %}
                         <div class="mb-3 position-relative">
-                            <input type="text" class="form-control" id="usuario-registro" name="username" placeholder="Nombre de usuario" required>
+                            <input type="text" class="form-control" id="usuario-registro" name="username" placeholder="Nombre de usuario (máx. 25)" maxlength="25" required>
                             <i class='bx bxs-user position-absolute top-50 end-0 translate-middle-y me-3'></i>
                         </div>
                         <div class="mb-3 position-relative">
-                            <input type="text" class="form-control" id="nombre-completo" name="nombre_completo" placeholder="Nombre Completo" required>
+                            <input type="text" class="form-control" id="nombre-completo" name="nombre_completo" placeholder="Nombre Completo (máx. 40)" maxlength="40" required>
                             <i class='bx bxs-user-detail position-absolute top-50 end-0 translate-middle-y me-3'></i>
                         </div>
                         <div class="mb-3 position-relative">
@@ -305,7 +305,7 @@ select.form-select {
                                 {% for sede in sedes %}
                                 <option value="{{ sede }}">{{ sede }}</option>
                                 {% endfor %}
-                                <option value="Mas sedes proximamente" disabled>Proximamente mas sedes</option>
+                                <option value="Más sedes próximamente" disabled>Proximamente mas sedes</option>
                             </select>
                             <i class='bx bxs-building position-absolute top-50 end-0 translate-middle-y me-3'></i>
                         </div>

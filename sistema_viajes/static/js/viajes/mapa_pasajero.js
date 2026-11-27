@@ -115,21 +115,47 @@ export function inicializarMapaPasajero() {
                 /** @type {ParCoordenadas} */
                 const coordsOrigen = (
                     catalogoCoordenadas[origen]
-                    || [-36.7942, -73.0645]
+                    // @ts-ignore
+                    || (typeof window.obtenerCoordenadaMapaInRuta === 'function'
+                        // @ts-ignore
+                        ? window.obtenerCoordenadaMapaInRuta(origen, true)
+                        : [-36.7820, -73.0755])
                 );
                 /** @type {ParCoordenadas} */
                 const coordsDestino = (
                     catalogoCoordenadas[destino]
-                    || [-36.8270, -73.0503]
+                    // @ts-ignore
+                    || (typeof window.obtenerCoordenadaMapaInRuta === 'function'
+                        // @ts-ignore
+                        ? window.obtenerCoordenadaMapaInRuta(destino, false)
+                        : [-36.8270, -73.0503])
                 );
 
                 // @ts-ignore
-                const mOrigen = window.L.marker(coordsOrigen)
-                    .bindPopup(crearPopupSeguro('Origen:', origen))
-                    .addTo(grupoMarcadores);
+                const iconoAuto = typeof window.crearIconoMapaInRuta === 'function'
+                    // @ts-ignore
+                    ? window.crearIconoMapaInRuta('origen')
+                    : undefined;
+                // @ts-ignore
+                const iconoDestino = typeof window.crearIconoMapaInRuta === 'function'
+                    // @ts-ignore
+                    ? window.crearIconoMapaInRuta('destino')
+                    : undefined;
 
                 // @ts-ignore
-                const mDestino = window.L.marker(coordsDestino)
+                window.L.marker(
+                    coordsOrigen,
+                    iconoAuto ? { icon: iconoAuto } : undefined
+                )
+                    .bindPopup(crearPopupSeguro('Salida (Vehículo):', origen))
+                    .addTo(grupoMarcadores)
+                    .openPopup();
+
+                // @ts-ignore
+                window.L.marker(
+                    coordsDestino,
+                    iconoDestino ? { icon: iconoDestino } : undefined
+                )
                     .bindPopup(crearPopupSeguro('Destino:', destino))
                     .addTo(grupoMarcadores);
 

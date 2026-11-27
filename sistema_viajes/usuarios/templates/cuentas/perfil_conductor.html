@@ -99,7 +99,7 @@
             </div>
             <div class="offcanvas-body p-0">
                 <div class="list-group list-group-flush">
-                    <a class="list-group-item list-group-item-action" href="{% url 'inicio_conductor' %}"><i class='bx bxs-home me-2'></i>Página Principal</a>
+                    <a class="list-group-item list-group-item-action" href="{% url 'inicio_conductor' %}"><i class='bx bxs-home me-2'></i>Página Principal - Crear viajes</a>
                     <a class="list-group-item list-group-item-action" href="{% url 'destinos_conductor' %}"><i class='bx bxs-map me-2'></i>Mis destinos</a>
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-configuracion"><i class='bx bxs-cog me-2'></i>Configuración</a>
                     <a class="list-group-item list-group-item-action" href="#" id="Menu-acc"><i class='bx bxs-low-vision me-2'></i>Accesibilidad</a>
@@ -148,24 +148,40 @@
                     {% csrf_token %}
                     <h2 class="h5 fw-bold text-danger text-center mb-4">Editar Perfil</h2>
                     <div class="mb-3">
-                        <label for="usuario-perfil" class="form-label">Nombre de usuario</label>
-                        <input type="text" class="form-control" id="usuario-perfil" name="username" placeholder="{{usuario.username}}">
+                        <label for="usuario-perfil" class="form-label">Nombre de usuario <small class="text-secondary">(máx. 25)</small></label>
+                        <input type="text" class="form-control" id="usuario-perfil" name="username" maxlength="25" placeholder="{{usuario.username}}">
                     </div>
                     <div class="mb-3">
                         <label for="carrera" class="form-label">Carrera</label>
-                        <input type="text" class="form-control" id="carrera" name="carrera" placeholder="{{usuario.carrera}}">
+                        <select class="form-select" id="carrera" name="carrera">
+                            <option value="" selected>{{ usuario.carrera|default:"Selecciona tu carrera" }}</option>
+                            {% for carrera in carreras %}
+                                {% if carrera != usuario.carrera %}
+                                <option value="{{ carrera }}">{{ carrera }}</option>
+                                {% endif %}
+                            {% endfor %}
+                            <option value="Por añadir" disabled>Por añadir</option>
+                        </select>
                     </div>
                     <div class="mb-3">
                         <label for="sede" class="form-label">Sede</label>
-                        <input type="text" class="form-control" id="sede" name="sede" placeholder="{{usuario.sede}}">
+                        <select class="form-select" id="sede" name="sede">
+                            <option value="" selected>{{ usuario.sede|default:"Selecciona una sede" }}</option>
+                            {% for sede in sedes %}
+                                {% if sede != usuario.sede %}
+                                <option value="{{ sede }}">{{ sede }}</option>
+                                {% endif %}
+                            {% endfor %}
+                            <option value="Más sedes próximamente" disabled>Próximamente más sedes</option>
+                        </select>
                     </div>
                     <div class="mb-3">
-                        <label for="vehiculo" class="form-label">Descripción Vehículo</label>
-                        <textarea class="form-control" id="vehiculo" name="vehiculo" placeholder="{{usuario.vehiculo}}"></textarea>
+                        <label for="vehiculo" class="form-label">Descripción Vehículo <small class="text-secondary">(máx. 40 caracteres)</small></label>
+                        <textarea class="form-control" id="vehiculo" name="vehiculo" rows="2" maxlength="40" placeholder="{{usuario.vehiculo}}"></textarea>
                     </div>
                     <div class="mb-3">
-                        <label for="patente" class="form-label">Patente</label>
-                        <input type="text" class="form-control" id="patente" name="patente" placeholder="{{usuario.patente}}">
+                        <label for="patente" class="form-label">Patente <small class="text-secondary">(6 caracteres, ej: AABB12)</small></label>
+                        <input type="text" class="form-control text-uppercase" id="patente" name="patente" maxlength="6" placeholder="{{usuario.patente}}">
                     </div>
                     <div class="mb-3">
                         <label for="telefono" class="form-label">Teléfono (WhatsApp)</label>
@@ -175,11 +191,13 @@
                                    class="form-control"
                                    id="telefono"
                                    name="telefono"
-                                   maxlength="12"
+                                   maxlength="9"
+                                   pattern="9[0-9]{8}"
                                    inputmode="numeric"
+                                   autocomplete="tel-national"
                                    placeholder="{{ usuario.telefono|slice:'-9:'|default:'912345678' }}">
                         </div>
-                        <small class="text-secondary">Ingresa tus 9 dígitos (ej: 912345678). El prefijo 56 se asegura automáticamente.</small>
+                        <small class="text-secondary">Solo números: ingresa los 9 dígitos (ej: 912345678).</small>
                     </div>
                     <div class="d-grid gap-3 mt-4">
                         <button class="btn btn-black" type="submit">Guardar Cambios</button>
@@ -187,7 +205,7 @@
                             <i class='bx bx-history me-1'></i> Ver Historial de Viajes
                         </a>
                         <a href="{% url 'inicio_conductor' %}" class="btn btn-outline-secondary py-2">
-                            <i class='bx bxs-home me-1'></i> Volver al Inicio
+                            <i class='bx bxs-home me-1'></i> Volver al Inicio (Crear viajes)
                         </a>                    
                     </div>
                 </form>

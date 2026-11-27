@@ -10,7 +10,11 @@
         <p>Lectura operacional del uso de InRuta con los filtros administrativos aplicados.</p>
     </div>
 </section>
-
+{% if error %}
+<div class="alert alert-danger rounded-3 shadow-sm mb-4" role="alert">
+    <i class='bx bx-error-circle me-1'></i>{{ error }}
+</div>
+{% endif %}
 <div class="row g-4">
     <aside class="col-12 col-lg-3">
         <div class="admin-panel filter-panel">
@@ -166,9 +170,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for fila in dashboard.serie_temporal %}
+                        {% for fila in dashboard.serie_temporal reversed %}
                             <tr>
-                                <td class="cell-nowrap">{{ fila.fecha_periodo }}</td>
+                                <td class="cell-nowrap fw-semibold">{{ fila.fecha_periodo|date:"d M Y" }}</td>
                                 <td>{{ fila.viajes_publicados }}</td>
                                 <td>{{ fila.reservas }}</td>
                                 <td>{{ fila.cancelaciones }}</td>

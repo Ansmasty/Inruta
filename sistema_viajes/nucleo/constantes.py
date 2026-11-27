@@ -51,7 +51,7 @@ MENSAJE_METODO_NO_PERMITIDO_PUNTO: str = 'Método no permitido.'
 MENSAJE_METODO_NO_PERMITIDO: str = 'Método no permitido'
 
 
-VERSION_POR_DEFECTO: str = '7.2.0'
+VERSION_POR_DEFECTO: str = '7.4.0'
 
 
 @lru_cache(maxsize=1)
@@ -393,6 +393,8 @@ def contexto_version_app(request: Any) -> dict[str, Any]:
     """Inyecta version_app y textos legales en las plantillas de Django."""
     return {
         'version_app': obtener_version_app(),
+        'sedes': SEDES_INSTITUCIONALES,
+        'carreras': CARRERAS_INSTITUCIONALES,
         'terminos_uso_inruta': TERMINOS_USO_INRUTA,
         'politica_privacidad_inruta': POLITICA_PRIVACIDAD_INRUTA,
         'ficha_consentimiento_inruta': FICHA_CONSENTIMIENTO_INRUTA,

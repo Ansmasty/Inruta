@@ -47,6 +47,33 @@ function cerrarModalBootstrap(idModal) {
  * de Soporte y Buzon de Tickets (soporte@inruta.me).
  */
 function configurarModalSoporteGlobal() {
+    // 0. Asegurar boton "Cerrar sesion" en la barra superior junto a Perfil y Notificaciones
+    if (!document.getElementById('btn-cerrar-sesion-header') && document.getElementById('modal-cerrar-sesion')) {
+        const avatarHeader = document.getElementById('avatar-header-img');
+        const linkPerfil = avatarHeader ? avatarHeader.closest('a') : null;
+        const btnNotif = document.getElementById('notificaciones-btn');
+        const contenedorNotif = btnNotif ? (btnNotif.closest('.position-relative') || btnNotif) : null;
+        const ancla = linkPerfil || contenedorNotif;
+
+        if (ancla && ancla.parentElement) {
+            const btnSalirHeader = document.createElement('button');
+            btnSalirHeader.type = 'button';
+            btnSalirHeader.id = 'btn-cerrar-sesion-header';
+            btnSalirHeader.className = (
+                'btn btn-danger btn-sm ms-2 d-inline-flex align-items-center gap-1 fw-semibold'
+            );
+            btnSalirHeader.title = 'Cerrar sesión';
+            btnSalirHeader.innerHTML = (
+                "<i class='bx bx-log-out fs-6'></i>" +
+                "<span class='d-none d-md-inline' title='Cerrar sesión'>Cerrar sesión</span>"
+            );
+            btnSalirHeader.addEventListener('click', (e) => {
+                e.preventDefault();
+                abrirModalBootstrap('modal-cerrar-sesion');
+            });
+            ancla.parentElement.appendChild(btnSalirHeader);
+        }
+    }
     // 1. Asegurar enlace en el menu lateral (#menuLateral) antes de Cerrar Sesion
     const listaMenu = document.querySelector('#menuLateral .list-group');
     if (listaMenu && !document.getElementById('Menu-soporte')) {
